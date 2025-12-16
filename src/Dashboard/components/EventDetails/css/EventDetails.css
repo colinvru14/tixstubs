@@ -1,0 +1,121 @@
+.image-container {
+  position: relative;
+  width: 100%;
+  height: 0;
+  padding-top: 56.25%; /* Maintain 16:9 aspect ratio (9 / 16 * 100) */
+  text-align: center;
+  overflow: hidden; /* Ensure the image stays within the container */
+}
+
+.cover-image {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.details {
+  padding: 30px;
+}
+
+.details ol {
+  list-style-type: decimal !important;
+  line-height: 1.5;
+  color:black;
+}
+
+.details h1 {
+  font-size:4rem;
+}
+
+.details h1, .details h2 {
+  line-height:0.8;
+}
+
+.add-people {
+  color:royalblue;
+  font-size:24px;
+  vertical-align: top;
+}
+
+.add-people:hover {
+  cursor: pointer;
+}
+
+.btn {
+  background-color: transparent;
+  box-shadow: none;
+  outline: none;
+  border: 1px solid;
+  border-radius: 5px;
+  padding:10px 20px;
+  font-size:16px;
+  margin-right:10px;
+  transition:0.5s;
+}
+
+.delete-btn {
+  border-color: red;
+  color:red;
+}
+
+.edit-btn {
+  border-color: royalblue;
+  color:royalblue;
+}
+
+.discard-btn {
+  border-color:grey;
+  color:grey;
+}
+
+.delete-btn:hover {
+  background-color: red;
+  color:white;
+}
+
+.edit-btn:hover {
+  background-color:royalblue;
+  color:white;
+}
+
+.discard-btn:hover {
+  background-color: grey;
+  color:white;
+}
+
+.btn:hover {
+  cursor: pointer;
+}
+
+.details label {
+  padding: 0;
+  margin:0;
+  font-size:1rem !important;
+  font-weight:bold;
+}
+
+.details form {
+  padding:0;
+}
+
+.details label {
+  padding-right:10px;
+  font-size:1.2rem !important;
+}
+
+.details form input[type="text"], .details form input[type="date"], .details form input[type="url"] {
+  line-height: 1.5;
+  width:60%;
+  margin: 10px 0;
+  font-size: 1rem;
+  font-family: inherit;
+}
+
+.details form input[type="submit"] {
+  margin-top:10px;
+}

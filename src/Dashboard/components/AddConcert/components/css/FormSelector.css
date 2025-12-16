@@ -1,0 +1,70 @@
+.addForm input {
+  margin-bottom:15px;
+  height:25px;
+  width:70%;
+  font-family: inherit;
+}
+
+.addForm label {
+  font-size: 2rem;
+  margin-right:10px;
+}
+
+.addForm h1 {
+  font-size:5rem;
+}
+
+.addForm input[type="submit"] {
+  width:150px;
+  height:50px;
+  background:none;
+  box-shadow: none;
+  outline: none;
+  border:2px solid black;
+  font-size:20px;
+  font-family: inherit;
+  margin-top:40px;
+  transition: 0.5s;
+}
+
+.addForm input[type="submit"]:hover {
+  background-color: black;
+  color:white;
+  cursor: pointer;
+}
+
+.addForm {
+  padding:0 4%;
+}
+
+.addForm input[type="file"]::file-selector-button {
+  border:1px solid royalblue;
+  padding:10px;
+  font-family:inherit;
+  color:royalblue;
+  background:none;
+  font-size:16px;
+  transition:0.5s;
+}
+
+.addForm input[type="file"]::file-selector-button:hover {
+  background-color: royalblue;
+  color:white;
+  cursor: pointer;
+}
+
+.addForm input[type="file"] {
+  height:fit-content;
+  color:white
+}
+
+.addForm {
+  display:inline-block;
+  width:49%;
+}
+
+.form {
+  width:100%;
+  display: inline-flex;
+  align-items: center;
+}

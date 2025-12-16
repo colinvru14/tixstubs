@@ -1,0 +1,81 @@
+.login {
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  background-image: url("../../images/login_background.jpeg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.login-form {
+  width: 100%;
+  max-width: 40%;
+  padding: 40px;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.1);
+  box-sizing: border-box;
+  color: black;
+  margin-top: 30px;
+  text-align: left !important;
+}
+
+.login-form img {
+  width:50px;
+  height:50px;
+}
+
+.login-form h1 {
+  margin: 0;
+  padding: 0px;
+  font-size:3rem;
+  display: flex;
+  align-items: center;
+}
+
+.login-form h3 {
+  font-size:1.1rem;
+  color: #728ce9;
+}
+
+.login-form form input[type="text"], .login-form form input[type="password"] {
+  margin:0;
+  width:100%;
+  line-height: 2.5;
+  margin:10px 0;
+  border: none;
+  border-bottom: 1px solid #728ce9;
+  outline: none;
+  font-size: 1.1rem;
+}
+
+.login-form form input[type="checkbox"] {
+  margin-top: 15px;
+}
+
+.login-form form input[type="submit"] {
+  width:25%;
+  margin: 0 auto;
+  margin-top: 30px;
+  background: transparent;
+  color: #728ce9;
+  border: #728ce9 solid 1px;
+  cursor: pointer;
+  font-size: 1.0rem;
+  padding: 10px;
+  border-radius: 5px;
+  transition: all 0.3s ease-in-out;
+}
+
+.login-form form input[type="submit"]:hover {
+  background: #728ce9;
+  color: #fff;
+}
