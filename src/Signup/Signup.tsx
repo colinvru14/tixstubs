@@ -2,7 +2,6 @@ import './css/Signup.css';
 import logo from '../images/logo_transparent.png'
 import axios from 'axios';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 
 export function Signup() {
   const [username, setUsername] = useState<string>();
@@ -11,7 +10,6 @@ export function Signup() {
   const [lname, setLname] = useState<string>();
   const [email, setEmail] = useState<string>();
   const [errors, setErrors] = useState<string>();
-  const navigate = useNavigate();
   
   const windowHeight = window.innerHeight;
 
@@ -54,7 +52,7 @@ export function Signup() {
         if (response.data.status === 1) {
           console.log("in 1")
           localStorage.setItem('fname', JSON.stringify(response.data.fname));
-          navigate("/dashboard");
+          window.location.href = "/dashboard";
         } else if (response.data.status === 0) {
           console.log("in 0")
           setErrors(response.data.message)
@@ -67,6 +65,8 @@ export function Signup() {
       .catch((error) => {
         console.log(error);
       });
+    
+    window.location.href = "";
   };
 
   const errorsMessage = errors ? <div className="errors">{errors}</div> : null;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Footer, NavItem, Navbar } from "../Tix-Stub";
 import { AddConcert, Festivals, Home } from "./components";
 import './css/Dashboard.css';
@@ -9,6 +9,13 @@ export function Dashboard() {
   const handleNavItemClick = (navItem: NavItem) => {
     setCurrentNav(navItem);
   };
+
+  useEffect(() => {
+    const loggedIn = localStorage.getItem("fname");
+    if (!loggedIn) {
+      window.location.href = "/login";
+    }
+  }, []);
 
   const currentNavScreen = (() => {
     switch (currentNav) {
