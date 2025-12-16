@@ -2,10 +2,12 @@ import './css/Login.css';
 import logo from '../images/logo_transparent.png'
 import axios from 'axios';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 export function Login() {
   const [username, setUsername] = useState<string>();
   const [password, setPassword] = useState<string>();
+  const navigate = useNavigate();
   
   const windowHeight = window.innerHeight;
 
@@ -36,7 +38,7 @@ export function Login() {
         if (response.data.status === 1) {
           localStorage.setItem('fname', JSON.stringify(response.data.fname));
           localStorage.setItem('lname', JSON.stringify(response.data.lname));
-          window.location.href = "/dashboard";
+          navigate("/dashboard");
         } else if (response.data.status === 0) {
           alert("Incorrect username or password");
         } else if (response.data.status === -1) {
@@ -47,8 +49,6 @@ export function Login() {
       .catch((error) => {
         console.log(error);
       });
-    
-    window.location.href = "";
   };
 
   return (
