@@ -1,0 +1,31 @@
+footer {
+  width: 100%;
+  text-align: center;
+  background: rgba(15, 15, 35, 0.9);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid rgba(114, 140, 233, 0.2);
+  padding: 24px 20px;
+  color: #b0b0b0;
+  margin-top: 40px;
+}
+
+footer h1 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: #728ce9;
+  opacity: 0.7;
+}
+
+@media (max-width: 768px) {
+  footer {
+    padding: 20px 16px;
+    margin-top: 32px;
+  }
+
+  footer h1 {
+    font-size: 0.85rem;
+  }
+}
+

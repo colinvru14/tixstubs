@@ -11,8 +11,6 @@ export function Signup() {
   const [email, setEmail] = useState<string>();
   const [errors, setErrors] = useState<string>();
   
-  const windowHeight = window.innerHeight;
-
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const fieldName = event.target.name;
     const fieldValue = event.target.value;
@@ -72,20 +70,81 @@ export function Signup() {
   const errorsMessage = errors ? <div className="errors">{errors}</div> : null;
 
   return (
-    <div className="signup" style={{height: windowHeight}}>
+    <div className="signup">
       <section className="signup-form">
-        <h1><img src={logo} alt='Tix Stubs Logo' />&nbsp;Tix Stubs</h1>
-        <h3>Hey, join the club!</h3>
+        <div className="signup-header">
+          <img src={logo} alt='CrowdNote Logo' className="logo" />
+          <h1>CrowdNote</h1>
+        </div>
+        <h2>Join the club</h2>
+        <p className="subtitle">Create your account to get started</p>
         {errorsMessage}
         <form onSubmit={handleSubmit}>
-          <input type="text" name="username" placeholder="Username" onChange={handleChange}/><br />
-          <input type="password" name="password" placeholder="Password" onChange={handleChange}/><br />
-          <input type="email" name="email" placeholder="Email" onChange={handleChange}/><br />
-          <input type="text" name="fname" placeholder="First Name" onChange={handleChange}/><br />
-          <input type="text" name="lname" placeholder="Last Name" onChange={handleChange}/><br />
-          <input type="checkbox" id="remember" name="remember" />
-          <label htmlFor="remember">Remember me</label><br />
-          <input type="submit" value="Join" />
+          <div className="form-group">
+            <label htmlFor="username">Username</label>
+            <input 
+              type="text" 
+              id="username"
+              name="username" 
+              placeholder="Enter your username" 
+              onChange={handleChange}
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label htmlFor="password">Password</label>
+            <input 
+              type="password" 
+              id="password"
+              name="password" 
+              placeholder="Enter your password" 
+              onChange={handleChange}
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label htmlFor="email">Email</label>
+            <input 
+              type="email" 
+              id="email"
+              name="email" 
+              placeholder="Enter your email" 
+              onChange={handleChange}
+              required
+            />
+          </div>
+          <div className="form-group form-group-half">
+            <label htmlFor="fname">First Name</label>
+            <input 
+              type="text" 
+              id="fname"
+              name="fname" 
+              placeholder="Enter your first name" 
+              onChange={handleChange}
+              required
+            />
+          </div>
+          <div className="form-group form-group-half">
+            <label htmlFor="lname">Last Name</label>
+            <input 
+              type="text" 
+              id="lname"
+              name="lname" 
+              placeholder="Enter your last name" 
+              onChange={handleChange}
+              required
+            />
+          </div>
+          <div className="form-options">
+            <label className="checkbox-label" htmlFor="remember">
+              <input type="checkbox" id="remember" name="remember" />
+              <span>Remember me</span>
+            </label>
+          </div>
+          <button type="submit" className="submit-button">
+            Sign up
+          </button>
+          <p className="signup-link">Already have an account? <a href="/login">Sign in</a></p>
         </form>
       </section>
     </div>

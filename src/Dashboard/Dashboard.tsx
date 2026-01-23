@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Footer, NavItem, Navbar } from "../Tix-Stub";
+import { Footer, NavItem, Navbar } from "../CrowdNote";
 import { AddConcert, Festivals, Home } from "./components";
 import './css/Dashboard.css';
 
@@ -34,7 +34,7 @@ export function Dashboard() {
 
   return (
     <body>
-      <Navbar onNavItemClick={handleNavItemClick} />
+      <Navbar onNavItemClick={handleNavItemClick} currentNav={currentNav} />
       <div className="content">
         {currentNavScreen}
       </div>

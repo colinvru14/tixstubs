@@ -77,8 +77,8 @@ export function Home(props: Props) {
         {renderCards()}
       </section>
       {isModalOpen && (
-        <div className="modal">
-          <div className="modal-content">
+        <div className="modal" onClick={closeModal}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <span className="modal-close" onClick={closeModal}>
               &times;
             </span>

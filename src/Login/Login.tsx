@@ -54,14 +54,45 @@ export function Login() {
   return (
     <div className="login" style={{height: windowHeight}}>
       <section className="login-form">
-        <h1><img src={logo} alt='Tix Stubs Logo' />&nbsp;Tix Stubs</h1>
-        <h3>Welcome back, please login</h3>
+        <div className="login-header">
+          <img src={logo} alt='CrowdNote Logo' className="logo" />
+          <h1>CrowdNote</h1>
+        </div>
+        <h2>Welcome back</h2>
+        <p className="subtitle">Sign in to continue to your account</p>
         <form onSubmit={handleSubmit}>
-          <input type="text" name="username" placeholder="Username" onChange={handleChange}/><br />
-          <input type="password" name="password" placeholder="Password" onChange={handleChange}/><br />
-          <input type="checkbox" id="remember" name="remember" />
-          <label htmlFor="remember">Remember me</label><br />
-          <input type="submit" value="Let's go" />
+          <div className="form-group">
+            <label htmlFor="username">Username</label>
+            <input 
+              type="text" 
+              id="username"
+              name="username" 
+              placeholder="Enter your username" 
+              onChange={handleChange}
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label htmlFor="password">Password</label>
+            <input 
+              type="password" 
+              id="password"
+              name="password" 
+              placeholder="Enter your password" 
+              onChange={handleChange}
+              required
+            />
+          </div>
+          <div className="form-options">
+            <label className="checkbox-label" htmlFor="remember">
+              <input type="checkbox" id="remember" name="remember" />
+              <span>Remember me</span>
+            </label>
+          </div>
+          <button type="submit" className="submit-button">
+            Sign in
+          </button>
+          <p className="signup-link">Don't have an account? <a href="/signup">Sign up</a></p>
         </form>
       </section>
     </div>
