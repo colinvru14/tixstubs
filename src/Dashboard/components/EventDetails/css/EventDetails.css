@@ -20,20 +20,40 @@
 
 .details {
   padding: 30px;
+  color: #e0e0e0;
 }
 
 .details ol {
   list-style-type: decimal !important;
   line-height: 1.5;
-  color:black;
+  color: #e0e0e0;
+  padding-left: 20px;
+}
+
+.details ol li {
+  margin: 8px 0;
 }
 
 .details h1 {
-  font-size:4rem;
+  font-size: 3rem;
+  color: #e0e0e0;
+  margin: 0 0 16px 0;
 }
 
-.details h1, .details h2 {
-  line-height:0.8;
+.details h2 {
+  color: #b0b0b0;
+  font-size: 1.5rem;
+  margin: 8px 0;
+}
+
+.details h3 {
+  color: #e0e0e0;
+  font-size: 1.25rem;
+  margin: 24px 0 12px 0;
+}
+
+.details p {
+  color: #b0b0b0;
 }
 
 .add-people {
@@ -50,46 +70,66 @@
   background-color: transparent;
   box-shadow: none;
   outline: none;
-  border: 1px solid;
-  border-radius: 5px;
-  padding:10px 20px;
-  font-size:16px;
-  margin-right:10px;
-  transition:0.5s;
+  border: 2px solid;
+  border-radius: 12px;
+  padding: 12px 24px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin-right: 12px;
+  margin-top: 8px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  position: relative;
+  overflow: hidden;
 }
 
 .delete-btn {
-  border-color: red;
-  color:red;
+  border-color: #ef4444;
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.1);
 }
 
 .edit-btn {
-  border-color: royalblue;
-  color:royalblue;
+  border-color: #728ce9;
+  color: #728ce9;
+  background: rgba(114, 140, 233, 0.1);
 }
 
 .discard-btn {
-  border-color:grey;
-  color:grey;
+  border-color: #6b7280;
+  color: #6b7280;
+  background: rgba(107, 114, 128, 0.1);
 }
 
 .delete-btn:hover {
-  background-color: red;
-  color:white;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: #ffffff;
+  border-color: #ef4444;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
 }
 
 .edit-btn:hover {
-  background-color:royalblue;
-  color:white;
+  background: linear-gradient(135deg, #728ce9 0%, #5a6fd8 100%);
+  color: #ffffff;
+  border-color: #728ce9;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(114, 140, 233, 0.4);
 }
 
 .discard-btn:hover {
-  background-color: grey;
-  color:white;
+  background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+  color: #ffffff;
+  border-color: #6b7280;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(107, 114, 128, 0.4);
 }
 
-.btn:hover {
-  cursor: pointer;
+.btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
 .details label {

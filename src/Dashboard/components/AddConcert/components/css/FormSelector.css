@@ -1,70 +1,222 @@
-.addForm input {
-  margin-bottom:15px;
-  height:25px;
-  width:70%;
-  font-family: inherit;
+.form {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  display: flex;
+  gap: 40px;
+  padding: 40px 20px;
+  box-sizing: border-box;
+  align-items: flex-start;
 }
 
-.addForm label {
-  font-size: 2rem;
-  margin-right:10px;
+.addForm {
+  flex: 1;
+  background: rgba(26, 26, 46, 0.6);
+  border: 1px solid rgba(114, 140, 233, 0.2);
+  border-radius: 20px;
+  padding: 40px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
 }
 
 .addForm h1 {
-  font-size:5rem;
+  font-size: 2rem;
+  font-weight: 700;
+  color: #e0e0e0;
+  margin: 0 0 32px 0;
+  background: linear-gradient(135deg, #728ce9 0%, #ffffff 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.addForm label {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #e0e0e0;
+  margin: 0 0 8px 0;
+}
+
+.addForm input[type="text"],
+.addForm input[type="date"],
+.addForm input[type="url"] {
+  width: 100%;
+  padding: 14px 16px;
+  margin-bottom: 24px;
+  font-size: 1rem;
+  font-family: inherit;
+  background: rgba(15, 15, 35, 0.6);
+  border: 2px solid rgba(114, 140, 233, 0.2);
+  border-radius: 12px;
+  color: #e0e0e0;
+  transition: all 0.2s ease;
+  box-sizing: border-box;
+}
+
+.addForm input[type="text"]:focus,
+.addForm input[type="date"]:focus,
+.addForm input[type="url"]:focus {
+  outline: none;
+  border-color: #728ce9;
+  box-shadow: 0 0 0 4px rgba(114, 140, 233, 0.1);
+  background: rgba(15, 15, 35, 0.8);
+}
+
+.addForm input[type="text"]::placeholder,
+.addForm input[type="date"]::placeholder,
+.addForm input[type="url"]::placeholder {
+  color: #6b7280;
 }
 
 .addForm input[type="submit"] {
-  width:150px;
-  height:50px;
-  background:none;
-  box-shadow: none;
+  width: auto;
+  min-width: 150px;
+  height: 50px;
+  background: linear-gradient(135deg, #728ce9 0%, #5a6fd8 100%);
+  box-shadow: 0 4px 12px rgba(114, 140, 233, 0.3);
   outline: none;
-  border:2px solid black;
-  font-size:20px;
+  border: none;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 600;
   font-family: inherit;
-  margin-top:40px;
-  transition: 0.5s;
+  color: #ffffff;
+  margin-top: 8px;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .addForm input[type="submit"]:hover {
-  background-color: black;
-  color:white;
-  cursor: pointer;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(114, 140, 233, 0.4);
 }
 
-.addForm {
-  padding:0 4%;
-}
-
-.addForm input[type="file"]::file-selector-button {
-  border:1px solid royalblue;
-  padding:10px;
-  font-family:inherit;
-  color:royalblue;
-  background:none;
-  font-size:16px;
-  transition:0.5s;
-}
-
-.addForm input[type="file"]::file-selector-button:hover {
-  background-color: royalblue;
-  color:white;
-  cursor: pointer;
+.addForm input[type="submit"]:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(114, 140, 233, 0.3);
 }
 
 .addForm input[type="file"] {
-  height:fit-content;
-  color:white
+  width: 100%;
+  margin-bottom: 24px;
+  color: #e0e0e0;
+  font-size: 0.95rem;
+  padding: 8px 0;
 }
 
-.addForm {
-  display:inline-block;
-  width:49%;
+.addForm input[type="file"]::file-selector-button {
+  border: 2px solid #728ce9;
+  border-radius: 8px;
+  padding: 10px 20px;
+  font-family: inherit;
+  color: #728ce9;
+  background: rgba(114, 140, 233, 0.1);
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  margin-right: 12px;
 }
 
-.form {
-  width:100%;
-  display: inline-flex;
-  align-items: center;
+.addForm input[type="file"]::file-selector-button:hover {
+  background: linear-gradient(135deg, #728ce9 0%, #5a6fd8 100%);
+  color: #ffffff;
+  border-color: #728ce9;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(114, 140, 233, 0.3);
+}
+
+.card.preview-card,
+.card.addForm {
+  flex: 1;
+  min-width: 400px;
+  height: 500px;
+  background-size: cover;
+  background-position: center;
+  border-radius: 20px;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(114, 140, 233, 0.2);
+}
+
+.card.preview-card::before,
+.card.addForm::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.7) 100%);
+  border-radius: 20px;
+  z-index: 1;
+}
+
+.card.preview-card h1,
+.card.addForm h1 {
+  font-size: 2rem;
+  margin: 0 0 12px 0;
+  color: #ffffff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  position: relative;
+  z-index: 2;
+  font-weight: 700;
+}
+
+.card.preview-card h4,
+.card.addForm h4 {
+  font-size: 1rem;
+  margin: 4px 0;
+  color: #ffffff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  position: relative;
+  z-index: 2;
+  font-weight: 500;
+  opacity: 0.95;
+}
+
+@media (max-width: 1024px) {
+  .form {
+    flex-direction: column;
+  }
+
+  .card.preview-card,
+  .card.addForm {
+    width: 100%;
+    min-width: unset;
+    height: 400px;
+  }
+}
+
+@media (max-width: 768px) {
+  .form {
+    padding: 24px 16px;
+    gap: 24px;
+  }
+
+  .addForm {
+    padding: 24px;
+  }
+
+  .addForm h1 {
+    font-size: 1.75rem;
+  }
+
+  .card.preview-card,
+  .card.addForm {
+    height: 350px;
+    padding: 24px;
+  }
+
+  .card.preview-card h1,
+  .card.addForm h1 {
+    font-size: 1.5rem;
+  }
 }

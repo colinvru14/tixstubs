@@ -1,88 +1,254 @@
 .signup {
   width: 100%;
-  height: 100%;
-  background: #fff;
+  height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
-  flex-direction: column;
   position: relative;
-  z-index: 1;
   overflow: hidden;
   background-image: url("../../images/signup_background.jpeg");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.signup::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(114, 140, 233, 0.1) 0%, rgba(0, 0, 0, 0.3) 100%);
+  z-index: 1;
 }
 
 .signup-form {
   width: 100%;
-  max-width: 40%;
-  padding: 40px;
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 0 30px rgba(0, 0, 0, 0.1);
+  max-width: 600px;
+  padding: 40px 48px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-radius: 24px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(255, 255, 255, 0.5);
   box-sizing: border-box;
-  color: black;
-  margin-top: 30px;
-  text-align: left !important;
+  color: #1a1a1a;
+  position: relative;
+  z-index: 2;
+  animation: fadeInUp 0.6s ease-out;
 }
 
-.signup-form img {
-  width:50px;
-  height:50px;
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.signup-form h1 {
-  margin: 0;
-  padding: 0px;
-  font-size:3rem;
+.signup-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.signup-header .logo {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+
+.signup-header h1 {
+  margin-top: -10px;
+  font-size: 2rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, #728ce9 0%, #5a6fd8 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.signup-form h2 {
+  margin: 0 0 8px 0;
+  font-size: 2.75rem;
+  font-weight: 800;
+  color: #1a1a1a;
+}
+
+.signup-form .subtitle {
+  margin: 0 0 32px 0;
+  font-size: 0.95rem;
+  color: #6b7280;
+  font-weight: 400;
+}
+
+.signup-form form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.form-group-half {
+  grid-column: span 1;
+}
+
+.form-group:not(.form-group-half),
+.form-options,
+.submit-button,
+.signup-link {
+  grid-column: 1 / -1;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-group label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #374151;
+  margin-bottom: 4px;
+  text-align: left;
+}
+
+.form-group input[type="text"],
+.form-group input[type="password"],
+.form-group input[type="email"] {
+  width: 100%;
+  padding: 14px 16px;
+  font-size: 1rem;
+  border: 2px solid #e5e7eb;
+  border-radius: 12px;
+  outline: none;
+  transition: all 0.2s ease;
+  background: #ffffff;
+  color: #1a1a1a;
+  box-sizing: border-box;
+}
+
+.form-group input[type="text"]:focus,
+.form-group input[type="password"]:focus,
+.form-group input[type="email"]:focus {
+  border-color: #728ce9;
+  box-shadow: 0 0 0 4px rgba(114, 140, 233, 0.1);
+}
+
+.form-group input[type="text"]::placeholder,
+.form-group input[type="password"]::placeholder,
+.form-group input[type="email"]::placeholder {
+  color: #9ca3af;
+}
+
+.form-options {
   display: flex;
   align-items: center;
+  margin-top: -8px;
 }
 
-.signup-form h3 {
-  font-size:1.1rem;
-  color: #728ce9;
-}
-
-.signup-form form input[type="text"], .signup-form form input[type="password"], .signup-form form input[type="email"] {
-  margin:0;
-  width:100%;
-  line-height: 2.5;
-  margin:10px 0;
-  border: none;
-  border-bottom: 1px solid #728ce9;
-  outline: none;
-  font-size: 1.1rem;
-}
-
-.signup-form form input[type="checkbox"] {
-  margin-top: 15px;
-}
-
-.signup-form form input[type="submit"] {
-  width:25%;
-  margin: 0 auto;
-  margin-top: 30px;
-  background: transparent;
-  color: #728ce9;
-  border: #728ce9 solid 1px;
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   cursor: pointer;
-  font-size: 1.0rem;
-  padding: 10px;
-  border-radius: 5px;
-  transition: all 0.3s ease-in-out;
+  font-size: 0.875rem;
+  color: #6b7280;
+  user-select: none;
 }
 
-.signup-form form input[type="submit"]:hover {
-  background: #728ce9;
-  color: #fff;
+.checkbox-label input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: #728ce9;
+  margin: 0;
+}
+
+.checkbox-label span {
+  font-weight: 400;
+}
+
+.submit-button {
+  width: 100%;
+  margin-top: 8px;
+  padding: 14px 24px;
+  background: linear-gradient(135deg, #728ce9 0%, #5a6fd8 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(114, 140, 233, 0.3);
+}
+
+.submit-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(114, 140, 233, 0.4);
+}
+
+.submit-button:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(114, 140, 233, 0.3);
+}
+
+.signup-link {
+  text-align: center;
+  margin-top: 16px;
+  font-size: 0.875rem;
+  color: #6b7280;
+}
+
+.signup-link a {
+  color: #728ce9;
+  text-decoration: none;
+  font-weight: 600;
+  transition: color 0.2s ease;
+}
+
+.signup-link a:hover {
+  color: #5a6fd8;
+  text-decoration: underline;
 }
 
 .errors {
-  color: red;
-  font-size: 0.8rem;
-  margin-top: 5px;
-  margin-bottom: 5px;
+  color: #ef4444;
+  font-size: 0.875rem;
+  margin: -16px 0 8px 0;
+  padding: 12px 16px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  border-radius: 8px;
+  text-align: left;
+}
+
+@media (max-width: 768px) {
+  .signup-form {
+    max-width: 90%;
+    padding: 40px 32px;
+    margin: 20px;
+  }
+
+  .signup-form form {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .signup-header h1 {
+    font-size: 1.75rem;
+  }
+
+  .signup-form h2 {
+    font-size: 1.5rem;
+  }
 }
