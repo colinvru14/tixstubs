@@ -75,6 +75,16 @@ jobs:
             -e "ssh -p 18765 -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
             build/ "$SSH_USER@gvam1024.siteground.biz:www/crowdnote.colinmatti.com/public_html/"
 
+      - name: Flush SiteGround cache
+        env:
+          SSH_USER: ${{ secrets.SG_SSH_USER }}
+        run: |
+          # Without this SiteGround can keep serving the previous build from its page cache.
+          ssh -p 18765 -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+            "$SSH_USER@gvam1024.siteground.biz" \
+            'site-tools-client -j domain update id=crowdnote.colinmatti.com flush_cache=1' | tee flush.json
+          grep -q '"msg" : "OK"' flush.json
+
       - name: Smoke test
         run: |
           body=$(curl -fsS "https://crowdnote.colinmatti.com/?deploy=${GITHUB_SHA}")
