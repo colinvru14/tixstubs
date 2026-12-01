@@ -1,0 +1,81 @@
+name: Build & deploy to SiteGround
+
+# Pull requests: build only (catches a broken build before it's merged).
+# Push to main (or "Run workflow" on main): build, then upload to crowdnote.colinmatti.com.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        # Create React App treats lint warnings as errors when CI=true; keep them as warnings.
+        run: CI=false npm run build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: build
+          path: build/
+          include-hidden-files: true # keeps public/.htaccess (client-side routing)
+          retention-days: 7
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # Never run two deploys at the same time.
+    concurrency:
+      group: deploy-crowdnote
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://crowdnote.colinmatti.com
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: build
+          path: build/
+
+      - name: Set up SSH key
+        env:
+          SSH_KEY: ${{ secrets.SG_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # SiteGround's host keys are pinned in the repo, so a spoofed server is rejected.
+          cp .github/siteground_known_hosts ~/.ssh/known_hosts
+
+      - name: Upload with rsync
+        env:
+          SSH_USER: ${{ secrets.SG_SSH_USER }}
+        run: |
+          test -f build/index.html
+          # --delete: the build is the whole site, so remove old hashed bundles
+          # (and SiteGround's placeholder page). .well-known/ is left alone for SSL.
+          rsync -rlvz --checksum --delete --exclude='.well-known/' --chmod=D755,F644 \
+            -e "ssh -p 18765 -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
+            build/ "$SSH_USER@gvam1024.siteground.biz:www/crowdnote.colinmatti.com/public_html/"
+
+      - name: Smoke test
+        run: |
+          body=$(curl -fsS "https://crowdnote.colinmatti.com/?deploy=${GITHUB_SHA}")
+          echo "$body" | grep -q 'id="root"' && echo "React app is being served"
