@@ -1,0 +1,67 @@
+#!/bin/bash
+# End-to-end checks for the CrowdNote API against the local dev database: `npm run test:api`.
+# Starts its own PHP server on port 8788 (so it works whether or not `npm run dev` is running).
+# Test accounts it creates are random (tester12345 etc.); `npm run dev:reset-db` clears them.
+source "$(dirname "$0")/lib.sh"
+ensure_config
+ensure_mysql
+ensure_db >/dev/null
+TEST_PORT=8788
+start_api "$TEST_PORT"
+B="http://127.0.0.1:$TEST_PORT/api"
+D=$(mktemp -d); pass=0; fail=0
+J='Content-Type: application/json'
+req() { # jar method path [body] → prints "BODY CODE"
+  local jar=$1 m=$2 p=$3 body=${4:-}
+  if [ -n "$body" ]; then curl -s -b "$D/$jar" -c "$D/$jar" -X "$m" -H "$J" -d "$body" -w ' %{http_code}' "$B/$p"
+  else curl -s -b "$D/$jar" -c "$D/$jar" -X "$m" -w ' %{http_code}' "$B/$p"; fi
+}
+check() { # name expected-substring actual
+  if [[ "$3" == *"$2"* ]]; then pass=$((pass+1)); echo "ok   $1"; else fail=$((fail+1)); echo "FAIL $1 -> $3"; fi
+}
+t() { local n=$1 e=$2; shift 2; local r; r=$(req "$@"); check "$n" "$e" "$r"; }
+U=tester$RANDOM; V=other$RANDOM
+t "me logged out = 401"        ' 401' a GET me/
+t "signup validation"           'Password must be at least 8' a POST signup/ "{\"username\":\"$U\",\"password\":\"short\",\"fname\":\"Te\",\"lname\":\"St\",\"email\":\"t@example.com\"}"
+t "signup ok"                   '"status":1' a POST signup/ "{\"username\":\"$U\",\"password\":\"p@ss word!\",\"fname\":\"Anne-Marie\",\"lname\":\"O'Neil\",\"email\":\"t@example.com\"}"
+t "signup duplicate username"   'That username is taken' z POST signup/ "{\"username\":\"$U\",\"password\":\"another-pass\",\"fname\":\"X\",\"lname\":\"Y\",\"email\":\"x@example.com\"}"
+check "me after signup"             "\"username\":\"$U\"" "$(req a GET me/)"
+check "form post rejected (CSRF)"   ' 415' "$(curl -s -b $D/a -X POST -d 'artist=x&date=2024-01-01' -w ' %{http_code}' $B/concerts/)"
+t "concert invalid date"        ' 422' a POST concerts/ '{"artist":"Muse","date":"2024-02-30"}'
+t "concert js: url rejected"    'Cover image must be' a POST concerts/ '{"artist":"Muse","date":"2024-02-03","cover_img":"javascript:alert(1)"}'
+R=$(req a POST concerts/ '{"artist":"Muse 🎸","date":"2024-02-03","location":"Rogers Centre, Toronto","cover_img":"https://example.com/a.jpg"}')
+check "concert create"              ' 201' "$R"; CID=$(echo "$R" | sed -E 's/.*"id":([0-9]+).*/\1/')
+t "concert list (emoji kept)"   'Muse \ud83c\udfb8' a GET concerts/
+t "concert get"                 '"location":"Rogers Centre, Toronto"' a GET "concert/?id=$CID"
+t "concert update"              'Concert updated' a POST "concert/?id=$CID" '{"artist":"Muse","date":"2024-02-04","location":"Toronto","cover_img":""}'
+t "concert updated value"       '"date":"2024-02-04"' a GET "concert/?id=$CID"
+t "festival create"             ' 201' a POST festivals/ '{"festival":"Osheaga","start_date":"2024-08-02","end_date":"2024-08-04","location":"Montreal"}'
+t "festival bad range"          'End date must be' a POST festivals/ '{"festival":"X","start_date":"2024-08-05","end_date":"2024-08-04"}'
+FID=$(req a GET festivals/ | sed -E 's/.*"id":([0-9]+).*/\1/')
+t "festival get"                '"festival":"Osheaga"' a GET "festival/?id=$FID"
+# second user must not see or touch the first user's data
+t "user 2 signup"               '"status":1' b POST signup/ "{\"username\":\"$V\",\"password\":\"password-two\",\"fname\":\"Bob\",\"lname\":\"B\",\"email\":\"b@example.com\"}"
+t "user 2 list empty"           '[] 200' b GET concerts/
+t "user 2 can't read"           ' 404' b GET "concert/?id=$CID"
+t "user 2 can't update"         ' 404' b POST "concert/?id=$CID" '{"artist":"Hacked","date":"2024-01-01"}'
+t "user 2 can't delete"         ' 404' b DELETE "concert/?id=$CID"
+t "user 2 can't read festival"  ' 404' b GET "festival/?id=$FID"
+t "user 1 data intact"          '"artist":"Muse"' a GET "concert/?id=$CID"
+t "logout"                      'Logged out' a POST logout/
+t "me after logout = 401"       ' 401' a GET me/
+t "data needs login"            ' 401' a GET concerts/
+t "login wrong password"        'Incorrect username or password' a POST login/ "{\"username\":\"$U\",\"password\":\"wrong-pass\"}"
+t "login unknown user"          'Incorrect username or password' a POST login/ '{"username":"nobody000","password":"whatever1"}'
+t "login ok"                    '"fname":"Anne-Marie"' a POST login/ "{\"username\":\"$U\",\"password\":\"p@ss word!\"}"
+t "setlist lookup"              '"songs":' a GET "setlist/?artist=Muse&date=2023-02-25"
+t "setlist bad date"            ' 400' a GET "setlist/?artist=Muse&date=25-02-2023"
+t "artist image"                '"url":' a GET "artist-image/?artist=Muse"
+t "concert delete"              'Concert deleted' a DELETE "concert/?id=$CID"
+t "deleted is gone"             ' 404' a GET "concert/?id=$CID"
+t "wrong method = 405"          ' 405' a PUT "concert/?id=$CID"
+t "bad id = 400"                ' 400' a GET "concert/?id=abc"
+check "api/lib is blocked"         ' 403' "$(curl -s -o /dev/null -w ' %{http_code}' "$B/lib/bootstrap.php")"
+check "unknown endpoint = 404"      ' 404' "$(curl -s -o /dev/null -w ' %{http_code}' "$B/nope/")"
+t "demo account can log in"         '"fname":"Demo"' c POST login/ '{"username":"demouser","password":"demo-password"}'
+echo; echo "PASSED $pass  FAILED $fail"; rm -rf "$D"
+[ "$fail" = 0 ]

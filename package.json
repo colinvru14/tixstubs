@@ -2,7 +2,7 @@
   "name": "crowdnote",
   "version": "0.1.0",
   "private": true,
-  "proxy": "http://127.0.0.1:8888",
+  "proxy": "http://127.0.0.1:8787",
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^6.4.0",
     "@fortawesome/free-regular-svg-icons": "^6.4.0",
@@ -25,6 +25,11 @@
     "web-vitals": "^2.1.4"
   },
   "scripts": {
+    "dev": "bash scripts/dev.sh",
+    "dev:reset-db": "bash scripts/dev-db.sh reset",
+    "dev:db": "bash scripts/dev-db.sh shell",
+    "preview": "bash scripts/preview.sh",
+    "test:api": "bash scripts/api-test.sh",
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
