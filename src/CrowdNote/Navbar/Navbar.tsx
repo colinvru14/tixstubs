@@ -7,9 +7,10 @@ import { faPlus } from "@fortawesome/free-solid-svg-icons";
 interface NavbarProps {
   onNavItemClick: (navItem: NavItem) => void;
   currentNav?: NavItem;
+  onLogout: () => void;
 }
 
-export function Navbar({ onNavItemClick, currentNav = "home" }: NavbarProps) {
+export function Navbar({ onNavItemClick, currentNav = "home", onLogout }: NavbarProps) {
   const handleNavItemClick = (navItem: NavItem) => {
     onNavItemClick(navItem);
   };
@@ -43,6 +44,9 @@ export function Navbar({ onNavItemClick, currentNav = "home" }: NavbarProps) {
               onClick={() => handleNavItemClick("add")}
             >
               <FontAwesomeIcon size="xl" icon={faPlus} style={{color: "#ffffff",}} />
+            </li>
+            <li onClick={onLogout}>
+              LOG OUT
             </li>
           </ul>
         </div>

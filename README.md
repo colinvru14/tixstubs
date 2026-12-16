@@ -1,3 +1,46 @@
+# CrowdNote
+
+React frontend (`src/`) plus a small PHP + MySQL API (`api/`). Both deploy to
+https://crowdnote.colinmatti.com when `main` changes (see `.github/workflows/deploy.yml`):
+the site at `/`, the API at `/api/`.
+
+## Backend
+
+- **Endpoints:** each folder in `api/` is one endpoint (`signup`, `login`, `logout`, `me`, `concerts`,
+  `concert?id=`, `festivals`, `festival?id=`, `setlist`, `artist-image`). Shared code is in `api/lib/`.
+- **Logins:** PHP sessions (an HttpOnly cookie). Passwords are stored with `password_hash`. Every concert and
+  festival query is limited to the logged-in user.
+- **Database schema:** `db/schema.sql` (MySQL 8). Production is the SiteGround database `dbblhpoqpqogsc`.
+- **Config and secrets are not in this repo.** The API reads a MySQL-style option file:
+  `~/.crowdnote-db.cnf` on the server (outside `public_html`), or the file named by `CROWDNOTE_CONFIG` locally.
+
+  ```ini
+  [client]
+  user=...
+  password=...
+  database=...
+  host=localhost          # or socket=/path/to/mysql.sock
+
+  [crowdnote]
+  session_dir=/home/<account>/.crowdnote-sessions
+  setlistfm_key=...       # https://api.setlist.fm/docs/1.0/index.html
+  ticketmaster_key=...    # https://developer.ticketmaster.com
+  ```
+
+### Running it locally
+
+1. Start MAMP's MySQL and create the database: `crowdnote_dev`, loaded from `db/schema.sql`.
+2. Start the API on port 8888 (MAMP's PHP works):
+
+   ```sh
+   CROWDNOTE_CONFIG=~/.config/crowdnote/local-dev.cnf \
+     /Applications/MAMP/bin/php/php8.2.0/bin/php -S 127.0.0.1:8888 -t .
+   ```
+
+3. `npm start`. The dev server forwards `/api/...` to port 8888 (the `proxy` setting in `package.json`).
+
+---
+
 # Getting Started with Create React App
 
 This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).

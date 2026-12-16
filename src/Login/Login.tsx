@@ -1,7 +1,7 @@
 import './css/Login.css';
 import logo from '../images/logo_transparent.png'
-import axios from 'axios';
 import { useState } from 'react';
+import { api } from '../api';
 
 export function Login() {
   const [username, setUsername] = useState<string>();
@@ -31,24 +31,18 @@ export function Login() {
       password,
     }
 
-    axios.post(`http://localhost:8888/api/login/`, inputs)
+    api.post('login/', inputs)
       .then((response) => {
         if (response.data.status === 1) {
-          localStorage.setItem('fname', JSON.stringify(response.data.fname));
-          localStorage.setItem('lname', JSON.stringify(response.data.lname));
           window.location.href = "/dashboard";
-        } else if (response.data.status === 0) {
+        } else {
           alert("Incorrect username or password");
-        } else if (response.data.status === -1) {
-          alert("There was an error logging you, this is our fault, please try again later.");
         }
-        console.log(response.data);
       })
       .catch((error) => {
-        console.log(error);
+        console.error(error);
+        alert("There was an error logging you in. This is our fault, please try again later.");
       });
-    
-    window.location.href = "";
   };
 
   return (

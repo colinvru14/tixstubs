@@ -1,4 +1,4 @@
-import axios from "axios";
+import { api } from "../../../../api";
 import { useState } from "react";
 import './css/FormSelector.css';
 
@@ -14,9 +14,14 @@ export function FestivalForm () {
   const handleSubmit = (event: any) => {
     event.preventDefault();
 
-    axios.post('http://localhost:8888/api/festivals/', inputs);
-
-    window.location.href = "";
+    api.post('festivals/', inputs)
+      .then(() => {
+        window.location.reload();
+      })
+      .catch((error) => {
+        console.error(error);
+        alert(error.response?.data?.message ?? "Couldn't add this festival. Please try again.");
+      });
   }
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {

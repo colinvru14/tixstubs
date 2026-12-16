@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
+import { api } from "../../../api";
 import './css/EventDetails.css'
 import { Festival } from "../Festivals";
 
@@ -16,15 +16,13 @@ export function FestivalDetails({ eventId }: Props) {
   }, []);
 
   const getFestivals = () => {
-    const url = `http://localhost:8888/api/festival/?id=${eventId}`;
-    axios
-      .get(url)
+    api
+      .get<Festival>('festival/', { params: { id: eventId } })
       .then((response) => {
-        console.log(response.data);
         setFestival(response.data);
       })
       .catch((error) => {
-        console.log(error);
+        console.error(error);
       });
   };
 

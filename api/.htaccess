@@ -1,0 +1,3 @@
+# CrowdNote API. Every endpoint is a folder with an index.php.
+Options -Indexes
+DirectoryIndex index.php

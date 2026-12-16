@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
 import './css/Festivals.css';
-import axios from 'axios';
+import { api } from '../../../api';
 import { Festival } from '.';
 import { FestivalDetails } from '../EventDetails';
 
-export function Festivals() {
+interface Props {
+  fname: string;
+}
+
+export function Festivals({ fname }: Props) {
   const [festivals, setFestivals] = useState<Festival[]>([]);
   const [selectedCard, setSelectedCard] = useState<number | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -14,13 +18,12 @@ export function Festivals() {
   }, []);
 
   const getFestivals = () => {
-    axios.get('http://localhost:8888/api/festivals/')
+    api.get<Festival[]>('festivals/')
       .then((response) => {
-        console.log(response.data);
         setFestivals(response.data);
       })
       .catch((error) => {
-        console.log(error);
+        console.error(error);
       });
   };
 
@@ -67,7 +70,7 @@ export function Festivals() {
   return (
     <>
       <section>
-        <h1 id="greeting">Welcome back, Colin</h1>
+        <h1 id="greeting">Welcome back, {fname}</h1>
         {renderCards()}
       </section>
       {isModalOpen && (
