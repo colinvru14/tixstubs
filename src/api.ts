@@ -14,9 +14,13 @@ export interface CurrentUser {
   lname: string;
 }
 
-/** Sends the user to the login page if a request comes back "not logged in". */
+/**
+ * If the session expires while someone is using the app, a request comes back "not logged in":
+ * send them to the login page. (The first check when the app loads is handled by AuthProvider.)
+ */
 api.interceptors.response.use(undefined, (error) => {
-  if (error.response?.status === 401 && window.location.pathname !== '/login') {
+  const isSessionCheck = error.config?.url === 'me/';
+  if (error.response?.status === 401 && !isSessionCheck && window.location.pathname !== '/login') {
     window.location.href = '/login';
   }
   return Promise.reject(error);

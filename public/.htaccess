@@ -9,3 +9,11 @@
   RewriteRule . /index.html [L]
 </IfModule>
 
+
+# Browsers must re-check the page shell (index.html) on every visit, so they never run an
+# old build after a deploy. The hashed files in /static can stay cached: new builds get new names.
+<IfModule mod_headers.c>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

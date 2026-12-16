@@ -1,9 +1,13 @@
 import './css/Signup.css';
 import logo from '../images/logo_transparent.png'
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
+import { useAuth } from '../auth';
 
 export function Signup() {
+  const navigate = useNavigate();
+  const { refresh } = useAuth();
   const [username, setUsername] = useState<string>();
   const [password, setPassword] = useState<string>();
   const [fname, setFname] = useState<string>();
@@ -48,7 +52,7 @@ export function Signup() {
     api.post('signup/', inputs)
       .then((response) => {
         if (response.data.status === 1) {
-          window.location.href = "/dashboard";
+          refresh().then(() => navigate('/dashboard', { replace: true }));
         } else {
           setErrors(response.data.message);
         }

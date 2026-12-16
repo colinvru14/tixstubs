@@ -44,6 +44,7 @@ if (getenv('SERVE_BUILD')) {
         return true;
     }
     header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-cache'); // same as public/.htaccess
     readfile($root . '/build/index.html');
     return true;
 }

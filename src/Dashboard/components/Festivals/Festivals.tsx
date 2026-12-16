@@ -3,29 +3,18 @@ import './css/Festivals.css';
 import { api } from '../../../api';
 import { Festival } from '.';
 import { FestivalDetails } from '../EventDetails';
+import { EventTile, TileGrid } from '../EventTile';
 
-interface Props {
-  fname: string;
-}
-
-export function Festivals({ fname }: Props) {
-  const [festivals, setFestivals] = useState<Festival[]>([]);
+export function Festivals() {
+  const [festivals, setFestivals] = useState<Festival[] | null>(null);
   const [selectedCard, setSelectedCard] = useState<number | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
-    getFestivals();
-  }, []);
-
-  const getFestivals = () => {
     api.get<Festival[]>('festivals/')
-      .then((response) => {
-        setFestivals(response.data);
-      })
-      .catch((error) => {
-        console.error(error);
-      });
-  };
+      .then((response) => setFestivals(response.data))
+      .catch((error) => console.error(error));
+  }, []);
 
   const handleCardClick = (id: number) => {
     setSelectedCard(id);
@@ -36,46 +25,45 @@ export function Festivals({ fname }: Props) {
     setIsModalOpen(false);
   };
 
-  const renderCards = () => {
-    return festivals.map((festival) => {
-      const startDateTime = new Date(festival.start_date);
-      const formattedStartDate = startDateTime.toLocaleDateString('en-US', {
-        month: 'long',
-        day: 'numeric',
-        year: 'numeric',
-        timeZone: 'UTC'
-      });
+  if (festivals === null) {
+    return null; // still loading
+  }
 
-      const endDateTime = new Date(festival.end_date);
-      const formattedEndDate = endDateTime.toLocaleDateString('en-US', {
-        month: 'long',
-        day: 'numeric',
-        year: 'numeric',
-        timeZone: 'UTC'
-      });
-  
-      return (
-        <div onClick={() => handleCardClick(festival.id)} className="card" style={{ backgroundImage: `url(${festival.cover_img})` }} key={festival.id}>
-          <h1>{festival.festival}</h1>
-          <h4>
-            <time>{formattedStartDate} - {formattedEndDate}</time>
-          </h4>
-          <h4>{festival.location}</h4>
-        </div>
-      );
-    });
-  };
-  
+  // Most recent / furthest ahead first
+  const shown = [...festivals].sort((a, b) => b.start_date.localeCompare(a.start_date));
 
   return (
     <>
       <section>
-        <h1 id="greeting">Welcome back, {fname}</h1>
-        {renderCards()}
+        <div className="section-head">
+          <h2>Festivals</h2>
+          <span className="count">{shown.length}</span>
+        </div>
+        {shown.length === 0 ? (
+          <div className="empty-state">
+            <strong>No festivals yet</strong>
+            Use Add event to add a festival.
+          </div>
+        ) : (
+          <TileGrid>
+            {shown.map((festival) => (
+              <EventTile
+                key={festival.id}
+                title={festival.festival}
+                location={festival.location}
+                coverImg={festival.cover_img}
+                start={festival.start_date}
+                end={festival.end_date}
+                selected={selectedCard === festival.id && isModalOpen}
+                onClick={() => handleCardClick(festival.id)}
+              />
+            ))}
+          </TileGrid>
+        )}
       </section>
       {isModalOpen && (
-        <div className="modal">
-          <div className="modal-content">
+        <div className="modal" onClick={closeModal}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <span className="modal-close" onClick={closeModal}>
               &times;
             </span>

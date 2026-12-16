@@ -1,0 +1,77 @@
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import { Navigate } from 'react-router-dom';
+import { api, CurrentUser } from './api';
+
+type AuthState =
+  | { status: 'loading' }
+  | { status: 'out' }
+  | { status: 'in'; user: CurrentUser };
+
+interface AuthContextValue {
+  auth: AuthState;
+  /** Asks the server who is logged in (after login/signup) and updates the state. */
+  refresh: () => Promise<void>;
+  logout: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+/**
+ * Checks the login session once when the app loads, before any page is drawn,
+ * so a logged-out visitor never sees the dashboard (and no full-page redirect is needed).
+ */
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [auth, setAuth] = useState<AuthState>({ status: 'loading' });
+
+  const refresh = useCallback(async () => {
+    try {
+      const response = await api.get<CurrentUser>('me/');
+      setAuth({ status: 'in', user: response.data });
+    } catch {
+      setAuth({ status: 'out' });
+    }
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await api.post('logout/');
+    } finally {
+      setAuth({ status: 'out' });
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  return <AuthContext.Provider value={{ auth, refresh, logout }}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const value = useContext(AuthContext);
+  if (!value) throw new Error('useAuth must be used inside <AuthProvider>');
+  return value;
+}
+
+/** The logged-in user. Only use inside <RequireAuth>. */
+export function useUser(): CurrentUser {
+  const { auth } = useAuth();
+  if (auth.status !== 'in') throw new Error('useUser needs a logged-in user');
+  return auth.user;
+}
+
+/** Pages for logged-in users: nothing is drawn until the session is known. */
+export function RequireAuth({ children }: { children: ReactNode }) {
+  const { auth } = useAuth();
+  if (auth.status === 'loading') return null;
+  if (auth.status === 'out') return <Navigate to="/login" replace />;
+  return <>{children}</>;
+}
+
+/** Login and signup: someone already logged in goes straight to the dashboard. */
+export function GuestOnly({ children }: { children: ReactNode }) {
+  const { auth } = useAuth();
+  if (auth.status === 'loading') return null;
+  if (auth.status === 'in') return <Navigate to="/dashboard" replace />;
+  return <>{children}</>;
+}

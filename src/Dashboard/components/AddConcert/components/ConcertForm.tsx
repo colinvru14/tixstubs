@@ -1,11 +1,12 @@
 import { api } from "../../../../api";
 import { useEffect, useState } from "react";
 import './css/FormSelector.css';
+import { EventTile } from "../../EventTile";
 
 export function ConcertForm () {
   const [inputs, setInputs] = useState({});
   const [previewArtist, setPreviewArtist] = useState<string>("The Hamstring Ticklers");
-  const [previewDate, setPreviewDate] = useState<string>('March 17, 2023');
+  const [previewDate, setPreviewDate] = useState<string>('2023-03-17');
   const [previewLocation, setPreviewLocation] = useState<string>('Budweiser Stage, Toronto');
   const [previewBackground, setPreviewBackground] = useState<string>('https://prismic-images.tmol.io/ticketmaster-tm-au/1efe8ad1-f596-440f-bb51-ef4f39463e89_ColdChiselCrowd_Jan2020_JyeTalbotImagery-122.jpg?auto=compress,format&rect=0,0,2560,1707&w=900&h=600');
   const [artistQuery, setArtistQuery] = useState<string>('');
@@ -55,14 +56,7 @@ export function ConcertForm () {
       setPreviewArtist(fieldValue);
       setArtistQuery(fieldValue);
     } else if (fieldName === "date") {
-      const dateTime = new Date(fieldValue);
-      const formattedDate = dateTime.toLocaleDateString('en-US', {
-        month: 'long',
-        day: 'numeric',
-        year: 'numeric',
-        timeZone: 'UTC'
-      });
-      setPreviewDate(formattedDate);
+      setPreviewDate(fieldValue);
     } else if (fieldName === "location") {
       setPreviewLocation(fieldValue);
     } else if (fieldName === "cover_img") {
@@ -97,12 +91,9 @@ export function ConcertForm () {
         <br />
         <input type="submit" name="submit" value="ADD" />
       </form>
-      <div className="card preview-card" style={{ backgroundImage: `url(${previewBackground})` }}>
-        <h1>{previewArtist}</h1>
-        <h4>
-          <time>{previewDate}</time>
-        </h4>
-        <h4>{previewLocation}</h4>
+      <div className="form-preview">
+        <p className="form-preview-label">Preview</p>
+        <EventTile preview title={previewArtist} location={previewLocation} coverImg={previewBackground} start={previewDate} />
       </div>
     </div>
   );

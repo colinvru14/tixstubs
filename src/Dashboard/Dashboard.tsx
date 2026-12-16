@@ -1,58 +1,54 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Footer, NavItem, Navbar } from "../CrowdNote";
-import { AddConcert, Festivals, Home } from "./components";
+import { AddConcert, AddEventButton, Festivals, Home } from "./components";
+import { EventType } from "./components/AddConcert/components";
+import { useAuth, useUser } from "../auth";
 import './css/Dashboard.css';
-import { api, CurrentUser } from "../api";
+
+const SUBTITLES: Record<NavItem, string> = {
+  home: "Every show you've been to, in one place",
+  upcoming: "The shows you've got tickets for",
+  festivals: "Your festival weekends",
+};
 
 export function Dashboard() {
+  const user = useUser();
+  const { logout } = useAuth();
   const [currentNav, setCurrentNav] = useState<NavItem>("home");
-  const [user, setUser] = useState<CurrentUser | null>(null);
+  const [adding, setAdding] = useState<EventType | null>(null);
 
   const handleNavItemClick = (navItem: NavItem) => {
+    setAdding(null);
     setCurrentNav(navItem);
-  };
-
-  // Ask the server who is logged in; the API client sends anyone logged out to /login.
-  useEffect(() => {
-    api.get<CurrentUser>("me/")
-      .then((response) => setUser(response.data))
-      .catch((error) => {
-        if (error.response?.status !== 401) console.error(error);
-      });
-  }, []);
-
-  const handleLogout = () => {
-    api.post("logout/")
-      .catch((error) => console.error(error))
-      .finally(() => { window.location.href = "/login"; });
   };
 
   const currentNavScreen = (() => {
     switch (currentNav) {
       case "home":
-        return <Home upcoming={false} fname={user?.fname ?? ""} />;
+        return <Home upcoming={false} />;
       case "upcoming":
-        return <Home upcoming fname={user?.fname ?? ""} />;
-      case "add":
-        return <AddConcert />;
+        return <Home upcoming />;
       case "festivals":
-        return <Festivals fname={user?.fname ?? ""} />;
+        return <Festivals />;
       default:
         return null;
     }
   })();
 
-  if (!user) {
-    return null;
-  }
-
   return (
-    <body>
-      <Navbar onNavItemClick={handleNavItemClick} currentNav={currentNav} onLogout={handleLogout} />
-      <div className="content">
-        {currentNavScreen}
-      </div>
+    <div className="app-shell">
+      <Navbar currentNav={currentNav} onNavItemClick={handleNavItemClick} user={user} onLogout={logout} />
+      <main className="content">
+        <div className="page-header">
+          <div>
+            <p className="eyebrow">{adding ? "Add to your collection" : SUBTITLES[currentNav]}</p>
+            <h1 className="greeting">Welcome back, {user.fname}!</h1>
+          </div>
+          {!adding && <AddEventButton onSelect={setAdding} />}
+        </div>
+        {adding ? <AddConcert type={adding} onCancel={() => setAdding(null)} /> : currentNavScreen}
+      </main>
       <Footer />
-    </body>
+    </div>
   );
 }

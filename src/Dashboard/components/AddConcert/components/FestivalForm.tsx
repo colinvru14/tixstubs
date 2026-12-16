@@ -1,13 +1,14 @@
 import { api } from "../../../../api";
 import { useState } from "react";
 import './css/FormSelector.css';
+import { EventTile } from "../../EventTile";
 
 export function FestivalForm () {
   const [inputs, setInputs] = useState({});
   const [photos, setPhotos] = useState<(string | undefined)[]>();
   const [previewFestival, setPreviewFestival] = useState<string>("Download Festival");
-  const [previewStartDate, setPreviewStartDate] = useState<string>('June 7, 2023');
-  const [previewEndDate, setPreviewEndDate] = useState<string>('June 10, 2023');
+  const [previewStartDate, setPreviewStartDate] = useState<string>('2023-06-07');
+  const [previewEndDate, setPreviewEndDate] = useState<string>('2023-06-10');
   const [previewLocation, setPreviewLocation] = useState<string>('Castle Donington, England');
   const [previewBackground, setPreviewBackground] = useState<string>('https://prismic-images.tmol.io/ticketmaster-tm-au/1efe8ad1-f596-440f-bb51-ef4f39463e89_ColdChiselCrowd_Jan2020_JyeTalbotImagery-122.jpg?auto=compress,format&rect=0,0,2560,1707&w=900&h=600');
 
@@ -41,14 +42,7 @@ export function FestivalForm () {
     } else if (fieldName === "festival") {
       setPreviewFestival(fieldValue);
     } else if (fieldName === "start_date" || fieldName === "end_date") {
-      const dateTime = new Date(fieldValue);
-      const formattedDate = dateTime.toLocaleDateString('en-US', {
-        month: 'long',
-        day: 'numeric',
-        year: 'numeric',
-        timeZone: 'UTC'
-      });
-      fieldName === "start_date" ? setPreviewStartDate(formattedDate) : setPreviewEndDate(formattedDate);
+      fieldName === "start_date" ? setPreviewStartDate(fieldValue) : setPreviewEndDate(fieldValue);
     } else if (fieldName === "location") {
       setPreviewLocation(fieldValue);
     } else if (fieldName === "cover_img") {
@@ -92,12 +86,9 @@ export function FestivalForm () {
           <br />
           <input type="submit" name="submit" value="ADD" />
         </form>
-        <div className="card addForm" style={{ backgroundImage: `url(${previewBackground})` }}>
-          <h1>{previewFestival}</h1>
-          <h4>
-            <time>{previewStartDate} - {previewEndDate}</time>
-          </h4>
-          <h4>{previewLocation}</h4>
+        <div className="form-preview">
+          <p className="form-preview-label">Preview</p>
+          <EventTile preview title={previewFestival} location={previewLocation} coverImg={previewBackground} start={previewStartDate} end={previewEndDate} />
         </div>
       </div>
     );
