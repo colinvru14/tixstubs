@@ -28,7 +28,7 @@ jobs:
 
       - name: Check PHP syntax
         # SiteGround runs PHP 8.2; the runner's PHP is close enough for a syntax check.
-        run: find api -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find api scripts -name '*.php' -print0 | xargs -0 -n1 php -l
 
       - name: Add the API to the site
         # Served at https://crowdnote.colinmatti.com/api/. Its config (database login, API keys)

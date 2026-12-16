@@ -27,17 +27,28 @@ the site at `/`, the API at `/api/`.
   ticketmaster_key=...    # https://developer.ticketmaster.com
   ```
 
-### Running it locally
+### Developing locally
 
-1. Start MAMP's MySQL and create the database: `crowdnote_dev`, loaded from `db/schema.sql`.
-2. Start the API on port 8888 (MAMP's PHP works):
+Everything runs on your Mac against a local **development database** (`crowdnote_dev` in MAMP's MySQL),
+never the production one. You need MAMP installed; the app doesn't need to be open.
 
-   ```sh
-   CROWDNOTE_CONFIG=~/.config/crowdnote/local-dev.cnf \
-     /Applications/MAMP/bin/php/php8.2.0/bin/php -S 127.0.0.1:8888 -t .
-   ```
+| Command | What it does |
+|---|---|
+| `npm run dev` | The whole app with live reload at http://localhost:3000. Starts MAMP's MySQL if needed, creates the dev database and a demo account the first time, and runs the PHP API on port 8787 (log in `.dev/api.log`). Ctrl+C stops it all. |
+| `npm run preview` | The production build served the way SiteGround serves it, at http://localhost:8090. Use it for a last check before pushing. |
+| `npm run test:api` | 39 end-to-end API checks (signup, login, permissions between accounts, validation, routing) against the dev database. |
+| `npm run dev:reset-db` | Wipes the dev database and recreates the tables and the demo account. |
+| `npm run dev:db` | Opens a `mysql` prompt on the dev database. |
 
-3. `npm start`. The dev server forwards `/api/...` to port 8888 (the `proxy` setting in `package.json`).
+**Demo login:** `demouser` / `demo-password`. It has 5 concerts (3 past, 2 upcoming) and 2 festivals, dated
+relative to today.
+
+The local config is `~/.config/crowdnote/local-dev.cnf` (created on first run, MAMP's default `root`/`root` login).
+Add `ticketmaster_key` / `setlistfm_key` there to get artist photos and setlists locally. The scripts refuse to touch
+any database whose name doesn't end in `_dev`.
+
+A typical change: `npm run dev` and work in the browser → `npm run test:api` → `npm run preview` →
+push a branch and open a PR. The PR build checks it compiles; merging to `main` deploys.
 
 ---
 
