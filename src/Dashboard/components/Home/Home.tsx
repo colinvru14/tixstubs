@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import './css/Home.css';
-import axios from 'axios';
+import { api } from '../../../api';
 import { Concert } from '.';
 import { ConcertDetails } from '../EventDetails';
 
 interface Props {
   upcoming: boolean;
+  fname: string;
 }
 
 export function Home(props: Props) {
@@ -18,13 +19,12 @@ export function Home(props: Props) {
   }, []);
 
   const getConcerts = () => {
-    axios.get('http://localhost:8888/api/concerts/')
+    api.get<Concert[]>('concerts/')
       .then((response) => {
-        console.log(response.data);
         setConcerts(response.data);
       })
       .catch((error) => {
-        console.log(error);
+        console.error(error);
       });
   };
 
@@ -73,7 +73,7 @@ export function Home(props: Props) {
   return (
     <>
       <section>
-        <h1 id="greeting">Welcome back, Colin</h1>
+        <h1 id="greeting">Welcome back, {props.fname}</h1>
         {renderCards()}
       </section>
       {isModalOpen && (

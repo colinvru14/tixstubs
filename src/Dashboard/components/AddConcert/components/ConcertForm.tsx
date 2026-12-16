@@ -1,4 +1,4 @@
-import axios from "axios";
+import { api } from "../../../../api";
 import { useEffect, useState } from "react";
 import './css/FormSelector.css';
 
@@ -8,63 +8,35 @@ export function ConcertForm () {
   const [previewDate, setPreviewDate] = useState<string>('March 17, 2023');
   const [previewLocation, setPreviewLocation] = useState<string>('Budweiser Stage, Toronto');
   const [previewBackground, setPreviewBackground] = useState<string>('https://prismic-images.tmol.io/ticketmaster-tm-au/1efe8ad1-f596-440f-bb51-ef4f39463e89_ColdChiselCrowd_Jan2020_JyeTalbotImagery-122.jpg?auto=compress,format&rect=0,0,2560,1707&w=900&h=600');
-  const [artistChanged, setArtistChanged] = useState(true);
+  const [artistQuery, setArtistQuery] = useState<string>('');
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const trackArtistChange = () => {
-    setArtistChanged(true);
-  
-    setTimeout(() => {
-      setArtistChanged(false);
-    }, 3000);
-  };
-
+  // Look up a photo of the artist once, after typing pauses for a second.
   useEffect(() => {
-    if(!artistChanged) {
-      getBandPhoto(previewArtist);
-    }
-  }, [artistChanged, previewArtist, trackArtistChange]);
+    if (!artistQuery.trim()) return;
+    const timer = setTimeout(() => getBandPhoto(artistQuery.trim()), 1000);
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [artistQuery]);
   
   const handleSubmit = (event: any) => {
     event.preventDefault();
 
-    axios.post('http://localhost:8888/api/concerts/', inputs);
-
-    window.location.href = "";
+    api.post('concerts/', inputs)
+      .then(() => {
+        window.location.reload();
+      })
+      .catch((error) => {
+        console.error(error);
+        alert(error.response?.data?.message ?? "Couldn't add this concert. Please try again.");
+      });
   };
 
   const getBandPhoto = async (bandName: string) => {
-    const apiUrl = `https://app.ticketmaster.com/discovery/v2/events?apikey=ERDDlWpdu1Oc6xGXWDecrLBcfneqAcaL&keyword=${bandName}`;
-
-    const requestOptions = {
-      headers: {
-        'Accept': 'application/json',
-        'Origin': 'http://192.168.1.49:3000/',
-        'Content-Type': 'application/x-www-form-urlencoded'
-      }
-    };
-
-    await axios.get(apiUrl, requestOptions)
+    // Our API looks the artist up on Ticketmaster (it holds the API key) and returns the largest photo.
+    await api.get<{ url: string | null }>('artist-image/', { params: { artist: bandName } })
       .then(response => {
-        const bandEvents = response.data._embedded.events;
-        let bandImages;
-
-        for (const attraction of bandEvents) {
-          if (attraction._embedded && attraction._embedded.attractions) {
-            for (const band of attraction._embedded.attractions) {
-              if (band.name === bandName && band.images) {
-                bandImages = band.images;
-                break;
-              }
-            }
-          }
-          if (bandImages) break;
-        }
-
-        if (bandImages === undefined) {
-          bandImages = bandEvents[0].images;
-        }
-        const bandPhoto = bandImages.reduce((prev: any, current: any) => (prev.width > current.width) ? prev : current).url;
+        const bandPhoto = response.data.url;
+        if (!bandPhoto) return;
         setPreviewBackground(bandPhoto);
         setInputs((values: any) => ({ ...values, cover_img: bandPhoto }));
       })
@@ -81,10 +53,7 @@ export function ConcertForm () {
     
     if (fieldName === "artist") {
       setPreviewArtist(fieldValue);
-      trackArtistChange();
-      if (!artistChanged) {
-        getBandPhoto(fieldValue);
-      }
+      setArtistQuery(fieldValue);
     } else if (fieldName === "date") {
       const dateTime = new Date(fieldValue);
       const formattedDate = dateTime.toLocaleDateString('en-US', {

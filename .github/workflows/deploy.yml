@@ -26,6 +26,15 @@ jobs:
         # Create React App treats lint warnings as errors when CI=true; keep them as warnings.
         run: CI=false npm run build
 
+      - name: Check PHP syntax
+        # SiteGround runs PHP 8.2; the runner's PHP is close enough for a syntax check.
+        run: find api -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Add the API to the site
+        # Served at https://crowdnote.colinmatti.com/api/. Its config (database login, API keys)
+        # is NOT in the repo: it lives in ~/.crowdnote-db.cnf on the server, outside public_html.
+        run: cp -R api build/api
+
       - uses: actions/upload-artifact@v7
         with:
           name: build
@@ -89,3 +98,10 @@ jobs:
         run: |
           body=$(curl -fsS "https://crowdnote.colinmatti.com/?deploy=${GITHUB_SHA}")
           echo "$body" | grep -q 'id="root"' && echo "React app is being served"
+          # Logged out, the API must answer 401 with JSON (not the React page, not a PHP error).
+          code=$(curl -sS -o api.json -w '%{http_code}' "https://crowdnote.colinmatti.com/api/me/")
+          cat api.json; echo
+          test "$code" = 401 && grep -q '"Not logged in"' api.json && echo "API is up"
+          # Shared PHP code must not be reachable directly.
+          lib=$(curl -sS -o /dev/null -w '%{http_code}' "https://crowdnote.colinmatti.com/api/lib/bootstrap.php")
+          echo "api/lib answered $lib"; test "$lib" = 403 -o "$lib" = 404

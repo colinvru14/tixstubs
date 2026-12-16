@@ -1,7 +1,7 @@
 import './css/Signup.css';
 import logo from '../images/logo_transparent.png'
-import axios from 'axios';
 import { useState } from 'react';
+import { api } from '../api';
 
 export function Signup() {
   const [username, setUsername] = useState<string>();
@@ -45,26 +45,18 @@ export function Signup() {
       email,
     }
 
-    axios.post(`http://localhost:8888/api/signup/`, inputs)
+    api.post('signup/', inputs)
       .then((response) => {
         if (response.data.status === 1) {
-          console.log("in 1")
-          localStorage.setItem('fname', JSON.stringify(response.data.fname));
           window.location.href = "/dashboard";
-        } else if (response.data.status === 0) {
-          console.log("in 0")
-          setErrors(response.data.message)
-        } else if (response.data.status === -1) {
-          console.log("in -1")
-          alert("There was an error logging you, this is our fault, please try again later.");
+        } else {
+          setErrors(response.data.message);
         }
-        console.log(response.data);
       })
       .catch((error) => {
-        console.log(error);
+        console.error(error);
+        alert("There was an error signing you up. This is our fault, please try again later.");
       });
-    
-    window.location.href = "";
   };
 
   const errorsMessage = errors ? <div className="errors">{errors}</div> : null;
@@ -97,8 +89,10 @@ export function Signup() {
               type="password" 
               id="password"
               name="password" 
-              placeholder="Enter your password" 
+              placeholder="At least 8 characters" 
               onChange={handleChange}
+              minLength={8}
+              maxLength={72}
               required
             />
           </div>

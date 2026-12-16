@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
+import { api } from "../../../api";
 import { Concert } from "../Home";
 import './css/EventDetails.css'
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -50,31 +50,16 @@ export function ConcertDetails({ eventId }: Props) {
    * Used to get the concert details from the given id
    */
   const getConcerts = () => {
-    const url = `http://localhost:8888/api/concert/?id=${eventId}`;
-    axios
-      .get(url)
+    api
+      .get<Concert>('concert/', { params: { id: eventId } })
       .then((response) => {
-        console.log(response.data);
         setConcert(response.data);
       })
       .catch((error) => {
-        console.log(error);
+        console.error(error);
       });
   };
 
-  /**
-   * formatDate()
-   * @param dateString the string of the date from the database
-   * @returns the date in readable form
-   */
-  function formatDate(dateString: string | undefined) {
-    const date = new Date(dateString ?? '');
-    const day = String(date.getDate()).padStart(2, "0");
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const year = String(date.getFullYear());
-
-    return `${day}-${month}-${year}`;
-  }
   const dateTime = new Date(concert?.date ?? '');
   const formattedDate = dateTime.toLocaleDateString('en-US', {
     month: 'long',
@@ -85,41 +70,14 @@ export function ConcertDetails({ eventId }: Props) {
 
   /**
    * fetchSetlist()
-   * Gets the setlist from setlistFM for given event
+   * Gets the setlist for this concert from setlist.fm, through our API (which holds the API key)
    */
   const fetchSetlist = async () => {
-
-    const apiKey = 'L8e2m12JlnPfrUKZsCfHu197Ec3MSYu9gPUd';
-    const eventDate = formatDate(concert?.date);
-    const apiUrl = `https://api.setlist.fm/rest/1.0/search/setlists?artistName=${concert?.artist}&date=${eventDate}&p=1`;
-    const corsProxyUrl = 'https://cors-anywhere.herokuapp.com/';
-    
-    const requestOptions = {
-      headers: {
-        'x-api-key': apiKey,
-        'Accept': 'application/json',
-        'Origin': 'http://192.168.1.49:3000/'
-      }
-    };
-    
-    const urlWithProxy = corsProxyUrl + apiUrl;
-    
-    await axios.get(urlWithProxy, requestOptions)
+    await api.get<{ songs: Song[] }>('setlist/', { params: { artist: concert?.artist, date: concert?.date } })
       .then(response => {
-        // Handle the response data
-        console.log(response.data);
-        const sets = response.data.setlist[0].sets.set;
-        const allSongs: Song[] = [];
-        
-        sets.forEach((set: any) => {
-          const songs = set.song;
-          allSongs.push(...songs);
-        });
-        
-        setSetlist(allSongs);
+        setSetlist(response.data.songs);
       })
       .catch(error => {
-        // Handle the error
         console.error(error);
         setSetlist(undefined)
       });
@@ -133,16 +91,15 @@ export function ConcertDetails({ eventId }: Props) {
   const deleteConcert = (event: any) => {
     event.preventDefault();
 
-    const url = `http://localhost:8888/api/concert/?id=${eventId}`;
-    axios
-      .put(url)
-      .then((response) => {
-        console.log(response.data);
+    api
+      .delete('concert/', { params: { id: eventId } })
+      .then(() => {
+        window.location.reload();
       })
       .catch((error) => {
-        console.log(error);
+        console.error(error);
+        alert("Couldn't delete this concert. Please try again.");
       });
-      window.location.href = "";
   }
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -175,15 +132,14 @@ export function ConcertDetails({ eventId }: Props) {
       cover_img: coverImg ?? concert?.cover_img,
     }
 
-    axios.post(`http://localhost:8888/api/concert/?id=${eventId}`, inputs)
-      .then((response) => {
-        console.log(response.data);
+    api.post('concert/', inputs, { params: { id: eventId } })
+      .then(() => {
+        window.location.reload();
       })
       .catch((error) => {
-        console.log(error);
+        console.error(error);
+        alert(error.response?.data?.message ?? "Couldn't save your changes. Please try again.");
       });
-    
-    window.location.href = "";
   };
 
   /**
