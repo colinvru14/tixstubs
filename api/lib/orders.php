@@ -10,20 +10,23 @@ require_once __DIR__ . '/ticketmaster.php';
 const TM_FESTIVAL_PASS = '/\s[-–]\s*(\d+)?-?\s*(jours?|days?|day pass|weekend|samedi|dimanche|vendredi|saturday|sunday|friday|ga|vip)(\s+pass)?\s*$/i';
 
 /**
- * Returns ['kind' => concert|festival|sport|other, 'name', 'date', 'end_date', 'location', 'cover_img',
- *          'thumb' (a small version of the photo for the review list)].
+ * Returns the events for one row of the page, usually one. A co-headlined show ("THE TEA PARTY,
+ * HEADSTONES & FINGER ELEVEN") becomes one concert per headliner, each with its own photo.
+ * Each event: ['kind' => concert|festival|sport|other, 'name', 'date', 'end_date', 'location',
+ * 'cover_img', 'thumb' (a small version of the photo for the review list), 'shared_with' (the other
+ * headliners' names, or [])].
  */
-function tm_order_to_event(string $title, string $date, string $venue, ?string $key): array
+function tm_order_to_events(string $title, string $date, string $venue, ?string $key): array
 {
     $title = trim(preg_replace('/\s+/', ' ', $title));
     $location = implode(', ', array_filter([$venue, $key && $venue !== '' ? tm_venue_city($venue, $key) : '']));
     $event = ['kind' => 'other', 'name' => tm_title_case($title), 'date' => $date, 'end_date' => $date,
-              'location' => $location, 'cover_img' => '', 'thumb' => ''];
+              'location' => $location, 'cover_img' => '', 'thumb' => '', 'shared_with' => []];
 
     // Team names either side of "vs."/"at", and a few other sports titles.
     if (preg_match('/\s(vs\.?|v\.|at)\s|\bpanda game\b|^(first|second|conference|final) round\b|\bplayoffs?\b|\bface-off\b/i', $title)) {
         $event['kind'] = 'sport';
-        return $event;
+        return [$event];
     }
 
     $festival = preg_match('/\bfest(ival)?\b/i', $title) || preg_match(TM_FESTIVAL_PASS, $title);
@@ -39,13 +42,30 @@ function tm_order_to_event(string $title, string $date, string $venue, ?string $
         $event['kind'] = 'festival';
         $year = preg_match('/\b(20\d\d)\b/', $head, $y) ? ' ' . $y[1] : '';
         $event['name'] = $artist ? $artist['name'] . $year : tm_title_case($head);
-    } elseif ($artist) {
-        $event['kind'] = 'concert';
-        $event['name'] = implode_acts(tm_order_acts($head, $words, $artist, $used, $key));
+        return [tm_with_photo($event, $artist)];
     }
-    if ($artist) {
-        $event['cover_img'] = largest_image($artist['images'] ?? []) ?? '';
-        $event['thumb'] = small_image($artist['images'] ?? []) ?? '';
+    if (!$artist) {
+        return [$event];
+    }
+
+    $acts = tm_order_acts($head, $words, $artist, $used, $key);
+    $names = array_column($acts, 'name');
+    $events = [];
+    foreach ($acts as $i => $act) {
+        $events[] = tm_with_photo(array_merge($event, [
+            'kind' => 'concert',
+            'name' => $act['name'],
+            'shared_with' => array_values(array_diff_key($names, [$i => true])),
+        ]), $act['attraction']);
+    }
+    return $events;
+}
+
+function tm_with_photo(array $event, ?array $attraction): array
+{
+    if ($attraction) {
+        $event['cover_img'] = largest_image($attraction['images'] ?? []) ?? '';
+        $event['thumb'] = small_image($attraction['images'] ?? []) ?? '';
     }
     return $event;
 }
@@ -64,14 +84,15 @@ function tm_order_headline(string $title): string
 
 /**
  * The headliner plus any co-headliners joined by "&", ",", "+", "and" or "x"
- * ("THE TEA PARTY, HEADSTONES & FINGER ELEVEN"), each with its name as Ticketmaster writes it.
+ * ("THE TEA PARTY, HEADSTONES & FINGER ELEVEN"), as [['name' => ..., 'attraction' => ... or null], ...]
+ * with each name as Ticketmaster writes it. Acts after "with" are openers and aren't included.
  */
 function tm_order_acts(string $head, array $words, array $artist, int $used, ?string $key): array
 {
-    $acts = [$artist['name']];
+    $acts = [['name' => $artist['name'], 'attraction' => $artist]];
     $rest = array_slice($words, $used);
     $coBill = preg_match('/[,&+]|\s(and|x)\s/i', $head);
-    while ($rest && $coBill && count($acts) < 4) {
+    while ($rest && $coBill && count($acts) < 6) {
         while ($rest && in_array($rest[0], ['and', 'x'], true)) {
             array_shift($rest);
         }
@@ -80,19 +101,13 @@ function tm_order_acts(string $head, array $words, array $artist, int $used, ?st
         }
         [$next, $n] = tm_find_artist($rest, $key);
         if (!$next) {
-            $acts[] = tm_title_case(implode(' ', $rest));
+            $acts[] = ['name' => tm_title_case(implode(' ', $rest)), 'attraction' => null];
             break;
         }
-        $acts[] = $next['name'];
+        $acts[] = ['name' => $next['name'], 'attraction' => $next];
         $rest = array_slice($rest, $n);
     }
     return $acts;
-}
-
-function implode_acts(array $acts): string
-{
-    $last = array_pop($acts);
-    return $acts ? implode(', ', $acts) . ' & ' . $last : $last;
 }
 
 /** City of a venue by its exact name, through the Discovery API ("Centre Bell" → "Montreal"). */

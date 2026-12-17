@@ -75,8 +75,12 @@ t "orders: sport detected"         '"kind":"sport"' a POST import-orders/ '{"eve
 t "orders: festival pass days"     '"end_date":"2026-08-02"' a POST import-orders/ '{"events":[{"title":"OSHEAGA 2026 - 3-JOURS","date":"2026-07-31","venue":"Parc Jean Drapeau"}]}'
 if grep -Eq '^ticketmaster_key=.+' "$CROWDNOTE_CONFIG"; then
   t "orders: concert + city"       '"kind":"concert","name":"Muse","date":"2023-03-15","end_date":"2023-03-15","location":"Centre Bell, Montreal"' a POST import-orders/ '{"events":[{"title":"MUSE: WILL OF THE PEOPLE TOUR","date":"2023-03-15","venue":"Centre Bell"}]}'
-  t "orders: co-headliners"        '"name":"Megadeth & Lamb of God"' a POST import-orders/ '{"events":[{"title":"MEGADETH AND LAMB OF GOD","date":"2022-05-17","venue":"Place Bell"}]}'
-  t "orders: X presents Y"         '"name":"Alice in Chains, Breaking Benjamin & Bush"' a POST import-orders/ '{"events":[{"title":"KROCK PRESENTS ALICE IN CHAINS X BREAKING BENJAMIN + BUSH","date":"2022-08-13","venue":""}]}'
+  MLOG='{"events":[{"title":"MEGADETH AND LAMB OF GOD","date":"2022-05-17","venue":"Place Bell"}]}'
+  t "orders: co-headliner 1 of 2"  '"name":"Megadeth","date":"2022-05-17"' a POST import-orders/ "$MLOG"
+  t "orders: co-headliner 2 of 2"  '"shared_with":["Megadeth"]' a POST import-orders/ "$MLOG"
+  t "orders: X presents Y, 3 acts" '"name":"Bush"' a POST import-orders/ '{"events":[{"title":"KROCK PRESENTS ALICE IN CHAINS X BREAKING BENJAMIN + BUSH","date":"2022-08-13","venue":""}]}'
+  t "orders: 3 acts shared_with"   '"shared_with":["Breaking Benjamin","Bush"]' a POST import-orders/ '{"events":[{"title":"KROCK PRESENTS ALICE IN CHAINS X BREAKING BENJAMIN + BUSH","date":"2022-08-13","venue":""}]}'
+  t "orders: band with + not split" '"shared_with":[]' a POST import-orders/ '{"events":[{"title":"FLORENCE + THE MACHINE: DANCE FEVER TOUR","date":"2022-09-13","venue":""}]}'
   t "orders: already added"        '"duplicate":true' a POST import-orders/ '{"events":[{"title":"MUSE","date":"2023-02-25","venue":""}]}'
 fi
 t "concert delete"              'Concert deleted' a DELETE "concert/?id=$CID"

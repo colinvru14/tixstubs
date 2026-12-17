@@ -1,7 +1,10 @@
 <?php
 /**
  * POST {"events": [{"title": ..., "date": "YYYY-MM-DD", "venue": ...}, ...]}   (up to 10 per request)
- *   → {"status": 1, "events": [{kind, name, date, end_date, location, cover_img, duplicate}, ...]}
+ *   → {"status": 1, "events": [{kind, name, date, end_date, location, cover_img, thumb, shared_with, duplicate}, ...]}
+ *
+ * A co-headlined show comes back as one concert per headliner (shared_with names the others), so
+ * there can be more events out than in.
  *
  * Looks up rows read from a Ticketmaster "My Tickets → Past Events" page (the app reads the PDF or the
  * pasted page text in the browser and sends only these three fields). kind is concert, festival, sport
@@ -35,10 +38,11 @@ $festivalExists = db()->prepare('SELECT 1 FROM festivals WHERE user_id = ? AND s
 
 $events = [];
 foreach ($rows as $row) {
-    $e = tm_order_to_event($row['title'], $row['date'], trim($row['venue'] ?? ''), $key);
-    $stmt = $e['kind'] === 'festival' ? $festivalExists : $concertExists;
-    $stmt->execute([$userId, $e['date'], $e['name']]);
-    $e['duplicate'] = (bool) $stmt->fetchColumn();
-    $events[] = $e;
+    foreach (tm_order_to_events($row['title'], $row['date'], trim($row['venue'] ?? ''), $key) as $e) {
+        $stmt = $e['kind'] === 'festival' ? $festivalExists : $concertExists;
+        $stmt->execute([$userId, $e['date'], $e['name']]);
+        $e['duplicate'] = (bool) $stmt->fetchColumn();
+        $events[] = $e;
+    }
 }
 respond(['status' => 1, 'events' => $events]);

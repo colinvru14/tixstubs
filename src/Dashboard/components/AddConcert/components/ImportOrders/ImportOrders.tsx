@@ -13,6 +13,7 @@ interface FoundEvent {
   location: string;
   cover_img: string;
   thumb: string;
+  shared_with: string[]; // the other headliners of a co-headlined show, each added as its own concert
   duplicate: boolean;
 }
 
@@ -28,6 +29,11 @@ const BADGES: Record<Kind, string> = { concert: '', festival: 'Festival', sport:
 
 function formatDate(iso: string) {
   return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
+/** ["A"] → "A", ["A", "B"] → "A & B", ["A", "B", "C"] → "A, B & C" */
+function listNames(names: string[]) {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
 }
 
 /**
@@ -204,6 +210,9 @@ export function ImportOrders({ onClose }: { onClose: () => void }) {
                       {formatDate(r.date)}{r.end_date !== r.date ? ` – ${formatDate(r.end_date)}` : ''}
                       {r.location ? ` · ${r.location}` : ''}
                     </span>
+                    {r.shared_with.length > 0 && (
+                      <span className="import-orders-meta">Shared bill with {listNames(r.shared_with)}</span>
+                    )}
                     {r.duplicate && <span className="import-orders-badge dup">Already added</span>}
                     {!r.duplicate && BADGES[r.kind] && <span className={`import-orders-badge ${r.kind}`}>{BADGES[r.kind]}</span>}
                   </span>
