@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLocationDot } from '@fortawesome/free-solid-svg-icons';
 import { Stars, ratingLabel } from '../StarRating';
 import { CoverImage } from './CoverImage';
+import { AvatarStack, Person, namesList } from '../People';
 import './css/EventTile.css';
 
 interface Props {
@@ -17,6 +18,8 @@ interface Props {
   end?: string;
   /** The user's rating, 0 to 5 in half stars; shown on the stub. */
   rating?: number | null;
+  /** Friends on the same stub; shown as little avatars. */
+  friends?: Person[];
   onClick?: () => void;
   selected?: boolean;
   /** The add-form preview: no hover lift, no click. */
@@ -78,7 +81,7 @@ function stubDate(start: string, end?: string) {
  * An event tile: the artist photo fills the card, with a Liquid Glass ticket stub on the left
  * (translucent, so the photo shows through) separated by a perforated edge with notches.
  */
-export function EventTile({ title, sharedWith, location, coverImg, start, end, rating, onClick, selected, preview }: Props) {
+export function EventTile({ title, sharedWith, location, coverImg, start, end, rating, friends = [], onClick, selected, preview }: Props) {
   const rated = rating !== null && rating !== undefined;
   const date = stubDate(start, end);
   const chip = relativeLabel(start);
@@ -97,7 +100,7 @@ export function EventTile({ title, sharedWith, location, coverImg, start, end, r
       onKeyDown={onKeyDown}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
-      aria-label={onClick ? [title, sharedWith && `with ${sharedWith}`, location, rated && `rated ${ratingLabel(rating)}`].filter(Boolean).join(', ') : undefined}
+      aria-label={onClick ? [title, sharedWith && `with ${sharedWith}`, location, rated && `rated ${ratingLabel(rating)}`, friends.length > 0 && `went with ${namesList(friends)}`].filter(Boolean).join(', ') : undefined}
     >
       <div className={`tile-ticket${rated ? ' rated' : ''}`}>
         {coverImg && (
@@ -121,7 +124,14 @@ export function EventTile({ title, sharedWith, location, coverImg, start, end, r
         </div>
 
         <div className="tile-body">
-          {chip && <span className="tile-chip">{chip}</span>}
+          <div className="tile-top">
+            {friends.length > 0 && (
+              <span className="tile-friends" title={`Went with ${namesList(friends)}`}>
+                <AvatarStack people={friends} size={26} />
+              </span>
+            )}
+            {chip && <span className="tile-chip">{chip}</span>}
+          </div>
           <div className="tile-text">
             <h3 className="tile-title">{title}</h3>
             {sharedWith && <p className="tile-with">with {sharedWith}</p>}

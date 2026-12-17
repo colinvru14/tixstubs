@@ -1,7 +1,7 @@
 #!/bin/bash
 # End-to-end checks for the CrowdNote API against the local dev database: `npm run test:api`.
 # Starts its own PHP server on port 8788 (so it works whether or not `npm run dev` is running).
-# Test accounts it creates are random (tester12345 etc.); `npm run dev:reset-db` clears them.
+# Its two test accounts (tester12345, other12345) and everything they made are deleted when it finishes.
 source "$(dirname "$0")/lib.sh"
 ensure_config
 ensure_mysql
@@ -21,6 +21,19 @@ check() { # name expected-substring actual
 }
 t() { local n=$1 e=$2; shift 2; local r; r=$(req "$@"); check "$n" "$e" "$r"; }
 U=tester$RANDOM; V=other$RANDOM
+# also clears accounts left by earlier runs that were stopped part way
+delete_test_accounts() {
+  local test_users="SELECT id FROM users WHERE username REGEXP '^(tester|other)[0-9]+\$'"
+  mysql_cli "$DB_NAME" -e "
+    DELETE FROM stub_comments WHERE user_id IN ($test_users);
+    DELETE FROM stub_invites WHERE from_user IN ($test_users) OR to_user IN ($test_users);
+    DELETE FROM concerts WHERE user_id IN ($test_users);
+    DELETE FROM festivals WHERE user_id IN ($test_users);
+    DELETE FROM users WHERE id IN (SELECT id FROM ($test_users) AS t);
+    DELETE s FROM stubs s LEFT JOIN concerts c ON c.stub_id = s.id WHERE c.id IS NULL;
+    DELETE m FROM stub_comments m LEFT JOIN stubs s ON s.id = m.stub_id WHERE s.id IS NULL;
+    DELETE i FROM stub_invites i LEFT JOIN stubs s ON s.id = i.stub_id WHERE s.id IS NULL;"
+}
 t "me logged out = 401"        ' 401' a GET me/
 t "signup validation"           'Password must be at least 8' a POST signup/ "{\"username\":\"$U\",\"password\":\"short\",\"fname\":\"Te\",\"lname\":\"St\",\"email\":\"t@example.com\"}"
 t "signup ok"                   '"status":1' a POST signup/ "{\"username\":\"$U\",\"password\":\"p@ss word!\",\"fname\":\"Anne-Marie\",\"lname\":\"O'Neil\",\"email\":\"t@example.com\"}"
@@ -75,6 +88,74 @@ t "user 2 can't update"         ' 404' b POST "concert/?id=$CID" '{"artist":"Hac
 t "user 2 can't rate"           ' 404' b POST "rating/?id=$CID" '{"rating":0.5}'
 t "user 2 can't delete"         ' 404' b DELETE "concert/?id=$CID"
 t "user 2 can't read festival"  ' 404' b GET "festival/?id=$FID"
+# shared stubs: user 1 adds user 2 to a concert
+R=$(req a POST concerts/ '{"artist":"Arkells","date":"2024-06-15","location":"Budweiser Stage, Toronto","rating":4}'); SID=$(echo "$R" | sed -E 's/.*"id":([0-9]+).*/\1/')
+t "stub: alone at first"        '"stub_id":null,"members":[{"me":true' a GET "stub/?id=$SID"
+t "stub: find a friend"         "\"username\":\"$V\"" a GET "users/?q=$V"
+t "stub: search needs 2 chars"  '[] 200' a GET "users/?q=o"
+t "stub: search skips you"      '[] 200' a GET "users/?q=$U"
+t "stub: invite nobody"         "no one with that username" a POST "stub-invite/?id=$SID" '{"username":"nobody-here-xyz"}'
+t "stub: invite yourself"       "already on this stub" a POST "stub-invite/?id=$SID" "{\"username\":\"$U\"}"
+t "stub: invite friend"         ' 201' a POST "stub-invite/?id=$SID" "{\"username\":\"@$V\"}"
+t "stub: invite twice"          'already been invited' a POST "stub-invite/?id=$SID" "{\"username\":\"$V\"}"
+t "stub: shows invited"         "\"invited\":[{\"id\"" a GET "stub/?id=$SID"
+t "stub: no comments alone"     '"comments":[]' a GET "stub/?id=$SID"
+t "stub: friend can't read it"  ' 404' b GET "stub/?id=$SID"
+t "stub: friend can't comment"  ' 404' b POST "comments/?id=$SID" '{"body":"hi"}'
+t "invites: friend sees it"     '"concert":{"artist":"Arkells"' b GET invites/
+t "invites: has it? no"         '"have_it":false' b GET invites/
+t "invites: not for user 1"     '[] 200' a GET invites/
+IID=$(req b GET invites/ | sed -E 's/^\[\{"id":([0-9]+).*/\1/')
+t "invites: user 1 can't answer" ' 404' a POST "invites/?id=$IID" '{"action":"accept"}'
+t "invites: bad action"         'accept or decline' b POST "invites/?id=$IID" '{"action":"maybe"}'
+t "invites: accept"             '"linked":false' b POST "invites/?id=$IID" '{"action":"accept"}'
+t "invites: gone after"         '[] 200' b GET invites/
+t "invites: answer twice"       ' 404' b POST "invites/?id=$IID" '{"action":"decline"}'
+FCID=$(req b GET concerts/ | grep -o '"id":[0-9]*,"artist":"Arkells"' | sed -E 's/"id":([0-9]+).*/\1/')
+t "stub: friend got a copy"     '"artist":"Arkells","shared_with":"","date":"2024-06-15"' b GET "concert/?id=$FCID"
+t "stub: friend unrated"        '"rating":null' b GET "concert/?id=$FCID"
+t "stub: friends on the tile"   "\"friends\":[{\"username\":\"$V\"" a GET "concert/?id=$SID"
+t "stub: and in the list"       "\"friends\":[{\"username\":\"$U\"" b GET concerts/
+t "stub: friend rates it"       '"rating":2.5' b POST "rating/?id=$FCID" '{"rating":2.5,"note":"too loud"}'
+t "stub: see friend's rating"   '"rating":2.5,"rating_note":"too loud"' a GET "stub/?id=$SID"
+t "comments: post"              ' 201' a POST "comments/?id=$SID" '{"body":"  What a night  "}'
+t "comments: empty"             'needs some text' b POST "comments/?id=$FCID" '{"body":"   "}'
+t "comments: too long"          'needs some text' b POST "comments/?id=$FCID" "{\"body\":\"$(printf 'a%.0s' {1..2001})\"}"
+t "comments: friend replies"    ' 201' b POST "comments/?id=$FCID" '{"body":"Agreed!"}'
+t "comments: both see them"     '"body":"What a night"' b GET "stub/?id=$FCID"
+t "comments: in order, mine"    '"body":"Agreed!","created_at":' a GET "stub/?id=$SID"
+CMID=$(req a GET "stub/?id=$SID" | grep -o '"comments":\[{"id":[0-9]*' | grep -o '[0-9]*$')
+t "comments: can't delete others" ' 404' b DELETE "comments/?id=$CMID"
+t "comments: delete mine"       'Comment deleted' a DELETE "comments/?id=$CMID"
+RID2=$(req a POST concerts/ '{"artist":"Solo Show","date":"2024-01-05"}' | sed -E 's/.*"id":([0-9]+).*/\1/')
+t "comments: unshared concert"  'Add the friends you went with first' a POST "comments/?id=$RID2" '{"body":"x"}'
+# inviting someone who already has the show links their copy
+LC=$(req b POST concerts/ '{"artist":"metric","date":"2024-07-01","location":"Massey Hall"}' | sed -E 's/.*"id":([0-9]+).*/\1/')
+MC=$(req a POST concerts/ '{"artist":"Metric","date":"2024-07-01","location":"Massey Hall, Toronto"}' | sed -E 's/.*"id":([0-9]+).*/\1/')
+t "invite: friend has it"       ' 201' a POST "stub-invite/?id=$MC" "{\"username\":\"$V\"}"
+t "invites: has it? yes"        '"have_it":true' b GET invites/
+IID2=$(req b GET invites/ | sed -E 's/^\[\{"id":([0-9]+).*/\1/')
+t "invites: accept links"       '"linked":true' b POST "invites/?id=$IID2" '{"action":"accept"}'
+check "invites: no duplicate"   '1' "$(req b GET concerts/ | grep -oi '"artist":"metric"' | wc -l | tr -d ' ')"
+t "invite: linked copy kept"    '"artist":"metric"' b GET "concert/?id=$LC"
+t "invite: linked on stub"      "\"friends\":[{\"username\":\"$U\"" b GET "concert/?id=$LC"
+# decline, cancel
+t "invite again after accept"   "already on this stub" a POST "stub-invite/?id=$MC" "{\"username\":\"$V\"}"
+NC=$(req a POST concerts/ '{"artist":"Muse","date":"2025-02-02"}' | sed -E 's/.*"id":([0-9]+).*/\1/')
+R=$(req a POST "stub-invite/?id=$NC" "{\"username\":\"$V\"}"); NIID=$(echo "$R" | sed -E 's/.*"id":([0-9]+).*/\1/')
+t "invite: friend can't cancel" ' 404' b DELETE "stub-invite/?id=$NIID"
+t "invite: cancel"              'Invite cancelled' a DELETE "stub-invite/?id=$NIID"
+t "invites: cancelled gone"     '[] 200' b GET invites/
+t "invite: re-invite"           ' 201' a POST "stub-invite/?id=$NC" "{\"username\":\"$V\"}"
+NIID=$(req b GET invites/ | sed -E 's/^\[\{"id":([0-9]+).*/\1/')
+t "invites: decline"            'Invite declined' b POST "invites/?id=$NIID" '{"action":"decline"}'
+t "invites: declined gone"      '[] 200' b GET invites/
+# leaving: deleting your copy takes you off; the last one off clears the comments
+t "leave: friend deletes"       'Concert deleted' b DELETE "concert/?id=$FCID"
+t "leave: friend gone"          '"friends":[]' a GET "concert/?id=$SID"
+t "leave: comments stay"        '"body":"Agreed!"' a GET "stub/?id=$SID"
+t "leave: last one"             'Concert deleted' a DELETE "concert/?id=$SID"
+check "leave: comments removed"  '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM stub_comments c LEFT JOIN concerts k ON k.stub_id = c.stub_id WHERE k.id IS NULL")"
 t "user 1 data intact"          '"artist":"Muse"' a GET "concert/?id=$CID"
 t "user 1 rating intact"        '"rating":5,' a GET "concert/?id=$CID"
 t "rating clear"                'Rating cleared' a POST "rating/?id=$CID" '{"rating":null}'
@@ -127,5 +208,7 @@ t "bad id = 400"                ' 400' a GET "concert/?id=abc"
 check "api/lib is blocked"         ' 403' "$(curl -s -o /dev/null -w ' %{http_code}' "$B/lib/bootstrap.php")"
 check "unknown endpoint = 404"      ' 404' "$(curl -s -o /dev/null -w ' %{http_code}' "$B/nope/")"
 t "demo account can log in"         '"fname":"Demo"' c POST login/ '{"username":"demouser","password":"demo-password"}'
+delete_test_accounts
+check "test accounts removed"    '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM users WHERE username REGEXP '^(tester|other)[0-9]+\$'")"
 echo; echo "PASSED $pass  FAILED $fail"; rm -rf "$D"
 [ "$fail" = 0 ]

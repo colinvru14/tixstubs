@@ -1,8 +1,10 @@
 <?php
 /**
  * Fills the LOCAL development database with a demo account and sample concerts and festivals,
- * with dates relative to today so both the Home and Upcoming tabs have something to show.
- * Run by `npm run dev` when the database has no users, and by `npm run dev:reset-db`.
+ * with dates relative to today so both the Home and Upcoming tabs have something to show, and a
+ * second account, a friend, for trying shared stubs: the friend has invited the demo account onto
+ * one of its past shows, rated it and left a comment.
+ * Run by `npm run dev` (it only adds an account that isn't there yet) and by `npm run dev:reset-db`.
  * Refuses to run against any database whose name doesn't end in _dev.
  */
 if (PHP_SAPI !== 'cli') {
@@ -14,6 +16,8 @@ restore_exception_handler();
 
 const DEMO_USERNAME = 'demouser';
 const DEMO_PASSWORD = 'demo-password';
+const FRIEND_USERNAME = 'demofriend';
+const FRIEND_PASSWORD = 'demo-password';
 
 $dbName = (string) config('client', 'database');
 if (!getenv('CROWDNOTE_CONFIG') || !str_ends_with($dbName, '_dev')) {
@@ -22,16 +26,12 @@ if (!getenv('CROWDNOTE_CONFIG') || !str_ends_with($dbName, '_dev')) {
 }
 
 $pdo = db();
-$stmt = $pdo->prepare('SELECT 1 FROM users WHERE username = ?');
-$stmt->execute([DEMO_USERNAME]);
-if ($stmt->fetchColumn()) {
-    echo "Demo account already exists.\n";
-    exit;
-}
-
-$pdo->prepare('INSERT INTO users (fname, lname, username, password, email) VALUES (?, ?, ?, ?, ?)')
-    ->execute(['Demo', 'User', DEMO_USERNAME, password_hash(DEMO_PASSWORD, PASSWORD_DEFAULT), 'demo@example.com']);
-$userId = (int) $pdo->lastInsertId();
+$userIdOf = function (string $username) use ($pdo): ?int {
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute([$username]);
+    $id = $stmt->fetchColumn();
+    return $id === false ? null : (int) $id;
+};
 
 $day = fn (int $offset): string => date('Y-m-d', strtotime("$offset days"));
 $photo = function (string $name): string {
@@ -39,6 +39,19 @@ $photo = function (string $name): string {
     echo '  ' . str_pad($name, 18) . ($url ? "photo found\n" : "no photo\n");
     return $url ?? '';
 };
+
+if ($userIdOf(DEMO_USERNAME) === null) {
+    seed_demo($pdo, $day, $photo);
+}
+if ($userIdOf(FRIEND_USERNAME) === null) {
+    seed_friend($pdo, $userIdOf(DEMO_USERNAME), $day, $photo);
+}
+
+function seed_demo(PDO $pdo, callable $day, callable $photo): void
+{
+$pdo->prepare('INSERT INTO users (fname, lname, username, password, email) VALUES (?, ?, ?, ?, ?)')
+    ->execute(['Demo', 'User', DEMO_USERNAME, password_hash(DEMO_PASSWORD, PASSWORD_DEFAULT), 'demo@example.com']);
+$userId = (int) $pdo->lastInsertId();
 
 echo "Adding sample events for '" . DEMO_USERNAME . "':\n";
 $concerts = [
@@ -63,3 +76,42 @@ foreach ($festivals as [$name, $start, $end, $location]) {
 }
 
 echo "Demo login: " . DEMO_USERNAME . " / " . DEMO_PASSWORD . "\n";
+}
+
+/**
+ * The friend: a few shows of their own, and the demo account's most recent past show (one not shared
+ * yet), which they "went to too": they've rated it, commented, and invited the demo account.
+ */
+function seed_friend(PDO $pdo, ?int $demoId, callable $day, callable $photo): void
+{
+    $pdo->prepare('INSERT INTO users (fname, lname, username, password, email) VALUES (?, ?, ?, ?, ?)')
+        ->execute(['Sam', 'Rivera', FRIEND_USERNAME, password_hash(FRIEND_PASSWORD, PASSWORD_DEFAULT), 'friend@example.com']);
+    $friendId = (int) $pdo->lastInsertId();
+
+    echo "Adding sample events for '" . FRIEND_USERNAME . "':\n";
+    $insert = $pdo->prepare('INSERT INTO concerts (artist, date, location, cover_img, rating, user_id) VALUES (?, ?, ?, ?, ?, ?)');
+    foreach ([['Metric', -400, 'Massey Hall, Toronto', 4], ['Muse', 35, 'Scotiabank Arena, Toronto', null]] as [$artist, $offset, $location, $rating]) {
+        $insert->execute([$artist, $day($offset), $location, $photo($artist), $rating, $friendId]);
+    }
+
+    $shared = null;
+    if ($demoId !== null) {
+        $stmt = $pdo->prepare('SELECT id, artist, shared_with, date, location, cover_img FROM concerts WHERE user_id = ? AND date < CURDATE() AND stub_id IS NULL ORDER BY date DESC LIMIT 1');
+        $stmt->execute([$demoId]);
+        $shared = $stmt->fetch() ?: null;
+    }
+    if ($shared) {
+        $now = gmdate('Y-m-d H:i:s');
+        $pdo->prepare('INSERT INTO stubs (created_by) VALUES (?)')->execute([$friendId]);
+        $stubId = (int) $pdo->lastInsertId();
+        $pdo->prepare('INSERT INTO concerts (artist, shared_with, date, location, cover_img, rating, rating_note, stub_id, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$shared['artist'], $shared['shared_with'], $shared['date'], $shared['location'], $shared['cover_img'], 4.5, 'Best encore I have seen in years.', $stubId, $friendId]);
+        $friendConcert = (int) $pdo->lastInsertId();
+        $pdo->prepare('INSERT INTO stub_invites (stub_id, concert_id, from_user, to_user, created_at) VALUES (?, ?, ?, ?, ?)')
+            ->execute([$stubId, $friendConcert, $friendId, $demoId, $now]);
+        $pdo->prepare('INSERT INTO stub_comments (stub_id, user_id, body, created_at) VALUES (?, ?, ?, ?)')
+            ->execute([$stubId, $friendId, "That was such a good night. Did you get any videos of the encore?", $now]);
+        echo "  invited " . DEMO_USERNAME . " to {$shared['artist']} ({$shared['date']})\n";
+    }
+    echo "Friend login: " . FRIEND_USERNAME . " / " . FRIEND_PASSWORD . "\n";
+}

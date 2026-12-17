@@ -31,3 +31,47 @@ SET @step := (SELECT IF(COUNT(*) = 0,
 PREPARE step FROM @step;
 EXECUTE step;
 DEALLOCATE PREPARE step;
+
+-- 2026-12: shared stubs. concerts.stub_id links the copies of friends who went together.
+-- A concert shared by friends who went together. The people on it are the concert rows pointing here
+-- (each keeps their own copy, with their own rating); comments (and later photos) belong to the stub.
+CREATE TABLE IF NOT EXISTS `stubs` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `created_by` int NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Someone on a stub adding a friend: the friend accepts (and gets the concert) or declines.
+CREATE TABLE IF NOT EXISTS `stub_invites` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `stub_id` int NOT NULL,
+  `concert_id` int NOT NULL COMMENT 'the inviter''s concert, copied for the friend on accepting',
+  `from_user` int NOT NULL,
+  `to_user` int NOT NULL,
+  `status` enum('pending','accepted','declined','cancelled') NOT NULL DEFAULT 'pending',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `responded_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `to_user` (`to_user`, `status`),
+  KEY `stub_id` (`stub_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `stub_comments` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `stub_id` int NOT NULL,
+  `user_id` int NOT NULL,
+  `body` varchar(2000) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `stub_id` (`stub_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE concerts ADD COLUMN stub_id int DEFAULT NULL AFTER rating_note, ADD KEY stub_id (stub_id)',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'concerts' AND COLUMN_NAME = 'stub_id');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;

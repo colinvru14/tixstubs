@@ -31,12 +31,13 @@ function concert_input(array $in): array
 }
 
 /** The columns a concert is sent to the app with. */
-const CONCERT_COLUMNS = 'id, artist, shared_with, date, location, cover_img, rating, rating_note';
+const CONCERT_COLUMNS = 'id, artist, shared_with, date, location, cover_img, rating, rating_note, stub_id';
 
 /** A concert row as the app wants it: the rating as a number (MySQL hands decimals over as text). */
 function concert_out(array $row): array
 {
     $row['rating'] = $row['rating'] === null ? null : (float) $row['rating'];
+    $row['stub_id'] = $row['stub_id'] === null ? null : (int) $row['stub_id'];
     return $row;
 }
 

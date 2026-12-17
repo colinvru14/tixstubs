@@ -68,6 +68,7 @@ export function Home({ upcoming }: Props) {
                 coverImg={concert.cover_img}
                 start={concert.date}
                 rating={concert.rating}
+                friends={concert.friends}
                 selected={selectedCard === concert.id && isModalOpen}
                 onClick={() => handleCardClick(concert.id)}
               />

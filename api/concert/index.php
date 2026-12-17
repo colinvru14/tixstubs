@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/events.php';
+require __DIR__ . '/../lib/stubs.php';
 
 $method = method('GET', 'POST', 'DELETE');
 $userId = require_user();
@@ -11,15 +12,20 @@ if ($method === 'GET') {
     $stmt = db()->prepare('SELECT ' . CONCERT_COLUMNS . ' FROM concerts WHERE id = ? AND user_id = ?');
     $stmt->execute([$id, $userId]);
     $concert = $stmt->fetch();
-    $concert ? respond(concert_out($concert)) : respond(['status' => 0, 'message' => 'Concert not found'], 404);
+    $concert ? respond(with_friends([concert_out($concert)], $userId)[0]) : respond(['status' => 0, 'message' => 'Concert not found'], 404);
 }
 
+// Deleting your concert takes you off its stub; the last one off removes the stub's comments too.
 if ($method === 'DELETE') {
-    $stmt = db()->prepare('DELETE FROM concerts WHERE id = ? AND user_id = ?');
+    $stmt = db()->prepare('SELECT stub_id FROM concerts WHERE id = ? AND user_id = ?');
     $stmt->execute([$id, $userId]);
-    $stmt->rowCount()
-        ? respond(['status' => 1, 'message' => 'Concert deleted'])
-        : respond(['status' => 0, 'message' => 'Concert not found'], 404);
+    $stubId = $stmt->fetchColumn();
+    if ($stubId === false) {
+        respond(['status' => 0, 'message' => 'Concert not found'], 404);
+    }
+    db()->prepare('DELETE FROM concerts WHERE id = ? AND user_id = ?')->execute([$id, $userId]);
+    tidy_stub($stubId === null ? null : (int) $stubId);
+    respond(['status' => 1, 'message' => 'Concert deleted']);
 }
 
 // POST: update the concert. A body without shared_with leaves it as it is. The rating is saved

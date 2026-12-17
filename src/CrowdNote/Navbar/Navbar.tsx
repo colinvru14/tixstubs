@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowRightFromBracket } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRightFromBracket, faTicket } from "@fortawesome/free-solid-svg-icons";
 import "./css/Navbar.css";
 import logo from './../../images/logo_transparent.png';
 import { NavItem } from "..";
@@ -12,6 +12,8 @@ interface NavbarProps {
   onNavItemClick: (navItem: NavItem) => void;
   user: CurrentUser;
   onLogout: () => void;
+  /** Pending invites to shared stubs; shown as a badge. */
+  invitesCount: number;
 }
 
 const TABS: { id: NavItem; label: string }[] = [
@@ -20,7 +22,7 @@ const TABS: { id: NavItem; label: string }[] = [
   { id: "upcoming", label: "Upcoming" },
 ];
 
-export function Navbar({ currentNav, onNavItemClick, user, onLogout }: NavbarProps) {
+export function Navbar({ currentNav, onNavItemClick, user, onLogout, invitesCount }: NavbarProps) {
   const tabsRef = useRef<HTMLElement>(null);
   const bubbleRef = useRef<HTMLSpanElement>(null);
   useStickyBubble(tabsRef, bubbleRef, currentNav);
@@ -46,7 +48,20 @@ export function Navbar({ currentNav, onNavItemClick, user, onLogout }: NavbarPro
         ))}
       </nav>
 
-      <AccountMenu user={user} onLogout={onLogout} />
+      <div className="topbar-end">
+        <button
+          className={`invites-button glass${currentNav === "invites" ? " active" : ""}`}
+          onClick={() => onNavItemClick("invites")}
+          aria-current={currentNav === "invites" ? "page" : undefined}
+          aria-label={invitesCount ? `Invites, ${invitesCount} waiting` : "Invites"}
+          title="Invites"
+        >
+          <FontAwesomeIcon icon={faTicket} />
+          <span className="invites-label">Invites</span>
+          {invitesCount > 0 && <span className="invites-badge" key={invitesCount}>{invitesCount > 9 ? "9+" : invitesCount}</span>}
+        </button>
+        <AccountMenu user={user} onLogout={onLogout} />
+      </div>
     </header>
   );
 }

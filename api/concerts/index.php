@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/events.php';
+require __DIR__ . '/../lib/stubs.php';
 
 $method = method('GET', 'POST');
 $userId = require_user();
@@ -8,7 +9,7 @@ $userId = require_user();
 if ($method === 'GET') {
     $stmt = db()->prepare('SELECT ' . CONCERT_COLUMNS . ' FROM concerts WHERE user_id = ? ORDER BY date');
     $stmt->execute([$userId]);
-    respond(array_map('concert_out', $stmt->fetchAll()));
+    respond(with_friends(array_map('concert_out', $stmt->fetchAll()), $userId));
 }
 
 // POST: add a concert, optionally with a rating ("rating": 0-5 in halves, "rating_note")

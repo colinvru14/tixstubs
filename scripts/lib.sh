@@ -81,14 +81,12 @@ ensure_mysql() {
   die "MySQL didn't start. Try opening the MAMP app and clicking Start, then run this again."
 }
 
-# Creates the dev database and any missing tables; seeds the demo account if there are no users yet.
+# Creates the dev database and any missing tables; adds the demo and friend accounts if they're missing.
 ensure_db() {
   mysql_cli "" -e "CREATE DATABASE IF NOT EXISTS \`$DB_NAME\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
   mysql_cli "$DB_NAME" < "$ROOT/db/schema.sql"
   mysql_cli "$DB_NAME" < "$ROOT/db/migrations.sql"
-  if [ "$(mysql_cli "$DB_NAME" -N -e 'SELECT COUNT(*) FROM users')" = "0" ]; then
-    "$PHP" "$ROOT/scripts/seed-dev.php"
-  fi
+  "$PHP" "$ROOT/scripts/seed-dev.php"
 }
 
 reset_db() {

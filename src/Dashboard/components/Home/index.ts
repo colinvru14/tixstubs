@@ -1,3 +1,5 @@
+import { Person } from '../People';
+
 export interface Concert {
   id: number;
   cover_img: string;
@@ -10,6 +12,10 @@ export interface Concert {
   rating: number | null;
   /** What the user wrote about their rating. */
   rating_note: string;
+  /** Set once the concert is shared with friends who went. */
+  stub_id: number | null;
+  /** The other people on the stub. */
+  friends: Person[];
 }
 
 export {Home} from './Home';

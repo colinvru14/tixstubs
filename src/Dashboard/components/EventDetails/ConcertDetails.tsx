@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCalendarDays, faCamera, faCheck, faListOl, faLocationDot, faStar, faUserGroup } from '@fortawesome/free-solid-svg-icons';
+import { faCalendarDays, faCamera, faCheck, faListOl, faLocationDot, faStar } from '@fortawesome/free-solid-svg-icons';
 import { api } from '../../../api';
 import { Concert } from '../Home';
 import { daysFromToday } from '../EventTile';
 import { StarInput, ratingWords } from '../StarRating';
 import { Fact, SheetEmpty, SheetHero, SheetSection, longDate, splitVenue } from './EventSheet';
+import { Comments, WentWith, useStub } from './StubPanels';
 import './css/EventDetails.css';
 
 interface Props {
@@ -27,6 +28,7 @@ export function ConcertDetails({ concert, onChange }: Props) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fields, setFields] = useState<Fields>(() => pickFields(concert));
+  const { stub, reload: reloadStub, failed: stubFailed } = useStub(concert.id);
 
   const upcoming = (daysFromToday(concert.date) ?? -1) >= 0;
   const [venue, city] = splitVenue(concert.location);
@@ -134,6 +136,8 @@ export function ConcertDetails({ concert, onChange }: Props) {
               <RatingCard concert={concert} onChange={onChange} />
             )}
 
+            <WentWith concert={concert} stub={stub} failed={stubFailed} reload={reloadStub} upcoming={upcoming} />
+
             <SheetSection title="Setlist" badge={setlist && setlist.length > 0 ? `${setlist.length} songs` : undefined}>
               {setlist === null ? (
                 <div className="setlist-loading" aria-label="Loading the setlist">
@@ -159,14 +163,13 @@ export function ConcertDetails({ concert, onChange }: Props) {
               {setlist && setlist.length > 0 && <p className="sheet-source">From setlist.fm</p>}
             </SheetSection>
 
-            <div className="sheet-pair">
-              <SheetSection title="Photos">
-                <SheetEmpty icon={<FontAwesomeIcon icon={faCamera} />}>No photos yet</SheetEmpty>
-              </SheetSection>
-              <SheetSection title="Went with">
-                <SheetEmpty icon={<FontAwesomeIcon icon={faUserGroup} />}>Nobody added yet</SheetEmpty>
-              </SheetSection>
-            </div>
+            <SheetSection title="Photos & videos">
+              <SheetEmpty icon={<FontAwesomeIcon icon={faCamera} />}>
+                {stub?.stub_id ? 'Soon you’ll be able to share photos and videos here with everyone on this stub.' : 'Photos and videos are coming soon.'}
+              </SheetEmpty>
+            </SheetSection>
+
+            <Comments concertId={concert.id} stub={stub} reload={reloadStub} />
           </>
         )}
       </div>

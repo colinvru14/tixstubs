@@ -37,11 +37,13 @@ never the production one. You need MAMP installed; the app doesn't need to be op
 | `npm run dev` | The whole app with live reload at http://localhost:3000. Starts MAMP's MySQL if needed, creates the dev database and a demo account the first time, and runs the PHP API on port 8787 (log in `.dev/api.log`). Ctrl+C stops it all. |
 | `npm run preview` | The production build served the way SiteGround serves it, at http://localhost:8090. Use it for a last check before pushing. |
 | `npm run test:api` | 39 end-to-end API checks (signup, login, permissions between accounts, validation, routing) against the dev database. |
-| `npm run dev:reset-db` | Wipes the dev database and recreates the tables and the demo account. |
+| `npm run dev:reset-db` | Wipes the dev database and recreates the tables and the demo accounts. |
 | `npm run dev:db` | Opens a `mysql` prompt on the dev database. |
 
-**Demo login:** `demouser` / `demo-password`. It has 5 concerts (3 past, 2 upcoming) and 2 festivals, dated
-relative to today.
+**Demo logins:** `demouser` / `demo-password` has 5 concerts (3 past, 2 upcoming) and 2 festivals, dated
+relative to today. `demofriend` / `demo-password` (Sam Rivera) is a second account for trying shared stubs: it has
+invited `demouser` to `demouser`'s most recent past show, rated it and left a comment. Either account is added
+again on the next `npm run dev` if it's missing.
 
 The local config is `~/.config/crowdnote/local-dev.cnf` (created on first run, MAMP's default `root`/`root` login).
 Add `ticketmaster_key` / `setlistfm_key` there to get artist photos and setlists locally. The scripts refuse to touch

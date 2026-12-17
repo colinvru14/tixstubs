@@ -269,8 +269,18 @@
   text-align: left;
 }
 
+.tile-top {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+}
+
+.tile-top .tile-chip {
+  margin-left: auto;
+}
+
 .tile-chip {
-  align-self: flex-end;
   padding: 6px 12px;
   border-radius: 999px;
   font-size: 0.78rem;

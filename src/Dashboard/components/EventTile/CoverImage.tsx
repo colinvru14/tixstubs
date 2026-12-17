@@ -48,6 +48,8 @@ export function CoverImage({ src, size, className, eager }: Props) {
     setLoaded(size === 'tile' && isPreloaded(src));
   }, [src, size]);
 
+  if (!src) return null; // no photo: the gradient behind shows
+
   const srcSet = size === 'tile' && !original ? tileSrcSet(src) : undefined;
 
   return (
