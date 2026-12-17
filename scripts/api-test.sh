@@ -56,6 +56,17 @@ t "login ok"                    '"fname":"Anne-Marie"' a POST login/ "{\"usernam
 t "setlist lookup"              '"songs":' a GET "setlist/?artist=Muse&date=2023-02-25"
 t "setlist bad date"            ' 400' a GET "setlist/?artist=Muse&date=25-02-2023"
 t "artist image"                '"url":' a GET "artist-image/?artist=Muse"
+t "import: not a link"            ' 422' a POST import-link/ '{"text":"Muse at the Rogers Centre"}'
+t "import: other site"            'Ticketmaster event link' a POST import-link/ '{"text":"https://www.google.com/event/ABC123"}'
+t "import: needs login"           ' 401' z POST import-link/ '{"text":"https://www.ticketmaster.com/muse-new-york-new-york-02-25-2023/event/3B005D6AA1A2B5E7"}'
+t "import: US link date (M-D-Y)"  '"date":"2023-02-25"' a POST import-link/ '{"text":"https://www.ticketmaster.com/muse-new-york-new-york-02-25-2023/event/3B005D6AA1A2B5E7"}'
+t "import: UK link date (D-M-Y)"  '"date":"2027-06-16"' a POST import-link/ '{"text":"https://www.ticketmaster.co.uk/shania-twain-the-places-ill-go-scarborough-16-06-2027/event/35006536D1E99CB6"}'
+t "import: link inside share text" '"match":"link"' a POST import-link/ '{"text":"Check out Taylor Swift on Ticketmaster! https://www.ticketmaster.ca/taylor-swift-the-eras-tour-toronto-ontario-11-14-2024/event/10006063C8A84A1D?irgwc=1."}'
+if grep -Eq '^ticketmaster_key=.+' "$CROWDNOTE_CONFIG"; then # these need the Ticketmaster API
+  t "import: past show artist"    '"artist":"Taylor Swift","date":"2024-11-14","location":"Toronto, Ontario"' a POST import-link/ '{"text":"https://www.ticketmaster.ca/taylor-swift-the-eras-tour-toronto-ontario-11-14-2024/event/10006063C8A84A1D"}'
+  req a POST concerts/ '{"artist":"Muse","date":"2023-02-25"}' >/dev/null
+  t "import: already added"       '"duplicate":true' a POST import-link/ '{"text":"https://www.ticketmaster.com/muse-new-york-new-york-02-25-2023/event/3B005D6AA1A2B5E7"}'
+fi
 t "concert delete"              'Concert deleted' a DELETE "concert/?id=$CID"
 t "deleted is gone"             ' 404' a GET "concert/?id=$CID"
 t "wrong method = 405"          ' 405' a PUT "concert/?id=$CID"
