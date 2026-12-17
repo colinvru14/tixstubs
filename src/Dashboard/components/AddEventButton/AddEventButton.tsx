@@ -1,10 +1,10 @@
 import { useCallback, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCalendarDays, faChevronDown, faMusic, faPlus } from "@fortawesome/free-solid-svg-icons";
+import { faCalendarDays, faChevronDown, faMusic, faPlus, faTicket } from "@fortawesome/free-solid-svg-icons";
 import { useDismiss } from "../../../CrowdNote";
 import { EventType } from "../AddConcert/components";
 
-/** The "Add event" pill in the page header; opens a menu to pick concert or festival. */
+/** The "Add event" pill in the page header; opens a menu to pick concert, festival or a Ticketmaster import. */
 export function AddEventButton({ onSelect }: { onSelect: (type: EventType) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -37,6 +37,13 @@ export function AddEventButton({ onSelect }: { onSelect: (type: EventType) => vo
             <span>
               Festival
               <small>A multi-day festival</small>
+            </span>
+          </button>
+          <button className="menu-item rich" role="menuitem" onClick={() => choose(EventType.Import)}>
+            <span className="menu-icon"><FontAwesomeIcon icon={faTicket} /></span>
+            <span>
+              Import from Ticketmaster
+              <small>All your past orders at once</small>
             </span>
           </button>
         </div>

@@ -1,0 +1,75 @@
+.import-link {
+  margin-bottom: 28px;
+}
+
+.import-link-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.addForm .import-link-row input[type="url"] {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.import-link-row button {
+  flex: none;
+  padding: 0 22px;
+  border: 2px solid #728ce9;
+  border-radius: 12px;
+  background: rgba(114, 140, 233, 0.1);
+  color: #a9b9f5;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.import-link-row button:hover:not(:disabled) {
+  background: linear-gradient(135deg, #728ce9 0%, #5a6fd8 100%);
+  color: #ffffff;
+}
+
+.import-link-row button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.import-link-note {
+  margin: 10px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: #c8d2f8;
+}
+
+.import-link-note.check {
+  color: #f5d38a;
+}
+
+.import-link-note.error {
+  color: #f59a9a;
+}
+
+.import-link-history {
+  margin-top: 12px;
+  padding: 0;
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: #a9b9f5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.import-link-or {
+  margin: 22px 0 0;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #6b7280;
+  text-align: center;
+}
