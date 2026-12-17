@@ -19,7 +19,7 @@ interface ImportResult {
  * "Paste a Ticketmaster link" box at the top of the Add Concert form. The API looks the event up and
  * the form is filled in; nothing is saved until the person presses Add.
  */
-export function ImportLink({ onImport }: { onImport: (concert: ImportedConcert) => void }) {
+export function ImportLink({ onImport, onImportHistory }: { onImport: (concert: ImportedConcert) => void; onImportHistory: () => void }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: 'ok' | 'check' | 'error'; message: string } | null>(null);
@@ -68,6 +68,9 @@ export function ImportLink({ onImport }: { onImport: (concert: ImportedConcert) 
         </button>
       </div>
       {note && <p className={`import-link-note ${note.kind}`} role="status">{note.message}</p>}
+      <button type="button" className="import-link-history" onClick={onImportHistory}>
+        Lots of past shows? Import your whole Ticketmaster history
+      </button>
       <p className="import-link-or">or fill it in yourself</p>
     </div>
   );

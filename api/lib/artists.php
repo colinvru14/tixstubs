@@ -28,6 +28,19 @@ function artist_image_url(string $artist): ?string
     return largest_image($images);
 }
 
+/** The link of the narrowest image at least $minWidth wide (for thumbnails), or null. */
+function small_image(array $images, int $minWidth = 200): ?string
+{
+    $best = null;
+    foreach ($images as $image) {
+        $w = $image['width'] ?? 0;
+        if (!empty($image['url']) && $w >= $minWidth && ($best === null || $w < ($best['width'] ?? 0))) {
+            $best = $image;
+        }
+    }
+    return $best['url'] ?? largest_image($images);
+}
+
 /** The link of the widest image in a Ticketmaster images list, or null. */
 function largest_image(array $images): ?string
 {

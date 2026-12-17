@@ -1,0 +1,239 @@
+import { useState } from "react";
+import { api } from "../../../../../api";
+import { OrderRow, parseOrders } from "./parseOrders";
+import './css/ImportOrders.css';
+
+type Kind = 'concert' | 'festival' | 'sport' | 'other';
+
+interface FoundEvent {
+  kind: Kind;
+  name: string;
+  date: string;
+  end_date: string;
+  location: string;
+  cover_img: string;
+  thumb: string;
+  duplicate: boolean;
+}
+
+interface Row extends FoundEvent {
+  checked: boolean;
+}
+
+type Step = 'start' | 'reading' | 'review' | 'saving' | 'done';
+
+const BATCH = 10; // must match IMPORT_BATCH in api/import-orders/index.php
+
+const BADGES: Record<Kind, string> = { concert: '', festival: 'Festival', sport: 'Sports', other: 'Not music?' };
+
+function formatDate(iso: string) {
+  return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
+/**
+ * One-time backfill from a Ticketmaster "My Tickets → Past Events" page saved as a PDF (or its text
+ * pasted). The browser reads the file; only each event's title, date and venue go to our API, which
+ * finds the artist, photo and city. Then the person ticks what to add.
+ */
+export function ImportOrders({ onClose }: { onClose: () => void }) {
+  const [step, setStep] = useState<Step>('start');
+  const [rows, setRows] = useState<Row[]>([]);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [error, setError] = useState('');
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasted, setPasted] = useState('');
+  const [result, setResult] = useState({ concerts: 0, festivals: 0, failed: [] as string[] });
+
+  const lookUp = async (orders: OrderRow[]) => {
+    if (!orders.length) {
+      setStep('start');
+      setError("We couldn't find any events in that. Make sure it's the Past Events tab of My Tickets on Ticketmaster.");
+      return;
+    }
+    setProgress({ done: 0, total: orders.length });
+    const found: Row[] = [];
+    try {
+      for (let i = 0; i < orders.length; i += BATCH) {
+        const { data } = await api.post<{ events: FoundEvent[] }>('import-orders/', { events: orders.slice(i, i + BATCH) });
+        for (const e of data.events) {
+          found.push({ ...e, checked: (e.kind === 'concert' || e.kind === 'festival') && !e.duplicate });
+        }
+        setProgress({ done: Math.min(i + BATCH, orders.length), total: orders.length });
+      }
+    } catch (err: any) {
+      setStep('start');
+      setError(err.response?.data?.message ?? "Couldn't look up your events. Please try again.");
+      return;
+    }
+    setRows(found);
+    setStep('review');
+  };
+
+  const handleFile = async (file: File | undefined) => {
+    if (!file) return;
+    setError('');
+    setStep('reading');
+    setProgress({ done: 0, total: 0 });
+    let text: string;
+    try {
+      const { pdfText } = await import('./pdfText');
+      text = await pdfText(file);
+    } catch (err) {
+      console.error(err);
+      setStep('start');
+      setError("Couldn't read that file. Upload the PDF you saved from the Past Events page.");
+      return;
+    }
+    await lookUp(parseOrders(text));
+  };
+
+  const handlePaste = async () => {
+    setError('');
+    setStep('reading');
+    await lookUp(parseOrders(pasted));
+  };
+
+  const select = (which: 'music' | 'all' | 'none') => {
+    setRows((rs) => rs.map((r) => ({
+      ...r,
+      checked: which === 'all' ? !r.duplicate : which === 'music' ? (r.kind === 'concert' || r.kind === 'festival') && !r.duplicate : false,
+    })));
+  };
+
+  const toggle = (index: number) => {
+    setRows((rs) => rs.map((r, i) => (i === index ? { ...r, checked: !r.checked } : r)));
+  };
+
+  const save = async () => {
+    const chosen = rows.filter((r) => r.checked);
+    setStep('saving');
+    setProgress({ done: 0, total: chosen.length });
+    const done = { concerts: 0, festivals: 0, failed: [] as string[] };
+    for (let i = 0; i < chosen.length; i++) {
+      const r = chosen[i];
+      try {
+        if (r.kind === 'festival') {
+          await api.post('festivals/', { festival: r.name, start_date: r.date, end_date: r.end_date, location: r.location, cover_img: r.cover_img });
+          done.festivals++;
+        } else {
+          await api.post('concerts/', { artist: r.name, date: r.date, location: r.location, cover_img: r.cover_img });
+          done.concerts++;
+        }
+      } catch (err) {
+        console.error(err);
+        done.failed.push(`${r.name} (${formatDate(r.date)})`);
+      }
+      setProgress({ done: i + 1, total: chosen.length });
+    }
+    setResult(done);
+    setStep('done');
+  };
+
+  const checkedCount = rows.filter((r) => r.checked).length;
+  const counts = rows.reduce((c, r) => ({ ...c, [r.kind]: (c[r.kind] ?? 0) + 1 }), {} as Partial<Record<Kind, number>>);
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+  return (
+    <div className="import-orders">
+      <div className="import-orders-header">
+        <h1>Import your Ticketmaster history</h1>
+        {step !== 'saving' && <button type="button" className="import-orders-close" onClick={onClose}>Back to the form</button>}
+      </div>
+
+      {step === 'start' && (
+        <div className="import-orders-start">
+          <ol>
+            <li>On Ticketmaster, sign in and go to <strong>My Account → My Tickets → Past Events</strong>.</li>
+            <li>Scroll to the bottom so every order has loaded.</li>
+            <li>Print the page (<kbd>⌘P</kbd> or <kbd>Ctrl+P</kbd>) and choose <strong>Save as PDF</strong>.</li>
+            <li>Upload that PDF here. It's read on your device: only each event's name, date and venue are looked up.</li>
+          </ol>
+          <label className="import-orders-file">
+            <input type="file" accept="application/pdf,.pdf" onChange={(e) => handleFile(e.target.files?.[0])} />
+            <span>Choose the PDF</span>
+          </label>
+          {error && <p className="import-orders-error" role="alert">{error}</p>}
+          <button type="button" className="import-orders-link" onClick={() => setPasteOpen(!pasteOpen)}>
+            {pasteOpen ? 'Hide' : 'No PDF? Paste the page text instead'}
+          </button>
+          {pasteOpen && (
+            <div className="import-orders-paste">
+              <textarea
+                rows={8}
+                placeholder="On the Past Events page, select everything (⌘A or Ctrl+A), copy, and paste it here."
+                value={pasted}
+                onChange={(e) => setPasted(e.target.value)}
+              />
+              <button type="button" className="import-orders-primary" onClick={handlePaste} disabled={!pasted.trim()}>Find my events</button>
+            </div>
+          )}
+          <p className="import-orders-fineprint">
+            Ticketmaster only shows orders from about the last five years. For older ones, request a copy of your
+            data from Ticketmaster's privacy page.
+          </p>
+        </div>
+      )}
+
+      {step === 'reading' && (
+        <p className="import-orders-status" role="status">
+          {progress.total ? `Looking up ${progress.done} of ${progress.total} events on Ticketmaster…` : 'Reading the PDF…'}
+        </p>
+      )}
+
+      {step === 'review' && (
+        <>
+          <p className="import-orders-summary">
+            Found {plural(rows.length, 'event')}: {plural(counts.concert ?? 0, 'concert')}, {plural(counts.festival ?? 0, 'festival')}
+            {counts.sport ? `, ${counts.sport} sports` : ''}{counts.other ? `, ${counts.other} other` : ''}.
+            Concerts and festivals are ticked; tick anything else you want to keep.
+          </p>
+          <div className="import-orders-select">
+            Select: <button type="button" onClick={() => select('music')}>Music only</button>
+            <button type="button" onClick={() => select('all')}>All</button>
+            <button type="button" onClick={() => select('none')}>None</button>
+          </div>
+          <ul className="import-orders-list">
+            {rows.map((r, i) => (
+              <li key={`${r.name}|${r.date}|${i}`} className={r.checked ? 'checked' : ''}>
+                <label>
+                  <input type="checkbox" checked={r.checked} onChange={() => toggle(i)} />
+                  <span className="import-orders-thumb" style={r.thumb ? { backgroundImage: `url(${r.thumb})` } : undefined} />
+                  <span className="import-orders-text">
+                    <span className="import-orders-name">{r.name}</span>
+                    <span className="import-orders-meta">
+                      {formatDate(r.date)}{r.end_date !== r.date ? ` – ${formatDate(r.end_date)}` : ''}
+                      {r.location ? ` · ${r.location}` : ''}
+                    </span>
+                    {r.duplicate && <span className="import-orders-badge dup">Already added</span>}
+                    {!r.duplicate && BADGES[r.kind] && <span className={`import-orders-badge ${r.kind}`}>{BADGES[r.kind]}</span>}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <div className="import-orders-actions">
+            <button type="button" className="import-orders-primary" onClick={save} disabled={!checkedCount}>
+              Add {plural(checkedCount, 'event')}
+            </button>
+          </div>
+        </>
+      )}
+
+      {step === 'saving' && (
+        <p className="import-orders-status" role="status">Adding {progress.done} of {progress.total}…</p>
+      )}
+
+      {step === 'done' && (
+        <div className="import-orders-done">
+          <p>
+            Added {plural(result.concerts, 'concert')}{result.festivals ? ` and ${plural(result.festivals, 'festival')}` : ''}.
+          </p>
+          {result.failed.length > 0 && (
+            <p className="import-orders-error">Couldn't add: {result.failed.join(', ')}. You can add these by hand.</p>
+          )}
+          <button type="button" className="import-orders-primary" onClick={() => { window.location.href = '/'; }}>See my concerts</button>
+        </div>
+      )}
+    </div>
+  );
+}

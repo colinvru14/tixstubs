@@ -140,7 +140,7 @@ function tm_find_event(array $link, string $key): ?array
             $next = (new DateTime($link['date']))->modify('+1 day')->format('Y-m-d');
             $params['localStartDateTime'] = "{$link['date']}T00:00:00,{$next}T06:00:00";
         }
-        $data = fetch_json(TM_API . 'events.json?' . http_build_query($params));
+        $data = tm_get('events.json', $params);
         foreach ($data['_embedded']['events'] ?? [] as $event) {
             if (preg_match('#/' . preg_quote($link['id'], '#') . '(?:[/?\#]|$)#i', $event['url'] ?? '')) {
                 return $event;
@@ -214,9 +214,9 @@ function tm_find_artist(array $words, string $key): array
             continue;
         }
         $tried[$kw] = true;
-        $data = fetch_json(TM_API . 'attractions.json?' . http_build_query([
+        $data = tm_get('attractions.json', [
             'apikey' => $key, 'keyword' => $kw, 'classificationName' => 'music', 'size' => 100,
-        ]));
+        ]);
         $best = null;
         $bestLen = 0;
         foreach ($data['_embedded']['attractions'] ?? [] as $a) {
@@ -244,4 +244,40 @@ function tm_slug_words(string $name): array
 function tm_title(string $s): string
 {
     return ucwords($s);
+}
+
+/**
+ * GETs a Discovery API document. Ticketmaster allows 5 requests a second, so calls are spaced out,
+ * and a "too many requests" answer is retried once.
+ */
+function tm_get(string $path, array $params): ?array
+{
+    static $last = 0.0;
+    for ($attempt = 0; $attempt < 2; $attempt++) {
+        $wait = $last + 0.22 - microtime(true);
+        if ($wait > 0) {
+            usleep((int) ($wait * 1e6));
+        }
+        $last = microtime(true);
+        $ch = curl_init(TM_API . $path . '?' . http_build_query($params));
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 10,
+            CURLOPT_HTTPHEADER => ['Accept: application/json'],
+            CURLOPT_USERAGENT => 'CrowdNote',
+        ]);
+        $body = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_close($ch);
+        if ($code === 429) {
+            usleep(1100000);
+            continue;
+        }
+        if ($body === false || $code < 200 || $code >= 300) {
+            return null;
+        }
+        $data = json_decode((string) $body, true);
+        return is_array($data) ? $data : null;
+    }
+    return null;
 }

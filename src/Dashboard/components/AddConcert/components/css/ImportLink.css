@@ -52,6 +52,19 @@
   color: #f59a9a;
 }
 
+.import-link-history {
+  margin-top: 12px;
+  padding: 0;
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: #a9b9f5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
 .import-link-or {
   margin: 22px 0 0;
   font-size: 0.8rem;
