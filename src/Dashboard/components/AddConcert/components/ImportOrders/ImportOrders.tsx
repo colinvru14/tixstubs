@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../../../../../api";
-import { OrderRow, parseOrders } from "./parseOrders";
+import { OrderRow, mergeOrders, parseOrders } from "./parseOrders";
 import './css/ImportOrders.css';
 
 type Kind = 'concert' | 'festival' | 'sport' | 'other';
@@ -37,9 +37,10 @@ function listNames(names: string[]) {
 }
 
 /**
- * One-time backfill from a Ticketmaster "My Tickets → Past Events" page saved as a PDF (or its text
- * pasted). The browser reads the file; only each event's title, date and venue go to our API, which
- * finds the artist, photo and city. Then the person ticks what to add.
+ * One-time backfill from order-history pages saved as PDFs (or their text pasted): Ticketmaster's
+ * "My Tickets → Past Events" and StubHub's "Orders", several files at once if need be. The browser
+ * reads the files; only each event's title, date, venue and city go to our API, which finds the
+ * artist, photo and city. Then the person ticks what to add; anything already added is left unticked.
  */
 export function ImportOrders({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<Step>('start');
@@ -53,7 +54,7 @@ export function ImportOrders({ onClose }: { onClose: () => void }) {
   const lookUp = async (orders: OrderRow[]) => {
     if (!orders.length) {
       setStep('start');
-      setError("We couldn't find any events in that. Make sure it's the Past Events tab of My Tickets on Ticketmaster.");
+      setError("We couldn't find any events in that. Make sure it's the Past Events page on Ticketmaster or the Orders page on StubHub.");
       return;
     }
     setProgress({ done: 0, total: orders.length });
@@ -62,7 +63,9 @@ export function ImportOrders({ onClose }: { onClose: () => void }) {
       for (let i = 0; i < orders.length; i += BATCH) {
         const { data } = await api.post<{ events: FoundEvent[] }>('import-orders/', { events: orders.slice(i, i + BATCH) });
         for (const e of data.events) {
-          found.push({ ...e, checked: (e.kind === 'concert' || e.kind === 'festival') && !e.duplicate });
+          // The same show from two sites (or two pages) is listed once.
+          const same = found.some((f) => f.kind === e.kind && f.date === e.date && f.name.toLowerCase() === e.name.toLowerCase());
+          if (!same) found.push({ ...e, checked: (e.kind === 'concert' || e.kind === 'festival') && !e.duplicate });
         }
         setProgress({ done: Math.min(i + BATCH, orders.length), total: orders.length });
       }
@@ -75,22 +78,24 @@ export function ImportOrders({ onClose }: { onClose: () => void }) {
     setStep('review');
   };
 
-  const handleFile = async (file: File | undefined) => {
-    if (!file) return;
+  const handleFiles = async (files: FileList | null) => {
+    if (!files?.length) return;
     setError('');
     setStep('reading');
     setProgress({ done: 0, total: 0 });
-    let text: string;
+    const lists: OrderRow[][] = [];
     try {
       const { pdfText } = await import('./pdfText');
-      text = await pdfText(file);
+      for (const file of Array.from(files)) {
+        lists.push(parseOrders(await pdfText(file)));
+      }
     } catch (err) {
       console.error(err);
       setStep('start');
-      setError("Couldn't read that file. Upload the PDF you saved from the Past Events page.");
+      setError("Couldn't read that file. Upload the PDF you saved from your order history page.");
       return;
     }
-    await lookUp(parseOrders(text));
+    await lookUp(mergeOrders(lists));
   };
 
   const handlePaste = async () => {
@@ -142,21 +147,29 @@ export function ImportOrders({ onClose }: { onClose: () => void }) {
   return (
     <div className="import-orders">
       <div className="import-orders-header">
-        <h1>Import your Ticketmaster history</h1>
+        <h1>Import your ticket history</h1>
         {step !== 'saving' && <button type="button" className="import-orders-close" onClick={onClose}>Back to the form</button>}
       </div>
 
       {step === 'start' && (
         <div className="import-orders-start">
           <ol>
-            <li>On Ticketmaster, sign in and go to <strong>My Account → My Tickets → Past Events</strong>.</li>
-            <li>Scroll to the bottom so every order has loaded.</li>
+            <li>
+              Sign in and open your order history:
+              <ul>
+                <li><strong>Ticketmaster:</strong> My Account → My Tickets → Past Events. Scroll to the bottom so every order has loaded.</li>
+                <li><strong>StubHub:</strong> My Tickets → Orders → Past. If your orders run to more than one page, save each page.</li>
+              </ul>
+            </li>
             <li>Print the page (<kbd>⌘P</kbd> or <kbd>Ctrl+P</kbd>) and choose <strong>Save as PDF</strong>.</li>
-            <li>Upload that PDF here. It's read on your device: only each event's name, date and venue are looked up.</li>
+            <li>
+              Upload the PDFs here, from both sites at once if you like. Shows you've already added are skipped.
+              The files are read on your device: only each event's name, date and venue are looked up.
+            </li>
           </ol>
           <label className="import-orders-file">
-            <input type="file" accept="application/pdf,.pdf" onChange={(e) => handleFile(e.target.files?.[0])} />
-            <span>Choose the PDF</span>
+            <input type="file" accept="application/pdf,.pdf" multiple onChange={(e) => handleFiles(e.target.files)} />
+            <span>Choose PDFs</span>
           </label>
           {error && <p className="import-orders-error" role="alert">{error}</p>}
           <button type="button" className="import-orders-link" onClick={() => setPasteOpen(!pasteOpen)}>
@@ -166,7 +179,7 @@ export function ImportOrders({ onClose }: { onClose: () => void }) {
             <div className="import-orders-paste">
               <textarea
                 rows={8}
-                placeholder="On the Past Events page, select everything (⌘A or Ctrl+A), copy, and paste it here."
+                placeholder="On your order history page, select everything (⌘A or Ctrl+A), copy, and paste it here."
                 value={pasted}
                 onChange={(e) => setPasted(e.target.value)}
               />
@@ -182,7 +195,7 @@ export function ImportOrders({ onClose }: { onClose: () => void }) {
 
       {step === 'reading' && (
         <p className="import-orders-status" role="status">
-          {progress.total ? `Looking up ${progress.done} of ${progress.total} events on Ticketmaster…` : 'Reading the PDF…'}
+          {progress.total ? `Looking up ${progress.done} of ${progress.total} events…` : 'Reading your orders…'}
         </p>
       )}
 

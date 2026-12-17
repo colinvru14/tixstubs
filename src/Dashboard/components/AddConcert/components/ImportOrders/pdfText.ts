@@ -1,3 +1,5 @@
+import { PdfTextItem, textLines } from './textLines';
+
 /**
  * Extracts the text of a PDF in the browser with pdf.js, one line per line of the page. The file never
  * leaves the device. pdf.js is loaded only when someone imports a PDF, so it doesn't slow the app down.
@@ -14,24 +16,8 @@ export async function pdfText(file: File): Promise<string> {
   for (let n = 1; n <= pdf.numPages; n++) {
     const page = await pdf.getPage(n);
     const content = await page.getTextContent();
-    let line = '';
-    let lineY: number | null = null;
-    for (const item of content.items) {
-      if (!('str' in item)) continue;
-      const y = item.transform[5];
-      if (lineY !== null && Math.abs(y - lineY) > 2 && line.trim()) {
-        lines.push(line);
-        line = '';
-      }
-      line += (line && !line.endsWith(' ') && item.str && !item.str.startsWith(' ') ? ' ' : '') + item.str;
-      lineY = y;
-      if (item.hasEOL) {
-        lines.push(line);
-        line = '';
-        lineY = null;
-      }
-    }
-    if (line.trim()) lines.push(line);
+    // Text pieces have a str; the rest are marked-content markers with no text.
+    lines.push(...textLines(content.items.filter((item) => 'str' in item) as PdfTextItem[]));
   }
   await pdf.destroy();
   return lines.join('\n');

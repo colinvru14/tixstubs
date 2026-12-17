@@ -81,6 +81,11 @@ if grep -Eq '^ticketmaster_key=.+' "$CROWDNOTE_CONFIG"; then
   t "orders: X presents Y, 3 acts" '"name":"Bush"' a POST import-orders/ '{"events":[{"title":"KROCK PRESENTS ALICE IN CHAINS X BREAKING BENJAMIN + BUSH","date":"2022-08-13","venue":""}]}'
   t "orders: 3 acts shared_with"   '"shared_with":["Breaking Benjamin","Bush"]' a POST import-orders/ '{"events":[{"title":"KROCK PRESENTS ALICE IN CHAINS X BREAKING BENJAMIN + BUSH","date":"2022-08-13","venue":""}]}'
   t "orders: band with + not split" '"shared_with":[]' a POST import-orders/ '{"events":[{"title":"FLORENCE + THE MACHINE: DANCE FEVER TOUR","date":"2022-09-13","venue":""}]}'
+  STUB='{"events":[{"title":"Osheaga Music and Arts Festival with Twenty One Pilots, Tate McRae, Lorde and many more - 3 Day Pass (July 31 - August 2, 2026)","date":"2026-07-31","venue":"Parc Jean-Drapeau","city":"Montreal"}]}'
+  t "orders: StubHub festival"     '"kind":"festival","name":"OSHEAGA 2026","date":"2026-07-31","end_date":"2026-08-02","location":"Parc Jean-Drapeau, Montreal"' a POST import-orders/ "$STUB"
+  t "orders: StubHub city kept"    '"location":"MTELUS, Montreal"' a POST import-orders/ '{"events":[{"title":"Blue October","date":"2026-11-01","venue":"MTELUS","city":"Montreal"}]}'
+  req a POST festivals/ '{"festival":"Osheaga 2026","start_date":"2026-07-31","end_date":"2026-08-02","location":"Montreal"}' >/dev/null
+  t "orders: festival dup by name" '"duplicate":true' a POST import-orders/ "$STUB"
   t "orders: already added"        '"duplicate":true' a POST import-orders/ '{"events":[{"title":"MUSE","date":"2023-02-25","venue":""}]}'
 fi
 t "concert delete"              'Concert deleted' a DELETE "concert/?id=$CID"
