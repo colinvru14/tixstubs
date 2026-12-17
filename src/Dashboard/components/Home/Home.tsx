@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import './css/Home.css';
 import { api } from '../../../api';
 import { Concert } from '.';
-import { ConcertDetails } from '../EventDetails';
+import { ConcertDetails, EventModal } from '../EventDetails';
 import { EventTile, TileGrid, daysFromToday } from '../EventTile';
 
 interface Props {
@@ -36,6 +36,8 @@ export function Home({ upcoming }: Props) {
       return upcoming ? days >= 0 : days < 0;
     })
     .sort((a, b) => (upcoming ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)));
+
+  const selected = concerts?.find((c) => c.id === selectedCard);
 
   if (concerts === null) {
     return null; // still loading
@@ -72,15 +74,10 @@ export function Home({ upcoming }: Props) {
           </TileGrid>
         )}
       </section>
-      {isModalOpen && (
-        <div className="modal" onClick={closeModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <button type="button" className="modal-close glass" onClick={closeModal} aria-label="Close">
-              &times;
-            </button>
-            <ConcertDetails eventId={selectedCard ?? 0} />
-          </div>
-        </div>
+      {isModalOpen && selected && (
+        <EventModal label={selected.artist} onClose={closeModal}>
+          <ConcertDetails concert={selected} />
+        </EventModal>
       )}
     </>
   );

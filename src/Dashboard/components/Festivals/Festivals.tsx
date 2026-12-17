@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import './css/Festivals.css';
 import { api } from '../../../api';
 import { Festival } from '.';
-import { FestivalDetails } from '../EventDetails';
+import { EventModal, FestivalDetails } from '../EventDetails';
 import { EventTile, TileGrid } from '../EventTile';
 
 export function Festivals() {
@@ -28,6 +28,8 @@ export function Festivals() {
   if (festivals === null) {
     return null; // still loading
   }
+
+  const selected = festivals.find((f) => f.id === selectedCard);
 
   // Most recent / furthest ahead first
   const shown = [...festivals].sort((a, b) => b.start_date.localeCompare(a.start_date));
@@ -61,15 +63,10 @@ export function Festivals() {
           </TileGrid>
         )}
       </section>
-      {isModalOpen && (
-        <div className="modal" onClick={closeModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <button type="button" className="modal-close glass" onClick={closeModal} aria-label="Close">
-              &times;
-            </button>
-            <FestivalDetails eventId={selectedCard ?? 0} />
-          </div>
-        </div>
+      {isModalOpen && selected && (
+        <EventModal label={selected.festival} onClose={closeModal}>
+          <FestivalDetails festival={selected} />
+        </EventModal>
       )}
     </>
   );

@@ -1,220 +1,197 @@
-import { useEffect, useState } from "react";
-import { api } from "../../../api";
-import { Concert } from "../Home";
-import './css/EventDetails.css'
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faUserPlus } from "@fortawesome/free-solid-svg-icons";
+import { useEffect, useState } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faCalendarDays, faCamera, faListOl, faLocationDot, faUserGroup } from '@fortawesome/free-solid-svg-icons';
+import { api } from '../../../api';
+import { Concert } from '../Home';
+import { daysFromToday } from '../EventTile';
+import { Fact, SheetEmpty, SheetHero, SheetSection, longDate, splitVenue } from './EventSheet';
+import './css/EventDetails.css';
 
 interface Props {
-  eventId: number;
+  concert: Concert;
 }
 
 interface Song {
   name: string;
-  tape: boolean;
-  cover: any;
   info: string;
 }
 
-export function ConcertDetails({ eventId }: Props) {
-  /**
-   * Variables
-   */
-  const [concert, setConcert] = useState<Concert>();
-  const [setlist, setSetlist] = useState<Song[] | undefined>([]);
-  const [isEditing, setIsEditing] = useState<boolean>(false);
-  const [artist, setArtist] = useState<string>();
-  const [date, setDate] = useState<string>();
-  const [location, setLocation] = useState<string>();
-  const [sharedWith, setSharedWith] = useState<string>();
-  const [coverImg, setCoverImg] = useState<string>();
+type Fields = Pick<Concert, 'artist' | 'shared_with' | 'date' | 'location' | 'cover_img'>;
 
-  /**
-   * UseEffect Hooks
-   */
-  useEffect(() => {
-    getConcerts();
-    setArtist(concert?.artist);
-    console.log("artist", artist);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+export function ConcertDetails({ concert }: Props) {
+  const [setlist, setSetlist] = useState<Song[] | null>(null); // null while loading
+  const [editing, setEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [fields, setFields] = useState<Fields>(() => pickFields(concert));
+
+  const upcoming = (daysFromToday(concert.date) ?? -1) >= 0;
+  const [venue, city] = splitVenue(concert.location);
 
   useEffect(() => {
-    if (concert) {
-      fetchSetlist();
+    if (upcoming) {
+      setSetlist([]);
+      return;
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [concert]);
-
-  /**
-   * getConcerts()
-   * Used to get the concert details from the given id
-   */
-  const getConcerts = () => {
+    let cancelled = false;
     api
-      .get<Concert>('concert/', { params: { id: eventId } })
-      .then((response) => {
-        setConcert(response.data);
-      })
+      .get<{ songs: Song[] }>('setlist/', { params: { artist: concert.artist, date: concert.date } })
+      .then((response) => !cancelled && setSetlist(response.data.songs ?? []))
       .catch((error) => {
         console.error(error);
+        if (!cancelled) setSetlist([]);
       });
-  };
+    return () => {
+      cancelled = true;
+    };
+  }, [concert.artist, concert.date, upcoming]);
 
-  const dateTime = new Date(concert?.date ?? '');
-  const formattedDate = dateTime.toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC'
-  });
+  const setField = (name: keyof Fields) => (event: React.ChangeEvent<HTMLInputElement>) =>
+    setFields((current) => ({ ...current, [name]: event.target.value }));
 
-  /**
-   * fetchSetlist()
-   * Gets the setlist for this concert from setlist.fm, through our API (which holds the API key)
-   */
-  const fetchSetlist = async () => {
-    await api.get<{ songs: Song[] }>('setlist/', { params: { artist: concert?.artist, date: concert?.date } })
-      .then(response => {
-        setSetlist(response.data.songs);
-      })
-      .catch(error => {
-        console.error(error);
-        setSetlist(undefined)
-      });
-  };
-
-  /**
-   * deleteConcert()
-   * deletes the given concert
-   * @param event 
-   */
-  const deleteConcert = (event: any) => {
+  const save = (event: React.FormEvent) => {
     event.preventDefault();
-
+    setBusy(true);
     api
-      .delete('concert/', { params: { id: eventId } })
-      .then(() => {
-        window.location.reload();
-      })
+      .post('concert/', fields, { params: { id: concert.id } })
+      .then(() => window.location.reload())
       .catch((error) => {
         console.error(error);
-        alert("Couldn't delete this concert. Please try again.");
-      });
-  }
-
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const fieldName = event.target.name;
-    const fieldValue = event.target.value;
-
-    switch(fieldName){
-      case "artist":
-        setArtist(fieldValue);
-        break;
-      case "date":
-        setDate(fieldValue);
-        break;
-      case "location":
-        setLocation(fieldValue);
-        break;
-      case "shared_with":
-        setSharedWith(fieldValue);
-        break;
-      case "cover_img":
-        setCoverImg(fieldValue);
-        break;
-    }
-  }
-
-  const handleSubmit = (event: any) => {
-    event.preventDefault();
-
-    const inputs = {
-      artist: artist ?? concert?.artist,
-      date: date ?? concert?.date,
-      location: location ?? concert?.location,
-      shared_with: sharedWith ?? concert?.shared_with ?? '',
-      cover_img: coverImg ?? concert?.cover_img,
-    }
-
-    api.post('concert/', inputs, { params: { id: eventId } })
-      .then(() => {
-        window.location.reload();
-      })
-      .catch((error) => {
-        console.error(error);
+        setBusy(false);
         alert(error.response?.data?.message ?? "Couldn't save your changes. Please try again.");
       });
   };
 
-  /**
-   * concertDetails()
-   * Displays info or form based on whether editing mode is enabled
-   */
-  const concertDetails = (() => {
-    return isEditing ? (
-      <form onSubmit={handleSubmit}>
-        <label>Artist Name:</label>
-        <input type="text" name="artist" defaultValue={concert?.artist} onChange={handleChange}/><br />
-        
-        <label>Shared bill with:</label>
-        <input type="text" name="shared_with" defaultValue={concert?.shared_with} placeholder="Other headliners" onChange={handleChange}/><br />
+  const remove = () => {
+    setBusy(true);
+    api
+      .delete('concert/', { params: { id: concert.id } })
+      .then(() => window.location.reload())
+      .catch((error) => {
+        console.error(error);
+        setBusy(false);
+        alert("Couldn't delete this concert. Please try again.");
+      });
+  };
 
-        <label>Concert Date:</label>
-        <input type="date" name="date" defaultValue={concert?.date} onChange={handleChange}/><br />
-
-        <label>Concert Location:</label>
-        <input type="text" name="location" defaultValue={concert?.location} onChange={handleChange}/><br />
-
-        <label>Cover Image:</label>
-        <input type="url" name="cover_img" defaultValue={concert?.cover_img} onChange={handleChange}/><br />
-
-        <input type="submit" value="Save Changes" className="btn glass glass-primary" />
-        <button type="button" className="btn glass" onClick={() => setIsEditing(false)}>Discard Changes</button>
-
-      </form>
-    ) : (
-      <>
-        <h1>{concert?.artist} <FontAwesomeIcon icon={faUserPlus} className="add-people"/></h1>
-        {concert?.shared_with && <h2 className="shared-with">with {concert.shared_with}</h2>}
-        <h2>{formattedDate}</h2>
-        <h2>{concert?.location}</h2>
-      </>
-    )
-  })();
+  const discard = () => {
+    setFields(pickFields(concert));
+    setEditing(false);
+  };
 
   return (
-    <div className="event-details">
-      <div className="header">
-        <div className="image-container">
-          <img
-            src={concert?.cover_img}
-            alt="cover"
-            className="cover-image"
-          />
-        </div>
+    <div className="event-sheet">
+      <SheetHero
+        title={editing ? fields.artist || concert.artist : concert.artist}
+        sharedWith={editing ? fields.shared_with : concert.shared_with}
+        coverImg={editing ? fields.cover_img : concert.cover_img}
+        date={concert.date}
+        kicker={upcoming ? 'Upcoming show' : 'Concert'}
+      />
+
+      <div className="sheet-body">
+        {editing ? (
+          <form id="concert-edit" className="sheet-form" onSubmit={save}>
+            <label>
+              Artist
+              <input type="text" value={fields.artist} onChange={setField('artist')} required maxLength={200} />
+            </label>
+            <label>
+              Shared bill with
+              <input type="text" value={fields.shared_with} onChange={setField('shared_with')} placeholder="Other headliners" maxLength={500} />
+            </label>
+            <div className="sheet-form-row">
+              <label>
+                Date
+                <input type="date" value={fields.date} onChange={setField('date')} required />
+              </label>
+              <label>
+                Venue
+                <input type="text" value={fields.location} onChange={setField('location')} placeholder="Venue, City" />
+              </label>
+            </div>
+            <label>
+              Cover image
+              <input type="url" value={fields.cover_img} onChange={setField('cover_img')} placeholder="https://…" />
+            </label>
+          </form>
+        ) : (
+          <>
+            <div className="sheet-facts">
+              <Fact icon={<FontAwesomeIcon icon={faCalendarDays} />} label="Date" value={longDate(concert.date)} />
+              <Fact icon={<FontAwesomeIcon icon={faLocationDot} />} label="Venue" value={venue} detail={city} />
+            </div>
+
+            <SheetSection title="Setlist" badge={setlist && setlist.length > 0 ? `${setlist.length} songs` : undefined}>
+              {setlist === null ? (
+                <div className="setlist-loading" aria-label="Loading the setlist">
+                  {[70, 52, 64, 45].map((w) => <span key={w} style={{ width: `${w}%` }} />)}
+                </div>
+              ) : setlist.length > 0 ? (
+                <ol className="setlist">
+                  {setlist.map((song, i) => (
+                    <li key={i}>
+                      <span className="setlist-n">{i + 1}</span>
+                      <span className="setlist-song">
+                        {song.name}
+                        {song.info && <span className="setlist-info">{song.info}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <SheetEmpty icon={<FontAwesomeIcon icon={faListOl} />}>
+                  {upcoming ? 'The setlist shows up here after the show.' : 'No setlist on setlist.fm for this show yet.'}
+                </SheetEmpty>
+              )}
+              {setlist && setlist.length > 0 && <p className="sheet-source">From setlist.fm</p>}
+            </SheetSection>
+
+            <div className="sheet-pair">
+              <SheetSection title="Photos">
+                <SheetEmpty icon={<FontAwesomeIcon icon={faCamera} />}>No photos yet</SheetEmpty>
+              </SheetSection>
+              <SheetSection title="Went with">
+                <SheetEmpty icon={<FontAwesomeIcon icon={faUserGroup} />}>Nobody added yet</SheetEmpty>
+              </SheetSection>
+            </div>
+          </>
+        )}
       </div>
-      <div className="details">
-        {concertDetails}
-        <br />
-        <h3>Setlist</h3>
-        {(setlist?.length ?? 0) > 0 ? 
-          <ol>
-            {
-              setlist?.map((song) => <li>{song.name} {song.info ? <span style={{color: '#ABABAB'}}>({song.info})</span> : null}</li>)
-            }
-          </ol> 
-          : 
-          <p>No setlist added yet...</p>
-        }
-        <br />
-        <h3>Photos</h3>
-        <br />
-        <h3>People you went with</h3>
-        <br /><br />
-        <input type="submit" value="Delete" className="btn glass glass-danger" onClick={deleteConcert} />
-        {!isEditing && <button className="btn glass" onClick={() => setIsEditing(!isEditing)}>Edit</button>}
-      </div>
+
+      <footer className={`sheet-actions${confirmingDelete ? ' confirming' : ''}`}>
+        {editing ? (
+          <>
+            <button type="button" className="glass" onClick={discard} disabled={busy}>Discard</button>
+            <button type="submit" form="concert-edit" className="glass glass-primary" disabled={busy}>
+              {busy ? 'Saving…' : 'Save changes'}
+            </button>
+          </>
+        ) : confirmingDelete ? (
+          <>
+            <span className="sheet-confirm">Delete this concert?</span>
+            <button type="button" className="glass" onClick={() => setConfirmingDelete(false)} disabled={busy}>Cancel</button>
+            <button type="button" className="glass glass-danger" onClick={remove} disabled={busy}>
+              {busy ? 'Deleting…' : 'Delete'}
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="glass glass-danger sheet-delete" onClick={() => setConfirmingDelete(true)}>Delete</button>
+            <button type="button" className="glass glass-primary" onClick={() => setEditing(true)}>Edit</button>
+          </>
+        )}
+      </footer>
     </div>
   );
+}
+
+function pickFields(concert: Concert): Fields {
+  return {
+    artist: concert.artist ?? '',
+    shared_with: concert.shared_with ?? '',
+    date: concert.date ?? '',
+    location: concert.location ?? '',
+    cover_img: concert.cover_img ?? '',
+  };
 }
