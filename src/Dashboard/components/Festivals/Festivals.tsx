@@ -3,7 +3,7 @@ import './css/Festivals.css';
 import { api } from '../../../api';
 import { Festival } from '.';
 import { EventModal, FestivalDetails } from '../EventDetails';
-import { EventTile, TileGrid } from '../EventTile';
+import { EventTile, TileGrid, TileGridSkeleton } from '../EventTile';
 
 export function Festivals() {
   const [festivals, setFestivals] = useState<Festival[] | null>(null);
@@ -26,7 +26,7 @@ export function Festivals() {
   };
 
   if (festivals === null) {
-    return null; // still loading
+    return <TileGridSkeleton />;
   }
 
   const selected = festivals.find((f) => f.id === selectedCard);

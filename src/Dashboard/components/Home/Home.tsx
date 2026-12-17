@@ -3,7 +3,7 @@ import './css/Home.css';
 import { api } from '../../../api';
 import { Concert } from '.';
 import { ConcertDetails, EventModal } from '../EventDetails';
-import { EventTile, TileGrid, daysFromToday } from '../EventTile';
+import { EventTile, TileGrid, TileGridSkeleton, daysFromToday } from '../EventTile';
 
 interface Props {
   upcoming: boolean;
@@ -44,7 +44,7 @@ export function Home({ upcoming }: Props) {
   const selected = concerts?.find((c) => c.id === selectedCard);
 
   if (concerts === null) {
-    return null; // still loading
+    return <TileGridSkeleton />;
   }
 
   return (

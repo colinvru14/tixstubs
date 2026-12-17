@@ -1,5 +1,5 @@
-import { CSSProperties, ReactNode } from 'react';
-import { relativeLabel } from '../EventTile';
+import { ReactNode } from 'react';
+import { CoverImage, relativeLabel } from '../EventTile';
 import { Stars } from '../StarRating';
 
 /** "2025-12-06" → { y, m, d }, without time zones getting involved. */
@@ -64,10 +64,9 @@ interface HeroProps {
  */
 export function SheetHero({ title, sharedWith, coverImg, date, kicker, rating }: HeroProps) {
   const chip = relativeLabel(date);
-  const style = { '--cover': coverImg ? `url("${coverImg.replace(/"/g, '%22')}")` : 'none' } as CSSProperties;
   return (
-    <header className={`sheet-hero${coverImg ? '' : ' no-cover'}`} style={style}>
-      <div className="sheet-photo" />
+    <header className={`sheet-hero${coverImg ? '' : ' no-cover'}`}>
+      {coverImg && <CoverImage className="sheet-photo" src={coverImg} size="hero" eager />}
       <div className="sheet-shade" />
       {chip && <span className="sheet-chip">{chip}</span>}
       <div className="sheet-hero-text">

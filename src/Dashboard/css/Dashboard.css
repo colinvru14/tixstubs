@@ -9,6 +9,8 @@ body {
 
 .app-shell {
   min-height: 100vh;
+  /* nothing may widen the page into sideways scrolling (clip, unlike hidden, keeps the sticky bar working) */
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
 }

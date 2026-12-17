@@ -1,7 +1,8 @@
-import { CSSProperties, KeyboardEvent } from 'react';
+import { KeyboardEvent } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLocationDot } from '@fortawesome/free-solid-svg-icons';
 import { Stars, ratingLabel } from '../StarRating';
+import { CoverImage } from './CoverImage';
 import './css/EventTile.css';
 
 interface Props {
@@ -81,7 +82,6 @@ export function EventTile({ title, sharedWith, location, coverImg, start, end, r
   const rated = rating !== null && rating !== undefined;
   const date = stubDate(start, end);
   const chip = relativeLabel(start);
-  const style = { '--cover': coverImg ? `url("${coverImg.replace(/"/g, '%22')}")` : 'none' } as CSSProperties;
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (onClick && (event.key === 'Enter' || event.key === ' ')) {
@@ -93,7 +93,6 @@ export function EventTile({ title, sharedWith, location, coverImg, start, end, r
   return (
     <article
       className={`tile${selected ? ' selected' : ''}${preview ? ' preview' : ''}${coverImg ? '' : ' no-cover'}`}
-      style={style}
       onClick={onClick}
       onKeyDown={onKeyDown}
       role={onClick ? 'button' : undefined}
@@ -101,7 +100,13 @@ export function EventTile({ title, sharedWith, location, coverImg, start, end, r
       aria-label={onClick ? [title, sharedWith && `with ${sharedWith}`, location, rated && `rated ${ratingLabel(rating)}`].filter(Boolean).join(', ') : undefined}
     >
       <div className={`tile-ticket${rated ? ' rated' : ''}`}>
-        <div className="tile-photo" />
+        {coverImg && (
+          <>
+            <CoverImage className="tile-photo" src={coverImg} size="tile" eager={preview} />
+            {/* the same photo, blurred, showing through the glass stub (cheaper than backdrop-filter) */}
+            <CoverImage className="tile-stub-photo" src={coverImg} size="tile" eager={preview} />
+          </>
+        )}
         <div className="tile-shade" />
 
         <div className="tile-stub">
@@ -129,6 +134,36 @@ export function EventTile({ title, sharedWith, location, coverImg, start, end, r
         </div>
       </div>
     </article>
+  );
+}
+
+/** A grey ticket that shimmers while the list loads. */
+export function TileSkeleton() {
+  return (
+    <div className="tile skeleton" aria-hidden="true">
+      <div className="tile-ticket">
+        <div className="tile-stub" />
+        <div className="skeleton-lines">
+          <span className="skeleton-chip" />
+          <span className="skeleton-title" />
+          <span className="skeleton-line" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Placeholder for a list that's still loading: a heading and a few shimmering tickets. */
+export function TileGridSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <section aria-busy="true" aria-label="Loading">
+      <div className="section-head">
+        <span className="skeleton-heading" />
+      </div>
+      <div className="tile-grid">
+        {Array.from({ length: count }, (_, i) => <TileSkeleton key={i} />)}
+      </div>
+    </section>
   );
 }
 
