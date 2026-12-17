@@ -25,7 +25,12 @@ function artist_image_url(string $artist): ?string
         }
     }
     $images ??= $events[0]['images'] ?? [];
+    return largest_image($images);
+}
 
+/** The link of the widest image in a Ticketmaster images list, or null. */
+function largest_image(array $images): ?string
+{
     $best = null;
     foreach ($images as $image) {
         if (!empty($image['url']) && ($best === null || ($image['width'] ?? 0) > ($best['width'] ?? 0))) {
