@@ -1,4 +1,4 @@
-footer {
+.site-footer {
   width: 100%;
   text-align: center;
   background: rgba(15, 15, 35, 0.9);
@@ -10,7 +10,7 @@ footer {
   margin-top: 40px;
 }
 
-footer h1 {
+.site-footer h1 {
   margin: 0;
   font-size: 0.9rem;
   font-weight: 400;
@@ -19,12 +19,12 @@ footer h1 {
 }
 
 @media (max-width: 768px) {
-  footer {
+  .site-footer {
     padding: 20px 16px;
     margin-top: 32px;
   }
 
-  footer h1 {
+  .site-footer h1 {
     font-size: 0.85rem;
   }
 }

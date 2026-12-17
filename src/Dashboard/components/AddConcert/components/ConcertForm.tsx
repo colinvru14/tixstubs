@@ -1,124 +1,141 @@
-import { api } from "../../../../api";
-import { useEffect, useState } from "react";
-import './css/FormSelector.css';
-import { EventTile } from "../../EventTile";
-import { ImportedConcert, ImportLink } from "./ImportLink";
-import { ImportOrders } from "./ImportOrders";
+import { useEffect, useState } from 'react';
+import { api } from '../../../../api';
+import { EventTile, daysFromToday } from '../../EventTile';
+import { Field, RatingPicker } from './FormParts';
+import { ImportedConcert, ImportLink } from './ImportLink';
+import '../../EventDetails/css/EventDetails.css'; // the rating styles
+import './css/AddForm.css';
 
-export function ConcertForm () {
-  const [inputs, setInputs] = useState<Record<string, string>>({});
-  const [previewArtist, setPreviewArtist] = useState<string>("The Hamstring Ticklers");
-  const [previewDate, setPreviewDate] = useState<string>('2023-03-17');
-  const [previewLocation, setPreviewLocation] = useState<string>('Budweiser Stage, Toronto');
-  const [previewSharedWith, setPreviewSharedWith] = useState<string>('');
-  const [previewBackground, setPreviewBackground] = useState<string>('https://prismic-images.tmol.io/ticketmaster-tm-au/1efe8ad1-f596-440f-bb51-ef4f39463e89_ColdChiselCrowd_Jan2020_JyeTalbotImagery-122.jpg?auto=compress,format&rect=0,0,2560,1707&w=900&h=600');
-  const [artistQuery, setArtistQuery] = useState<string>('');
-  const [importingHistory, setImportingHistory] = useState(false);
+/** What the preview shows until the matching field is filled in. */
+const SAMPLE = {
+  artist: 'The Hamstring Ticklers',
+  date: '2023-03-17',
+  location: 'Budweiser Stage, Toronto',
+  cover_img: 'https://prismic-images.tmol.io/ticketmaster-tm-au/1efe8ad1-f596-440f-bb51-ef4f39463e89_ColdChiselCrowd_Jan2020_JyeTalbotImagery-122.jpg?auto=compress,format&rect=0,0,2560,1707&w=900&h=600',
+};
 
-  // Look up a photo of the artist once, after typing pauses for a second.
+const EMPTY = { artist: '', shared_with: '', date: '', location: '', cover_img: '' };
+type Fields = typeof EMPTY;
+
+interface Props {
+  /** Called once the concert is saved, with its date (to show the right list). */
+  onAdded: (date: string) => void;
+  onCancel: () => void;
+  /** Open the import-your-whole-history screen instead. */
+  onImportHistory: () => void;
+}
+
+export function ConcertForm({ onAdded, onCancel, onImportHistory }: Props) {
+  const [fields, setFields] = useState<Fields>(EMPTY);
+  const [rating, setRating] = useState<number | null>(null);
+  const [note, setNote] = useState('');
+  const [artistQuery, setArtistQuery] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const upcoming = fields.date !== '' && (daysFromToday(fields.date) ?? -1) >= 0;
+
+  // Look up a photo of the artist once typing pauses for a second.
   useEffect(() => {
-    if (!artistQuery.trim()) return;
-    const timer = setTimeout(() => getBandPhoto(artistQuery.trim()), 1000);
-    return () => clearTimeout(timer);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    const artist = artistQuery.trim();
+    if (!artist) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      api
+        .get<{ url: string | null }>('artist-image/', { params: { artist } })
+        .then(({ data }) => {
+          if (!cancelled && data.url) setFields((f) => ({ ...f, cover_img: data.url as string }));
+        })
+        .catch((e) => console.error(e));
+    }, 1000);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [artistQuery]);
-  
-  const handleSubmit = (event: any) => {
-    event.preventDefault();
 
-    api.post('concerts/', inputs)
-      .then(() => {
-        window.location.reload();
-      })
-      .catch((error) => {
-        console.error(error);
-        alert(error.response?.data?.message ?? "Couldn't add this concert. Please try again.");
-      });
-  };
-
-  const getBandPhoto = async (bandName: string) => {
-    // Our API looks the artist up on Ticketmaster (it holds the API key) and returns the largest photo.
-    await api.get<{ url: string | null }>('artist-image/', { params: { artist: bandName } })
-      .then(response => {
-        const bandPhoto = response.data.url;
-        if (!bandPhoto) return;
-        setPreviewBackground(bandPhoto);
-        setInputs((values) => ({ ...values, cover_img: bandPhoto }));
-      })
-      .catch(error => {
-        console.error(error);
-      });
-  };
-
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setField(event.target.name, event.target.value);
+  const set = (name: keyof Fields, lookUpPhoto = true) => (event: React.ChangeEvent<HTMLInputElement>) => {
+    const value = event.target.value;
+    setFields((f) => ({ ...f, [name]: value }));
+    if (name === 'artist' && lookUpPhoto) setArtistQuery(value);
   };
 
   /** Fills the form (and the preview) from a Ticketmaster link. The photo usually comes with it. */
   const handleImport = (concert: ImportedConcert) => {
-    setArtistQuery(''); // cancel a photo lookup still pending from typing
-    setField("artist", concert.artist, !concert.cover_img);
-    setField("date", concert.date);
-    setField("location", concert.location);
-    if (concert.cover_img) setField("cover_img", concert.cover_img);
+    setArtistQuery(concert.cover_img ? '' : concert.artist);
+    setFields((f) => ({
+      ...f,
+      artist: concert.artist,
+      date: concert.date,
+      location: concert.location,
+      cover_img: concert.cover_img || f.cover_img,
+    }));
   };
 
-  const setField = (fieldName: string, fieldValue: string, lookUpPhoto = true) => {
-    setInputs((values) => ({ ...values, [fieldName]: fieldValue }));
-
-    if (fieldName === "artist") {
-      setPreviewArtist(fieldValue);
-      if (lookUpPhoto) setArtistQuery(fieldValue);
-    } else if (fieldName === "date") {
-      setPreviewDate(fieldValue);
-    } else if (fieldName === "shared_with") {
-      setPreviewSharedWith(fieldValue);
-    } else if (fieldName === "location") {
-      setPreviewLocation(fieldValue);
-    } else if (fieldName === "cover_img") {
-      setPreviewBackground(fieldValue);
-    }
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    const rated = !upcoming && rating !== null;
+    api
+      .post('concerts/', { ...fields, rating: rated ? rating : null, rating_note: rated ? note : '' })
+      .then(() => onAdded(fields.date))
+      .catch((e) => {
+        console.error(e);
+        setBusy(false);
+        setError(e.response?.data?.message ?? "Couldn't add this concert. Please try again.");
+      });
   };
-
-  const fileSelector = document.getElementById("photos");
-  if (fileSelector !== null) {
-    fileSelector.innerHTML = ""
-  };
-
-  if (importingHistory) {
-    return <ImportOrders onClose={() => setImportingHistory(false)} />;
-  }
 
   return (
-    <div className="form">
-      <form onSubmit={handleSubmit} className="addForm">
-        <h1>Add A Concert</h1>
-        <ImportLink onImport={handleImport} onImportHistory={() => setImportingHistory(true)} />
-        <label>Artist Name*:</label>
-        <input type="text" name="artist" id="artist" value={inputs.artist ?? ''} onChange={handleChange} required /><br />
+    <div className="add-layout">
+      <form onSubmit={handleSubmit} className="add-card glass-panel">
+        <ImportLink onImport={handleImport} onImportHistory={onImportHistory} />
 
-        <label>Shared bill with:</label>
-        <input type="text" name="shared_with" id="shared_with" placeholder="Other headliners, e.g. Headstones & Finger Eleven" value={inputs.shared_with ?? ''} onChange={handleChange} /><br />
+        <div className="add-divider"><span>or fill it in yourself</span></div>
 
-        <label>Event Date*:</label>
-        <input type="date" name="date" id="date" value={inputs.date ?? ''} onChange={handleChange} required /><br />
+        <div className="add-fields">
+          <Field label="Artist" required>
+            <input className="glass-input" type="text" value={fields.artist} onChange={set('artist')} required maxLength={200} placeholder="Who did you see?" />
+          </Field>
+          <Field label="Shared bill with" hint="Other headliners on the night, if it was a shared bill.">
+            <input className="glass-input" type="text" value={fields.shared_with} onChange={set('shared_with')} maxLength={500} placeholder="e.g. Headstones & Finger Eleven" />
+          </Field>
+          <div className="add-row">
+            <Field label="Date" required>
+              <input className="glass-input" type="date" value={fields.date} onChange={set('date')} required />
+            </Field>
+            <Field label="Venue">
+              <input className="glass-input" type="text" value={fields.location} onChange={set('location')} maxLength={200} placeholder="Venue, City" />
+            </Field>
+          </div>
+          <Field label="Cover image" hint="Found for you from the artist's name. Paste a link to use another photo.">
+            <input className="glass-input" type="url" value={fields.cover_img} onChange={set('cover_img')} placeholder="https://…" />
+          </Field>
+        </div>
 
-        <label>Event Location:</label>
-        <input type="text" name="location" id="location" value={inputs.location ?? ''} onChange={handleChange} /> <br />
+        <RatingPicker rating={rating} note={note} onRating={setRating} onNote={setNote} upcoming={upcoming} />
 
-        <label>Cover Image:</label>
-        <input type="text" name="cover_img" id="cover_img" value={inputs.cover_img ?? ''} onChange={handleChange} /> <br />
-
-        <label>Add Photos:</label><br /><br />
-        <input type="file" name="photos" id="photos" multiple onChange={handleChange} />
-        <br />
-        <br />
-        <input type="submit" name="submit" value="Add" className="glass glass-primary" />
+        <footer className="add-actions">
+          {error && <p className="add-error" role="alert">{error}</p>}
+          <button type="button" className="glass" onClick={onCancel} disabled={busy}>Cancel</button>
+          <button type="submit" className="glass glass-primary" disabled={busy}>{busy ? 'Adding…' : 'Add concert'}</button>
+        </footer>
       </form>
-      <div className="form-preview">
-        <p className="form-preview-label">Preview</p>
-        <EventTile preview title={previewArtist} sharedWith={previewSharedWith} location={previewLocation} coverImg={previewBackground} start={previewDate} />
-      </div>
+
+      <aside className="add-preview">
+        <p className="add-preview-label">Preview</p>
+        <EventTile
+          preview
+          title={fields.artist || SAMPLE.artist}
+          sharedWith={fields.shared_with}
+          location={fields.location || (fields.artist ? '' : SAMPLE.location)}
+          coverImg={fields.cover_img || SAMPLE.cover_img}
+          start={fields.date || SAMPLE.date}
+          rating={upcoming ? null : rating}
+        />
+        <p className="add-preview-caption">This is how it'll look in your collection.</p>
+      </aside>
     </div>
   );
 }

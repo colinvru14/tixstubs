@@ -32,6 +32,22 @@ body {
   text-align: left;
 }
 
+/* Back, above the heading on the add screens */
+.page-header .back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 9px 16px 9px 13px;
+  border-radius: 999px;
+  color: #c3cdf7;
+  font-size: 0.92rem;
+}
+
+.page-header.adding {
+  margin-bottom: 30px;
+}
+
 .eyebrow {
   margin: 0 0 10px;
   color: #9aa0b8;

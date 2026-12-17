@@ -1,29 +1,9 @@
 .import-orders {
   width: 100%;
   max-width: 900px;
-  margin: 0 auto;
-  padding: 40px 20px;
+  padding: 0 0 40px;
   box-sizing: border-box;
   color: #e0e0e0;
-}
-
-.import-orders-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-bottom: 24px;
-}
-
-.import-orders h1 {
-  font-size: 2rem;
-  font-weight: 700;
-  margin: 0;
-  background: linear-gradient(135deg, #728ce9 0%, #ffffff 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
 }
 
 .import-orders button {
@@ -41,13 +21,6 @@
   text-underline-offset: 3px;
 }
 
-.import-orders-close {
-  padding: 9px 16px;
-  border-radius: 999px;
-  color: #c3cdf7;
-  font-size: 0.92rem;
-}
-
 .import-orders-select button {
   padding: 7px 15px;
   border-radius: 999px;
@@ -55,10 +28,7 @@
 }
 
 .import-orders-start {
-  background: rgba(26, 26, 46, 0.6);
-  border: 1px solid rgba(114, 140, 233, 0.2);
-  border-radius: 20px;
-  padding: 32px 40px;
+  padding: 30px 34px;
 }
 
 .import-orders-start ol {
@@ -77,8 +47,9 @@
   font-family: inherit;
   font-size: 0.85em;
   padding: 1px 6px;
-  border: 1px solid rgba(114, 140, 233, 0.4);
-  border-radius: 5px;
+  border-radius: 6px;
+  background: var(--glass-raised);
+  box-shadow: var(--glass-raised-shadow);
 }
 
 .import-orders-file input {
@@ -110,16 +81,8 @@
 }
 
 .import-orders-paste textarea {
-  width: 100%;
   margin: 12px 0;
-  padding: 14px 16px;
-  box-sizing: border-box;
-  font-family: inherit;
   font-size: 0.95rem;
-  color: #e0e0e0;
-  background: rgba(15, 15, 35, 0.6);
-  border: 2px solid rgba(114, 140, 233, 0.2);
-  border-radius: 12px;
 }
 
 .import-orders-fineprint {
@@ -161,16 +124,18 @@
   align-items: center;
   gap: 14px;
   padding: 10px 14px;
-  border-radius: 14px;
-  background: rgba(26, 26, 46, 0.6);
-  border: 1px solid rgba(114, 140, 233, 0.12);
+  border-radius: 16px;
+  background: var(--glass-sunken);
+  box-shadow: var(--glass-sunken-shadow);
   cursor: pointer;
-  opacity: 0.6;
+  opacity: 0.62;
+  transition: opacity 0.2s ease, box-shadow 0.25s ease, background 0.25s ease;
 }
 
 .import-orders-list li.checked label {
   opacity: 1;
-  border-color: rgba(114, 140, 233, 0.45);
+  background: var(--glass-raised);
+  box-shadow: var(--glass-raised-shadow);
 }
 
 .import-orders-thumb {

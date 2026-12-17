@@ -98,25 +98,25 @@ export function ConcertDetails({ concert, onChange }: Props) {
           <form id="concert-edit" className="sheet-form" onSubmit={save}>
             <label>
               Artist
-              <input type="text" value={fields.artist} onChange={setField('artist')} required maxLength={200} />
+              <input className="glass-input" type="text" value={fields.artist} onChange={setField('artist')} required maxLength={200} />
             </label>
             <label>
               Shared bill with
-              <input type="text" value={fields.shared_with} onChange={setField('shared_with')} placeholder="Other headliners" maxLength={500} />
+              <input className="glass-input" type="text" value={fields.shared_with} onChange={setField('shared_with')} placeholder="Other headliners" maxLength={500} />
             </label>
             <div className="sheet-form-row">
               <label>
                 Date
-                <input type="date" value={fields.date} onChange={setField('date')} required />
+                <input className="glass-input" type="date" value={fields.date} onChange={setField('date')} required />
               </label>
               <label>
                 Venue
-                <input type="text" value={fields.location} onChange={setField('location')} placeholder="Venue, City" />
+                <input className="glass-input" type="text" value={fields.location} onChange={setField('location')} placeholder="Venue, City" />
               </label>
             </div>
             <label>
               Cover image
-              <input type="url" value={fields.cover_img} onChange={setField('cover_img')} placeholder="https://…" />
+              <input className="glass-input" type="url" value={fields.cover_img} onChange={setField('cover_img')} placeholder="https://…" />
             </label>
           </form>
         ) : (
@@ -262,7 +262,7 @@ function RatingCard({ concert, onChange }: { concert: Concert; onChange?: (conce
           </div>
         </div>
         <textarea
-          className="rating-note"
+          className="rating-note glass-input"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           onKeyDown={(e) => {

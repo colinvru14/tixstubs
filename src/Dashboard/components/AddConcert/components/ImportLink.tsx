@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faArrowRight, faTicket } from "@fortawesome/free-solid-svg-icons";
 import { api } from "../../../../api";
 import './css/ImportLink.css';
 
@@ -33,7 +35,7 @@ export function ImportLink({ onImport, onImportHistory }: { onImport: (concert: 
       onImport(data.concert);
       const messages = [];
       if (data.match === 'event') {
-        messages.push('Found it on Ticketmaster. Check the details below, then press Add.');
+        messages.push('Found it on Ticketmaster. Check the details below, then press Add concert.');
       } else {
         messages.push("Ticketmaster doesn't list this show anymore (it removes past events), so we filled in what the link says. Check the details below.");
       }
@@ -47,12 +49,21 @@ export function ImportLink({ onImport, onImportHistory }: { onImport: (concert: 
   };
 
   return (
-    <div className="import-link">
-      <label htmlFor="ticketmaster-link">Import from a Ticketmaster link:</label>
+    <section className="import-link">
+      <div className="import-link-head">
+        <span className="import-link-icon" aria-hidden="true">
+          <FontAwesomeIcon icon={faTicket} />
+        </span>
+        <div>
+          <h2>Got a Ticketmaster link?</h2>
+          <p>Paste it here and we'll fill in the show for you.</p>
+        </div>
+      </div>
       <div className="import-link-row">
         <input
           type="url"
-          id="ticketmaster-link"
+          className="glass-input"
+          aria-label="Ticketmaster event link"
           placeholder="https://www.ticketmaster.com/…/event/…"
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -69,9 +80,9 @@ export function ImportLink({ onImport, onImportHistory }: { onImport: (concert: 
       </div>
       {note && <p className={`import-link-note ${note.kind}`} role="status">{note.message}</p>}
       <button type="button" className="import-link-history" onClick={onImportHistory}>
-        Lots of past shows? Import your Ticketmaster or StubHub history
+        Lots of past shows? Import your whole Ticketmaster or StubHub history
+        <FontAwesomeIcon icon={faArrowRight} />
       </button>
-      <p className="import-link-or">or fill it in yourself</p>
-    </div>
+    </section>
   );
 }

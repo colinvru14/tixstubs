@@ -42,7 +42,7 @@ function listNames(names: string[]) {
  * reads the files; only each event's title, date, venue and city go to our API, which finds the
  * artist, photo and city. Then the person ticks what to add; anything already added is left unticked.
  */
-export function ImportOrders({ onClose }: { onClose?: () => void }) {
+export function ImportOrders() {
   const [step, setStep] = useState<Step>('start');
   const [rows, setRows] = useState<Row[]>([]);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
@@ -146,13 +146,9 @@ export function ImportOrders({ onClose }: { onClose?: () => void }) {
 
   return (
     <div className="import-orders">
-      <div className="import-orders-header">
-        <h1>Import your ticket history</h1>
-        {onClose && step !== 'saving' && <button type="button" className="import-orders-close glass" onClick={onClose}>Back to the form</button>}
-      </div>
 
       {step === 'start' && (
-        <div className="import-orders-start">
+        <div className="import-orders-start glass-panel">
           <ol>
             <li>
               Sign in and open your order history:
@@ -178,6 +174,7 @@ export function ImportOrders({ onClose }: { onClose?: () => void }) {
           {pasteOpen && (
             <div className="import-orders-paste">
               <textarea
+                className="glass-input"
                 rows={8}
                 placeholder="On your order history page, select everything (⌘A or Ctrl+A), copy, and paste it here."
                 value={pasted}

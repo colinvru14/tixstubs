@@ -54,6 +54,14 @@ t "rating 5"                    '"rating":5' a POST "rating/?id=$CID" '{"rating"
 t "edit keeps rating"           'Concert updated' a POST "concert/?id=$CID" '{"artist":"Muse","shared_with":"Royal Blood & Nova Twins","date":"2024-02-04","location":"Toronto"}'
 t "rating survives edit"        '"rating":5,"rating_note":"Best show"' a GET "concert/?id=$CID"
 t "rating GET not allowed"      ' 405' a GET "rating/?id=$CID"
+R=$(req a POST concerts/ '{"artist":"Rated On Add","date":"2023-05-01","rating":3.5,"rating_note":"Good opener"}')
+check "create with rating"          ' 201' "$R"; RID=$(echo "$R" | sed -E 's/.*"id":([0-9]+).*/\1/')
+t "rating saved on create"      '"rating":3.5,"rating_note":"Good opener"' a GET "concert/?id=$RID"
+t "create bad rating"           'half stars' a POST concerts/ '{"artist":"X","date":"2023-05-01","rating":7}'
+t "create note without rating"  'Pick a rating' a POST concerts/ '{"artist":"X","date":"2023-05-01","rating_note":"hm"}'
+t "create zero stars"           ' 201' a POST concerts/ '{"artist":"Zero Stars","date":"2023-05-01","rating":0}'
+t "create unrated"              ' 201' a POST concerts/ '{"artist":"No Rating","date":"2023-05-01"}'
+t "delete rated one"            'Concert deleted' a DELETE "concert/?id=$RID"
 t "shared bill too long"        'at most 500' a POST concerts/ "{\"artist\":\"X\",\"date\":\"2024-01-01\",\"shared_with\":\"$(printf 'a%.0s' {1..501})\"}"
 t "festival create"             ' 201' a POST festivals/ '{"festival":"Osheaga","start_date":"2024-08-02","end_date":"2024-08-04","location":"Montreal"}'
 t "festival bad range"          'End date must be' a POST festivals/ '{"festival":"X","start_date":"2024-08-05","end_date":"2024-08-04"}'

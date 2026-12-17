@@ -1,0 +1,225 @@
+/* The add-a-concert and add-a-festival screens: a glass card with the form, the live preview beside it. */
+.add-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+  padding-bottom: 48px;
+  text-align: left;
+}
+
+.add-card {
+  padding: 28px 30px 24px;
+  color: #e6e9f7;
+  animation: add-rise 0.5s var(--glass-ease) both;
+}
+
+.add-fields {
+  display: grid;
+  gap: 18px;
+}
+
+.add-row {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 16px;
+}
+
+.add-row.even {
+  grid-template-columns: 1fr 1fr;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.field-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #9aa2c6;
+}
+
+.field-required {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  color: #b9c3f0;
+  background: rgba(114, 140, 233, 0.16);
+}
+
+.field-hint {
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: #747b9e;
+}
+
+/* "or fill it in yourself" between two hairlines */
+.add-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 24px 0 22px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #646b8c;
+}
+
+.add-divider::before,
+.add-divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.add-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.add-section-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #eef1ff;
+}
+
+.add-optional {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #9aa2c6;
+  background: var(--glass-sunken);
+  box-shadow: var(--glass-sunken-shadow);
+}
+
+.add-rating {
+  margin-top: 26px;
+  padding: 18px 18px 16px;
+  border-radius: 20px;
+  background: var(--glass-raised);
+  box-shadow: var(--glass-raised-shadow);
+}
+
+.add-rating .rating-clear {
+  margin-left: 4px;
+}
+
+.add-rating-later {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #8f96b8;
+}
+
+.add-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 26px -30px -24px;
+  padding: 16px 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 0 0 28px 28px;
+  background: rgba(10, 11, 26, 0.45);
+}
+
+.add-actions button {
+  padding: 12px 24px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+}
+
+.add-actions .glass-primary {
+  min-width: 150px;
+}
+
+.add-error {
+  flex: 1 1 100%;
+  margin: 0 0 4px;
+  font-size: 0.9rem;
+  color: #ffb3b3;
+}
+
+/* the live preview follows you down the form */
+.add-preview {
+  position: sticky;
+  top: 110px;
+  min-width: 0;
+  animation: add-rise 0.5s 0.08s var(--glass-ease) both;
+}
+
+.add-preview-label {
+  margin: 4px 0 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #9aa0b8;
+}
+
+.add-preview-caption {
+  margin: 14px 0 0;
+  font-size: 0.85rem;
+  color: #747b9e;
+}
+
+@keyframes add-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 1024px) {
+  .add-layout {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  /* on narrow screens the preview comes first, so you see it as you type */
+  .add-preview {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .add-card {
+    padding: 20px 18px 18px;
+    border-radius: 24px;
+  }
+
+  .add-row,
+  .add-row.even {
+    grid-template-columns: 1fr;
+  }
+
+  .add-actions {
+    margin: 22px -18px -18px;
+    padding: 14px 16px;
+    border-radius: 0 0 24px 24px;
+  }
+
+  .add-actions button {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .add-card,
+  .add-preview {
+    animation: none;
+  }
+}

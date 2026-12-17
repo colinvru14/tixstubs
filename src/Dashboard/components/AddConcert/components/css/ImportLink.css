@@ -1,5 +1,41 @@
+/* "Got a Ticketmaster link?": a raised glass panel at the top of the concert form. */
 .import-link {
-  margin-bottom: 28px;
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--glass-raised);
+  box-shadow: var(--glass-raised-shadow);
+}
+
+.import-link-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.import-link-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #ffffff;
+  background: var(--glass-primary);
+  box-shadow: var(--glass-primary-shadow);
+}
+
+.import-link-head h2 {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #eef1ff;
+}
+
+.import-link-head p {
+  margin: 2px 0 0;
+  font-size: 0.86rem;
+  color: #8f96b8;
 }
 
 .import-link-row {
@@ -8,21 +44,21 @@
   align-items: stretch;
 }
 
-.addForm .import-link-row input[type="url"] {
+.import-link-row .glass-input {
   flex: 1;
-  margin-bottom: 0;
+  min-width: 0;
 }
 
 .import-link-row button {
   flex: none;
-  padding: 0 24px;
+  padding: 0 22px;
   border-radius: 999px;
   font-size: 0.95rem;
 }
 
 .import-link-note {
-  margin: 10px 0 0;
-  font-size: 0.9rem;
+  margin: 10px 2px 0;
+  font-size: 0.88rem;
   line-height: 1.4;
   color: #c8d2f8;
 }
@@ -32,27 +68,34 @@
 }
 
 .import-link-note.error {
-  color: #f59a9a;
+  color: #ffb3b3;
 }
 
 .import-link-history {
-  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
   padding: 0;
-  background: none;
   border: none;
-  font-family: inherit;
-  font-size: 0.9rem;
+  background: none;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
   color: #a9b9f5;
-  text-decoration: underline;
-  text-underline-offset: 3px;
   cursor: pointer;
+  text-align: left;
 }
 
-.import-link-or {
-  margin: 22px 0 0;
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #6b7280;
-  text-align: center;
+.import-link-history svg {
+  font-size: 0.8em;
+  transition: transform 0.3s var(--glass-spring);
+}
+
+.import-link-history:hover {
+  color: #dfe5ff;
+}
+
+.import-link-history:hover svg {
+  transform: translateX(3px);
 }
