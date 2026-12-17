@@ -8,10 +8,10 @@ $id = query_id();
 
 // Every query is limited to the logged-in user's own concerts.
 if ($method === 'GET') {
-    $stmt = db()->prepare('SELECT id, artist, shared_with, date, location, cover_img FROM concerts WHERE id = ? AND user_id = ?');
+    $stmt = db()->prepare('SELECT ' . CONCERT_COLUMNS . ' FROM concerts WHERE id = ? AND user_id = ?');
     $stmt->execute([$id, $userId]);
     $concert = $stmt->fetch();
-    $concert ? respond($concert) : respond(['status' => 0, 'message' => 'Concert not found'], 404);
+    $concert ? respond(concert_out($concert)) : respond(['status' => 0, 'message' => 'Concert not found'], 404);
 }
 
 if ($method === 'DELETE') {
@@ -22,7 +22,8 @@ if ($method === 'DELETE') {
         : respond(['status' => 0, 'message' => 'Concert not found'], 404);
 }
 
-// POST: update the concert. A body without shared_with leaves it as it is.
+// POST: update the concert. A body without shared_with leaves it as it is. The rating is saved
+// separately (rating/), so this leaves it alone.
 $body = json_body();
 [$v, $errors] = concert_input($body);
 if ($errors) {

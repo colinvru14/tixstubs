@@ -40,6 +40,20 @@ t "shared bill shown"           '"artist":"Muse","shared_with":"Royal Blood & No
 t "update without it"           'Concert updated' a POST "concert/?id=$CID" '{"artist":"Muse","date":"2024-02-04","location":"Toronto"}'
 t "shared bill kept"            '"shared_with":"Royal Blood & Nova Twins"' a GET "concert/?id=$CID"
 t "shared bill in list"         '"shared_with":"Royal Blood & Nova Twins"' a GET concerts/
+t "unrated by default"          '"rating":null,"rating_note":""' a GET "concert/?id=$CID"
+t "rating save"                 '"rating":4.5' a POST "rating/?id=$CID" '{"rating":4.5,"note":"  Knights of Cydonia closer!  "}'
+t "rating shown"                '"rating":4.5,"rating_note":"Knights of Cydonia closer!"' a GET "concert/?id=$CID"
+t "rating in list"              '"rating":4.5' a GET concerts/
+t "zero stars allowed"          '"rating":0' a POST "rating/?id=$CID" '{"rating":0,"note":""}'
+t "rating not half step"        'half stars' a POST "rating/?id=$CID" '{"rating":3.7}'
+t "rating too high"             'half stars' a POST "rating/?id=$CID" '{"rating":5.5}'
+t "rating as text rejected"     'half stars' a POST "rating/?id=$CID" '{"rating":"4"}'
+t "note needs a rating"         'Pick a rating' a POST "rating/?id=$CID" '{"rating":null,"note":"hi"}'
+t "note too long"               'at most 1000' a POST "rating/?id=$CID" "{\"rating\":3,\"note\":\"$(printf 'a%.0s' {1..1001})\"}"
+t "rating 5"                    '"rating":5' a POST "rating/?id=$CID" '{"rating":5,"note":"Best show"}'
+t "edit keeps rating"           'Concert updated' a POST "concert/?id=$CID" '{"artist":"Muse","shared_with":"Royal Blood & Nova Twins","date":"2024-02-04","location":"Toronto"}'
+t "rating survives edit"        '"rating":5,"rating_note":"Best show"' a GET "concert/?id=$CID"
+t "rating GET not allowed"      ' 405' a GET "rating/?id=$CID"
 t "shared bill too long"        'at most 500' a POST concerts/ "{\"artist\":\"X\",\"date\":\"2024-01-01\",\"shared_with\":\"$(printf 'a%.0s' {1..501})\"}"
 t "festival create"             ' 201' a POST festivals/ '{"festival":"Osheaga","start_date":"2024-08-02","end_date":"2024-08-04","location":"Montreal"}'
 t "festival bad range"          'End date must be' a POST festivals/ '{"festival":"X","start_date":"2024-08-05","end_date":"2024-08-04"}'
@@ -50,9 +64,13 @@ t "user 2 signup"               '"status":1' b POST signup/ "{\"username\":\"$V\
 t "user 2 list empty"           '[] 200' b GET concerts/
 t "user 2 can't read"           ' 404' b GET "concert/?id=$CID"
 t "user 2 can't update"         ' 404' b POST "concert/?id=$CID" '{"artist":"Hacked","date":"2024-01-01"}'
+t "user 2 can't rate"           ' 404' b POST "rating/?id=$CID" '{"rating":0.5}'
 t "user 2 can't delete"         ' 404' b DELETE "concert/?id=$CID"
 t "user 2 can't read festival"  ' 404' b GET "festival/?id=$FID"
 t "user 1 data intact"          '"artist":"Muse"' a GET "concert/?id=$CID"
+t "user 1 rating intact"        '"rating":5,' a GET "concert/?id=$CID"
+t "rating clear"                'Rating cleared' a POST "rating/?id=$CID" '{"rating":null}'
+t "rating cleared"              '"rating":null,"rating_note":""' a GET "concert/?id=$CID"
 t "logout"                      'Logged out' a POST logout/
 t "me after logout = 401"       ' 401' a GET me/
 t "data needs login"            ' 401' a GET concerts/

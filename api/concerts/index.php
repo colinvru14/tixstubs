@@ -6,9 +6,9 @@ $method = method('GET', 'POST');
 $userId = require_user();
 
 if ($method === 'GET') {
-    $stmt = db()->prepare('SELECT id, artist, shared_with, date, location, cover_img FROM concerts WHERE user_id = ? ORDER BY date');
+    $stmt = db()->prepare('SELECT ' . CONCERT_COLUMNS . ' FROM concerts WHERE user_id = ? ORDER BY date');
     $stmt->execute([$userId]);
-    respond($stmt->fetchAll());
+    respond(array_map('concert_out', $stmt->fetchAll()));
 }
 
 // POST: add a concert

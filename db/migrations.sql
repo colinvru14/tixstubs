@@ -12,3 +12,22 @@ SET @step := (SELECT IF(COUNT(*) = 0,
 PREPARE step FROM @step;
 EXECUTE step;
 DEALLOCATE PREPARE step;
+
+-- 2026-12: concerts.rating (0-5 in half stars, NULL = not rated) and concerts.rating_note.
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE concerts ADD COLUMN rating decimal(2,1) DEFAULT NULL AFTER cover_img',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'concerts' AND COLUMN_NAME = 'rating');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE concerts ADD COLUMN rating_note varchar(1000) NOT NULL DEFAULT \'\' AFTER rating',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'concerts' AND COLUMN_NAME = 'rating_note');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;

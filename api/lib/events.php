@@ -30,6 +30,43 @@ function concert_input(array $in): array
     return [$v, $errors];
 }
 
+/** The columns a concert is sent to the app with. */
+const CONCERT_COLUMNS = 'id, artist, shared_with, date, location, cover_img, rating, rating_note';
+
+/** A concert row as the app wants it: the rating as a number (MySQL hands decimals over as text). */
+function concert_out(array $row): array
+{
+    $row['rating'] = $row['rating'] === null ? null : (float) $row['rating'];
+    return $row;
+}
+
+/**
+ * Checks a rating from a request body; returns [rating, note, errors]. The rating is 0 to 5 in
+ * half stars, or null to clear it.
+ */
+function rating_input(array $in): array
+{
+    $errors = [];
+    $rating = $in['rating'] ?? null;
+    if ($rating !== null) {
+        if ((!is_int($rating) && !is_float($rating)) || $rating < 0 || $rating > 5 || fmod($rating * 2, 1) != 0) {
+            $errors[] = 'Rating must be 0 to 5 in half stars.';
+        } else {
+            $rating = round($rating * 2) / 2;
+        }
+    }
+    $note = $in['note'] ?? '';
+    if (!is_string($note) || mb_strlen($note) > 1000) {
+        $errors[] = 'Your note can be at most 1000 characters.';
+        $note = '';
+    }
+    $note = trim($note);
+    if ($rating === null && $note !== '') {
+        $errors[] = 'Pick a rating to go with your note.';
+    }
+    return [$rating, $note, $errors];
+}
+
 /** Checks a festival from a request body; returns [values, errors]. */
 function festival_input(array $in): array
 {

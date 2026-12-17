@@ -25,6 +25,10 @@ export function Home({ upcoming }: Props) {
     setIsModalOpen(true);
   };
 
+  // e.g. a new rating: the tile behind the pop-up updates straight away
+  const updateConcert = (changed: Concert) =>
+    setConcerts((list) => (list ?? []).map((c) => (c.id === changed.id ? changed : c)));
+
   const closeModal = () => {
     setIsModalOpen(false);
   };
@@ -67,6 +71,7 @@ export function Home({ upcoming }: Props) {
                 location={concert.location}
                 coverImg={concert.cover_img}
                 start={concert.date}
+                rating={concert.rating}
                 selected={selectedCard === concert.id && isModalOpen}
                 onClick={() => handleCardClick(concert.id)}
               />
@@ -76,7 +81,7 @@ export function Home({ upcoming }: Props) {
       </section>
       {isModalOpen && selected && (
         <EventModal label={selected.artist} onClose={closeModal}>
-          <ConcertDetails concert={selected} />
+          <ConcertDetails concert={selected} onChange={updateConcert} />
         </EventModal>
       )}
     </>

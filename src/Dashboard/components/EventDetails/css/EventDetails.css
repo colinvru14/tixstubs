@@ -442,3 +442,140 @@
     animation: none;
   }
 }
+
+/* ---- Rating ---- */
+.sheet-kicker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sheet-stars {
+  font-size: 0.95rem;
+}
+
+.rating-card {
+  padding: 16px 18px 14px;
+  border-radius: 20px;
+  background: var(--glass-raised);
+  box-shadow: var(--glass-raised-shadow);
+}
+
+.rating-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.rating-top .star-input {
+  font-size: 2.1rem;
+}
+
+.rating-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 1.6rem;
+}
+
+.rating-number {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #ffd77a;
+  text-shadow: 0 0 14px rgba(255, 186, 60, 0.35);
+}
+
+.rating-words {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #dfe5ff;
+}
+
+.rating-hint {
+  font-size: 0.88rem;
+  color: #8f96b8;
+}
+
+.rating-note {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 14px;
+  resize: vertical;
+  min-height: 74px;
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: #eef1ff;
+  background: var(--glass-sunken);
+  box-shadow: var(--glass-sunken-shadow), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  transition: box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.rating-note::placeholder {
+  color: #646b8c;
+}
+
+.rating-note:focus {
+  outline: none;
+  box-shadow: var(--glass-sunken-shadow), inset 0 0 0 1px rgba(140, 165, 255, 0.6), 0 0 0 4px rgba(114, 140, 233, 0.18);
+}
+
+.rating-note:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.rating-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 38px;
+  margin-top: 10px;
+}
+
+.rating-status {
+  margin-right: auto;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #8f96b8;
+}
+
+.rating-status.saved {
+  color: #8fe3b0;
+}
+
+.rating-status.error {
+  color: #ffb3b3;
+}
+
+.rating-status svg {
+  margin-right: 4px;
+}
+
+.rating-clear {
+  padding: 6px 4px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.85rem;
+  color: #8f96b8;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rating-clear:hover {
+  color: #dfe5ff;
+}
+
+.rating-save {
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+}

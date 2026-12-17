@@ -1,5 +1,6 @@
 import { CSSProperties, ReactNode } from 'react';
 import { relativeLabel } from '../EventTile';
+import { Stars } from '../StarRating';
 
 /** "2025-12-06" → { y, m, d }, without time zones getting involved. */
 export function dateParts(date: string): { y: number; m: number; d: number } | null {
@@ -53,13 +54,15 @@ interface HeroProps {
   date: string;
   /** Small label above the title, e.g. "Festival · 3 days" */
   kicker?: string;
+  /** Shown as stars beside the kicker. */
+  rating?: number | null;
 }
 
 /**
  * The top of an event pop-up: the photo with the name over it, ending in the ticket's perforated
  * edge (the notches are cut in EventModal.css, at --hero).
  */
-export function SheetHero({ title, sharedWith, coverImg, date, kicker }: HeroProps) {
+export function SheetHero({ title, sharedWith, coverImg, date, kicker, rating }: HeroProps) {
   const chip = relativeLabel(date);
   const style = { '--cover': coverImg ? `url("${coverImg.replace(/"/g, '%22')}")` : 'none' } as CSSProperties;
   return (
@@ -68,7 +71,12 @@ export function SheetHero({ title, sharedWith, coverImg, date, kicker }: HeroPro
       <div className="sheet-shade" />
       {chip && <span className="sheet-chip">{chip}</span>}
       <div className="sheet-hero-text">
-        {kicker && <p className="sheet-kicker">{kicker}</p>}
+        {(kicker || rating != null) && (
+          <p className="sheet-kicker">
+            {kicker}
+            {rating != null && <Stars value={rating} className="sheet-stars" />}
+          </p>
+        )}
         <h1 className="sheet-title">{title}</h1>
         {sharedWith && <p className="sheet-with">with {sharedWith}</p>}
       </div>

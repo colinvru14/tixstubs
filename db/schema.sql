@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS `concerts` (
   `date` date NOT NULL,
   `location` text NOT NULL,
   `cover_img` text NOT NULL,
+  `rating` decimal(2,1) DEFAULT NULL COMMENT '0 to 5 stars in halves; NULL = not rated',
+  `rating_note` varchar(1000) NOT NULL DEFAULT '' COMMENT 'what the user wrote about their rating',
   `user_id` int NOT NULL,
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`)

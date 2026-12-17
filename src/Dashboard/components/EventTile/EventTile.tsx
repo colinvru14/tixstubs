@@ -1,6 +1,7 @@
 import { CSSProperties, KeyboardEvent } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLocationDot } from '@fortawesome/free-solid-svg-icons';
+import { Stars, ratingLabel } from '../StarRating';
 import './css/EventTile.css';
 
 interface Props {
@@ -13,6 +14,8 @@ interface Props {
   start: string;
   /** YYYY-MM-DD, for festivals */
   end?: string;
+  /** The user's rating, 0 to 5 in half stars; shown on the stub. */
+  rating?: number | null;
   onClick?: () => void;
   selected?: boolean;
   /** The add-form preview: no hover lift, no click. */
@@ -74,7 +77,8 @@ function stubDate(start: string, end?: string) {
  * An event tile: the artist photo fills the card, with a Liquid Glass ticket stub on the left
  * (translucent, so the photo shows through) separated by a perforated edge with notches.
  */
-export function EventTile({ title, sharedWith, location, coverImg, start, end, onClick, selected, preview }: Props) {
+export function EventTile({ title, sharedWith, location, coverImg, start, end, rating, onClick, selected, preview }: Props) {
+  const rated = rating !== null && rating !== undefined;
   const date = stubDate(start, end);
   const chip = relativeLabel(start);
   const style = { '--cover': coverImg ? `url("${coverImg.replace(/"/g, '%22')}")` : 'none' } as CSSProperties;
@@ -94,9 +98,9 @@ export function EventTile({ title, sharedWith, location, coverImg, start, end, o
       onKeyDown={onKeyDown}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
-      aria-label={onClick ? [title, sharedWith && `with ${sharedWith}`, location].filter(Boolean).join(', ') : undefined}
+      aria-label={onClick ? [title, sharedWith && `with ${sharedWith}`, location, rated && `rated ${ratingLabel(rating)}`].filter(Boolean).join(', ') : undefined}
     >
-      <div className="tile-ticket">
+      <div className={`tile-ticket${rated ? ' rated' : ''}`}>
         <div className="tile-photo" />
         <div className="tile-shade" />
 
@@ -106,6 +110,7 @@ export function EventTile({ title, sharedWith, location, coverImg, start, end, o
             <span className="stub-month">{date.month}</span>
             <span className="stub-day">{date.day}</span>
             <span className="stub-year">{date.year}</span>
+            {rated && <Stars value={rating} className="stub-rating" />}
           </div>
           <span className="stub-barcode" aria-hidden="true" />
         </div>
