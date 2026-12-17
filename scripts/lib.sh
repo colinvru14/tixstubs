@@ -85,6 +85,7 @@ ensure_mysql() {
 ensure_db() {
   mysql_cli "" -e "CREATE DATABASE IF NOT EXISTS \`$DB_NAME\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
   mysql_cli "$DB_NAME" < "$ROOT/db/schema.sql"
+  mysql_cli "$DB_NAME" < "$ROOT/db/migrations.sql"
   if [ "$(mysql_cli "$DB_NAME" -N -e 'SELECT COUNT(*) FROM users')" = "0" ]; then
     "$PHP" "$ROOT/scripts/seed-dev.php"
   fi

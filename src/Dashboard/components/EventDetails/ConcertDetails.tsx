@@ -26,6 +26,7 @@ export function ConcertDetails({ eventId }: Props) {
   const [artist, setArtist] = useState<string>();
   const [date, setDate] = useState<string>();
   const [location, setLocation] = useState<string>();
+  const [sharedWith, setSharedWith] = useState<string>();
   const [coverImg, setCoverImg] = useState<string>();
 
   /**
@@ -116,6 +117,9 @@ export function ConcertDetails({ eventId }: Props) {
       case "location":
         setLocation(fieldValue);
         break;
+      case "shared_with":
+        setSharedWith(fieldValue);
+        break;
       case "cover_img":
         setCoverImg(fieldValue);
         break;
@@ -129,6 +133,7 @@ export function ConcertDetails({ eventId }: Props) {
       artist: artist ?? concert?.artist,
       date: date ?? concert?.date,
       location: location ?? concert?.location,
+      shared_with: sharedWith ?? concert?.shared_with ?? '',
       cover_img: coverImg ?? concert?.cover_img,
     }
 
@@ -152,6 +157,9 @@ export function ConcertDetails({ eventId }: Props) {
         <label>Artist Name:</label>
         <input type="text" name="artist" defaultValue={concert?.artist} onChange={handleChange}/><br />
         
+        <label>Shared bill with:</label>
+        <input type="text" name="shared_with" defaultValue={concert?.shared_with} placeholder="Other headliners" onChange={handleChange}/><br />
+
         <label>Concert Date:</label>
         <input type="date" name="date" defaultValue={concert?.date} onChange={handleChange}/><br />
 
@@ -168,6 +176,7 @@ export function ConcertDetails({ eventId }: Props) {
     ) : (
       <>
         <h1>{concert?.artist} <FontAwesomeIcon icon={faUserPlus} className="add-people"/></h1>
+        {concert?.shared_with && <h2 className="shared-with">with {concert.shared_with}</h2>}
         <h2>{formattedDate}</h2>
         <h2>{concert?.location}</h2>
       </>

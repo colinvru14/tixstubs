@@ -122,7 +122,7 @@ export function ImportOrders({ onClose }: { onClose?: () => void }) {
           await api.post('festivals/', { festival: r.name, start_date: r.date, end_date: r.end_date, location: r.location, cover_img: r.cover_img });
           done.festivals++;
         } else {
-          await api.post('concerts/', { artist: r.name, date: r.date, location: r.location, cover_img: r.cover_img });
+          await api.post('concerts/', { artist: r.name, shared_with: listNames(r.shared_with), date: r.date, location: r.location, cover_img: r.cover_img });
           done.concerts++;
         }
       } catch (err) {

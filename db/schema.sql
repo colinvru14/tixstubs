@@ -1,4 +1,5 @@
 -- CrowdNote database schema (MySQL 8 / MariaDB). Creates empty tables; safe to re-run.
+-- Changes to existing tables go in db/migrations.sql too, so databases created earlier catch up.
 -- Production: SiteGround database dbblhpoqpqogsc. Local development: see README "Backend".
 
 CREATE TABLE IF NOT EXISTS `users` (
@@ -16,6 +17,7 @@ CREATE TABLE IF NOT EXISTS `users` (
 CREATE TABLE IF NOT EXISTS `concerts` (
   `id` int NOT NULL AUTO_INCREMENT,
   `artist` text NOT NULL,
+  `shared_with` varchar(500) NOT NULL DEFAULT '' COMMENT 'other headliners of a shared bill, e.g. "Headstones & Finger Eleven"',
   `date` date NOT NULL,
   `location` text NOT NULL,
   `cover_img` text NOT NULL,

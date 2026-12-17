@@ -6,6 +6,7 @@ function concert_input(array $in): array
 {
     $v = [
         'artist' => $in['artist'] ?? '',
+        'shared_with' => $in['shared_with'] ?? '',
         'date' => $in['date'] ?? '',
         'location' => $in['location'] ?? '',
         'cover_img' => $in['cover_img'] ?? '',
@@ -13,6 +14,9 @@ function concert_input(array $in): array
     $errors = [];
     if ($v['artist'] === '' || mb_strlen($v['artist']) > 200) {
         $errors[] = 'Artist is required (up to 200 characters).';
+    }
+    if (mb_strlen($v['shared_with']) > 500) {
+        $errors[] = 'Shared bill must be at most 500 characters.';
     }
     if (!valid_date($v['date'])) {
         $errors[] = 'Date must be a valid date.';

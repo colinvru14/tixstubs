@@ -10,6 +10,7 @@ export function ConcertForm () {
   const [previewArtist, setPreviewArtist] = useState<string>("The Hamstring Ticklers");
   const [previewDate, setPreviewDate] = useState<string>('2023-03-17');
   const [previewLocation, setPreviewLocation] = useState<string>('Budweiser Stage, Toronto');
+  const [previewSharedWith, setPreviewSharedWith] = useState<string>('');
   const [previewBackground, setPreviewBackground] = useState<string>('https://prismic-images.tmol.io/ticketmaster-tm-au/1efe8ad1-f596-440f-bb51-ef4f39463e89_ColdChiselCrowd_Jan2020_JyeTalbotImagery-122.jpg?auto=compress,format&rect=0,0,2560,1707&w=900&h=600');
   const [artistQuery, setArtistQuery] = useState<string>('');
   const [importingHistory, setImportingHistory] = useState(false);
@@ -70,6 +71,8 @@ export function ConcertForm () {
       if (lookUpPhoto) setArtistQuery(fieldValue);
     } else if (fieldName === "date") {
       setPreviewDate(fieldValue);
+    } else if (fieldName === "shared_with") {
+      setPreviewSharedWith(fieldValue);
     } else if (fieldName === "location") {
       setPreviewLocation(fieldValue);
     } else if (fieldName === "cover_img") {
@@ -94,6 +97,9 @@ export function ConcertForm () {
         <label>Artist Name*:</label>
         <input type="text" name="artist" id="artist" value={inputs.artist ?? ''} onChange={handleChange} required /><br />
 
+        <label>Shared bill with:</label>
+        <input type="text" name="shared_with" id="shared_with" placeholder="Other headliners, e.g. Headstones & Finger Eleven" value={inputs.shared_with ?? ''} onChange={handleChange} /><br />
+
         <label>Event Date*:</label>
         <input type="date" name="date" id="date" value={inputs.date ?? ''} onChange={handleChange} required /><br />
 
@@ -111,7 +117,7 @@ export function ConcertForm () {
       </form>
       <div className="form-preview">
         <p className="form-preview-label">Preview</p>
-        <EventTile preview title={previewArtist} location={previewLocation} coverImg={previewBackground} start={previewDate} />
+        <EventTile preview title={previewArtist} sharedWith={previewSharedWith} location={previewLocation} coverImg={previewBackground} start={previewDate} />
       </div>
     </div>
   );

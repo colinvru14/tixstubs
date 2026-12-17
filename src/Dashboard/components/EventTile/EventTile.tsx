@@ -5,6 +5,8 @@ import './css/EventTile.css';
 
 interface Props {
   title: string;
+  /** Other headliners of a shared bill, shown under the title as "with ...". */
+  sharedWith?: string;
   location: string;
   coverImg: string;
   /** YYYY-MM-DD */
@@ -72,7 +74,7 @@ function stubDate(start: string, end?: string) {
  * An event tile: the artist photo fills the card, with a Liquid Glass ticket stub on the left
  * (translucent, so the photo shows through) separated by a perforated edge with notches.
  */
-export function EventTile({ title, location, coverImg, start, end, onClick, selected, preview }: Props) {
+export function EventTile({ title, sharedWith, location, coverImg, start, end, onClick, selected, preview }: Props) {
   const date = stubDate(start, end);
   const chip = relativeLabel(start);
   const style = { '--cover': coverImg ? `url("${coverImg.replace(/"/g, '%22')}")` : 'none' } as CSSProperties;
@@ -92,7 +94,7 @@ export function EventTile({ title, location, coverImg, start, end, onClick, sele
       onKeyDown={onKeyDown}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
-      aria-label={onClick ? `${title}, ${location}` : undefined}
+      aria-label={onClick ? [title, sharedWith && `with ${sharedWith}`, location].filter(Boolean).join(', ') : undefined}
     >
       <div className="tile-ticket">
         <div className="tile-photo" />
@@ -112,6 +114,7 @@ export function EventTile({ title, location, coverImg, start, end, onClick, sele
           {chip && <span className="tile-chip">{chip}</span>}
           <div className="tile-text">
             <h3 className="tile-title">{title}</h3>
+            {sharedWith && <p className="tile-with">with {sharedWith}</p>}
             {location && (
               <p className="tile-location">
                 <FontAwesomeIcon icon={faLocationDot} /> {location}

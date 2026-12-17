@@ -61,6 +61,7 @@ export function Home({ upcoming }: Props) {
               <EventTile
                 key={concert.id}
                 title={concert.artist}
+                sharedWith={concert.shared_with}
                 location={concert.location}
                 coverImg={concert.cover_img}
                 start={concert.date}

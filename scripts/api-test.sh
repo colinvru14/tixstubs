@@ -35,6 +35,12 @@ t "concert list (emoji kept)"   'Muse \ud83c\udfb8' a GET concerts/
 t "concert get"                 '"location":"Rogers Centre, Toronto"' a GET "concert/?id=$CID"
 t "concert update"              'Concert updated' a POST "concert/?id=$CID" '{"artist":"Muse","date":"2024-02-04","location":"Toronto","cover_img":""}'
 t "concert updated value"       '"date":"2024-02-04"' a GET "concert/?id=$CID"
+t "shared bill save"            'Concert updated' a POST "concert/?id=$CID" '{"artist":"Muse","shared_with":"Royal Blood & Nova Twins","date":"2024-02-04","location":"Toronto"}'
+t "shared bill shown"           '"artist":"Muse","shared_with":"Royal Blood & Nova Twins"' a GET "concert/?id=$CID"
+t "update without it"           'Concert updated' a POST "concert/?id=$CID" '{"artist":"Muse","date":"2024-02-04","location":"Toronto"}'
+t "shared bill kept"            '"shared_with":"Royal Blood & Nova Twins"' a GET "concert/?id=$CID"
+t "shared bill in list"         '"shared_with":"Royal Blood & Nova Twins"' a GET concerts/
+t "shared bill too long"        'at most 500' a POST concerts/ "{\"artist\":\"X\",\"date\":\"2024-01-01\",\"shared_with\":\"$(printf 'a%.0s' {1..501})\"}"
 t "festival create"             ' 201' a POST festivals/ '{"festival":"Osheaga","start_date":"2024-08-02","end_date":"2024-08-04","location":"Montreal"}'
 t "festival bad range"          'End date must be' a POST festivals/ '{"festival":"X","start_date":"2024-08-05","end_date":"2024-08-04"}'
 FID=$(req a GET festivals/ | sed -E 's/.*"id":([0-9]+).*/\1/')

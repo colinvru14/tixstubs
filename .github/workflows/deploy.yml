@@ -56,7 +56,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          sparse-checkout: .github
+          sparse-checkout: |
+            .github
+            db
 
       - uses: actions/download-artifact@v8
         with:
@@ -72,6 +74,17 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           # SiteGround's host keys are pinned in the repo, so a spoofed server is rejected.
           cp .github/siteground_known_hosts ~/.ssh/known_hosts
+
+      - name: Update the database
+        env:
+          SSH_USER: ${{ secrets.SG_SSH_USER }}
+        run: |
+          # Before the upload, so the new API never runs against tables it doesn't expect.
+          # db/migrations.sql checks each change first, so this does nothing when there's nothing new.
+          ssh -p 18765 -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+            "$SSH_USER@gvam1024.siteground.biz" \
+            'mysql --defaults-extra-file="$HOME/.crowdnote-db.cnf"' < db/migrations.sql
+          echo "Database is up to date"
 
       - name: Upload with rsync
         env:
