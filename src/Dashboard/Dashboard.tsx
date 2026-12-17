@@ -106,7 +106,7 @@ export function Dashboard() {
           currentNavScreen
         )}
       </main>
-      <Footer />
+      <Footer currentNav={currentNav} onNavItemClick={handleNavItemClick} username={user.username} />
     </div>
   );
 }
