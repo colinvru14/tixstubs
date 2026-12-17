@@ -138,6 +138,19 @@ function method(string ...$allowed): string
  */
 function json_body(): array
 {
+    $data = json_body_raw();
+    $clean = [];
+    foreach ($data as $key => $value) {
+        if (is_string($value) || is_int($value) || is_float($value)) {
+            $clean[$key] = trim((string) $value);
+        }
+    }
+    return $clean;
+}
+
+/** Reads a JSON request body as decoded (nested arrays kept). Same content-type rule as json_body(). */
+function json_body_raw(): array
+{
     $type = $_SERVER['CONTENT_TYPE'] ?? '';
     if (stripos($type, 'application/json') !== 0) {
         respond(['status' => -1, 'message' => 'Expected a JSON request body'], 415);
@@ -146,13 +159,7 @@ function json_body(): array
     if (!is_array($data)) {
         respond(['status' => -1, 'message' => 'Invalid JSON'], 400);
     }
-    $clean = [];
-    foreach ($data as $key => $value) {
-        if (is_string($value) || is_int($value) || is_float($value)) {
-            $clean[$key] = trim((string) $value);
-        }
-    }
-    return $clean;
+    return $data;
 }
 
 function start_session(): void

@@ -2,6 +2,7 @@ import { api } from "../../../../api";
 import { useEffect, useState } from "react";
 import './css/FormSelector.css';
 import { ImportedConcert, ImportLink } from "./ImportLink";
+import { ImportOrders } from "./ImportOrders";
 
 export function ConcertForm () {
   const [inputs, setInputs] = useState<Record<string, string>>({});
@@ -10,6 +11,7 @@ export function ConcertForm () {
   const [previewLocation, setPreviewLocation] = useState<string>('Budweiser Stage, Toronto');
   const [previewBackground, setPreviewBackground] = useState<string>('https://prismic-images.tmol.io/ticketmaster-tm-au/1efe8ad1-f596-440f-bb51-ef4f39463e89_ColdChiselCrowd_Jan2020_JyeTalbotImagery-122.jpg?auto=compress,format&rect=0,0,2560,1707&w=900&h=600');
   const [artistQuery, setArtistQuery] = useState<string>('');
+  const [importingHistory, setImportingHistory] = useState(false);
 
   // Look up a photo of the artist once, after typing pauses for a second.
   useEffect(() => {
@@ -86,11 +88,15 @@ export function ConcertForm () {
     fileSelector.innerHTML = ""
   };
 
+  if (importingHistory) {
+    return <ImportOrders onClose={() => setImportingHistory(false)} />;
+  }
+
   return (
     <div className="form">
       <form onSubmit={handleSubmit} className="addForm">
         <h1>Add A Concert</h1>
-        <ImportLink onImport={handleImport} />
+        <ImportLink onImport={handleImport} onImportHistory={() => setImportingHistory(true)} />
         <label>Artist Name*:</label>
         <input type="text" name="artist" id="artist" value={inputs.artist ?? ''} onChange={handleChange} required /><br />
 

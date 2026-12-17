@@ -67,6 +67,27 @@ if grep -Eq '^ticketmaster_key=.+' "$CROWDNOTE_CONFIG"; then # these need the Ti
   req a POST concerts/ '{"artist":"Muse","date":"2023-02-25"}' >/dev/null
   t "import: already added"       '"duplicate":true' a POST import-link/ '{"text":"https://www.ticketmaster.com/muse-new-york-new-york-02-25-2023/event/3B005D6AA1A2B5E7"}'
 fi
+t "orders: needs login"            ' 401' z POST import-orders/ '{"events":[{"title":"MUSE","date":"2023-03-15","venue":"Centre Bell"}]}'
+t "orders: empty list"             ' 422' a POST import-orders/ '{"events":[]}'
+t "orders: bad date"               ' 422' a POST import-orders/ '{"events":[{"title":"MUSE","date":"2023-15-03","venue":"Centre Bell"}]}'
+t "orders: too many"               'between 1 and 10' a POST import-orders/ "{\"events\":[$(printf '{"title":"X","date":"2023-01-01"},%.0s' {1..10}){\"title\":\"X\",\"date\":\"2023-01-01\"}]}"
+t "orders: sport detected"         '"kind":"sport"' a POST import-orders/ '{"events":[{"title":"OTTAWA SENATORS VS. SAN JOSE SHARKS","date":"2022-12-03","venue":"Canadian Tire Centre"}]}'
+t "orders: festival pass days"     '"end_date":"2026-08-02"' a POST import-orders/ '{"events":[{"title":"OSHEAGA 2026 - 3-JOURS","date":"2026-07-31","venue":"Parc Jean Drapeau"}]}'
+if grep -Eq '^ticketmaster_key=.+' "$CROWDNOTE_CONFIG"; then
+  t "orders: concert + city"       '"kind":"concert","name":"Muse","date":"2023-03-15","end_date":"2023-03-15","location":"Centre Bell, Montreal"' a POST import-orders/ '{"events":[{"title":"MUSE: WILL OF THE PEOPLE TOUR","date":"2023-03-15","venue":"Centre Bell"}]}'
+  MLOG='{"events":[{"title":"MEGADETH AND LAMB OF GOD","date":"2022-05-17","venue":"Place Bell"}]}'
+  t "orders: co-headliner 1 of 2"  '"name":"Megadeth","date":"2022-05-17"' a POST import-orders/ "$MLOG"
+  t "orders: co-headliner 2 of 2"  '"shared_with":["Megadeth"]' a POST import-orders/ "$MLOG"
+  t "orders: X presents Y, 3 acts" '"name":"Bush"' a POST import-orders/ '{"events":[{"title":"KROCK PRESENTS ALICE IN CHAINS X BREAKING BENJAMIN + BUSH","date":"2022-08-13","venue":""}]}'
+  t "orders: 3 acts shared_with"   '"shared_with":["Breaking Benjamin","Bush"]' a POST import-orders/ '{"events":[{"title":"KROCK PRESENTS ALICE IN CHAINS X BREAKING BENJAMIN + BUSH","date":"2022-08-13","venue":""}]}'
+  t "orders: band with + not split" '"shared_with":[]' a POST import-orders/ '{"events":[{"title":"FLORENCE + THE MACHINE: DANCE FEVER TOUR","date":"2022-09-13","venue":""}]}'
+  STUB='{"events":[{"title":"Osheaga Music and Arts Festival with Twenty One Pilots, Tate McRae, Lorde and many more - 3 Day Pass (July 31 - August 2, 2026)","date":"2026-07-31","venue":"Parc Jean-Drapeau","city":"Montreal"}]}'
+  t "orders: StubHub festival"     '"kind":"festival","name":"OSHEAGA 2026","date":"2026-07-31","end_date":"2026-08-02","location":"Parc Jean-Drapeau, Montreal"' a POST import-orders/ "$STUB"
+  t "orders: StubHub city kept"    '"location":"MTELUS, Montreal"' a POST import-orders/ '{"events":[{"title":"Blue October","date":"2026-11-01","venue":"MTELUS","city":"Montreal"}]}'
+  req a POST festivals/ '{"festival":"Osheaga 2026","start_date":"2026-07-31","end_date":"2026-08-02","location":"Montreal"}' >/dev/null
+  t "orders: festival dup by name" '"duplicate":true' a POST import-orders/ "$STUB"
+  t "orders: already added"        '"duplicate":true' a POST import-orders/ '{"events":[{"title":"MUSE","date":"2023-02-25","venue":""}]}'
+fi
 t "concert delete"              'Concert deleted' a DELETE "concert/?id=$CID"
 t "deleted is gone"             ' 404' a GET "concert/?id=$CID"
 t "wrong method = 405"          ' 405' a PUT "concert/?id=$CID"
