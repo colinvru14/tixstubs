@@ -142,6 +142,11 @@ export function Signup() {
           <button type="submit" className="submit-button glass glass-primary">
             Sign up
           </button>
+          <p className="signup-terms">
+            By signing up, you agree to the{" "}
+            <a href="/terms" target="_blank" rel="noopener noreferrer">Terms and Conditions</a> and{" "}
+            <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
+          </p>
           <p className="signup-link">Already have an account? <a href="/login">Sign in</a></p>
         </form>
       </section>

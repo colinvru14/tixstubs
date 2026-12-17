@@ -103,7 +103,8 @@
 .form-group:not(.form-group-half),
 .form-options,
 .submit-button,
-.signup-link {
+.signup-link,
+.signup-terms {
   grid-column: 1 / -1;
 }
 
@@ -201,6 +202,25 @@
 
 .signup-link a:hover {
   color: #5a6fd8;
+  text-decoration: underline;
+}
+
+/* opens in a new tab, so nothing typed into the form is lost */
+.signup-terms {
+  margin: 0;
+  text-align: center;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #6b7280;
+}
+
+.signup-terms a {
+  color: #5a6fd8;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.signup-terms a:hover {
   text-decoration: underline;
 }
 

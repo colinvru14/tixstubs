@@ -87,7 +87,9 @@
   list-style: none;
 }
 
-.footer-group button {
+.footer-group button,
+.footer-group a {
+  display: inline-block;
   padding: 4px 0;
   border: none;
   background: none;
@@ -95,15 +97,18 @@
   font: inherit;
   font-size: 0.95rem;
   font-weight: 500;
+  text-decoration: none;
   cursor: pointer;
   transition: color 0.2s ease;
 }
 
-.footer-group button:hover {
+.footer-group button:hover,
+.footer-group a:hover {
   color: #ffffff;
 }
 
-.footer-group button.active {
+.footer-group button.active,
+.footer-group a.active {
   color: #ffffff;
   text-shadow: 0 1px 8px rgba(150, 175, 255, 0.55);
 }
@@ -132,7 +137,8 @@
 }
 
 .footer-logo:focus-visible,
-.footer-group button:focus-visible {
+.footer-group button:focus-visible,
+.footer-group a:focus-visible {
   outline: 2px solid #728ce9;
   outline-offset: 3px;
   border-radius: 6px;
@@ -154,7 +160,8 @@
   }
 
   .footer-links {
-    gap: 40px;
+    flex-wrap: wrap;
+    gap: 28px 40px;
   }
 
   .footer-top {
