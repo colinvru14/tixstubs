@@ -27,6 +27,7 @@ delete_test_accounts() {
   mysql_cli "$DB_NAME" -e "
     DELETE FROM stub_comments WHERE user_id IN ($test_users);
     DELETE FROM stub_invites WHERE from_user IN ($test_users) OR to_user IN ($test_users);
+    DELETE FROM friendships WHERE from_user IN ($test_users) OR to_user IN ($test_users);
     DELETE FROM concerts WHERE user_id IN ($test_users);
     DELETE FROM festivals WHERE user_id IN ($test_users);
     DELETE FROM users WHERE id IN (SELECT id FROM ($test_users) AS t);
@@ -91,9 +92,30 @@ t "user 2 can't read festival"  ' 404' b GET "festival/?id=$FID"
 # shared stubs: user 1 adds user 2 to a concert
 R=$(req a POST concerts/ '{"artist":"Arkells","date":"2024-06-15","location":"Budweiser Stage, Toronto","rating":4}'); SID=$(echo "$R" | sed -E 's/.*"id":([0-9]+).*/\1/')
 t "stub: alone at first"        '"stub_id":null,"members":[{"me":true' a GET "stub/?id=$SID"
-t "stub: find a friend"         "\"username\":\"$V\"" a GET "users/?q=$V"
-t "stub: search needs 2 chars"  '[] 200' a GET "users/?q=o"
-t "stub: search skips you"      '[] 200' a GET "users/?q=$U"
+# friends: search and invites only work between friends
+t "friends: none yet"           '{"friends":[],"incoming":[],"outgoing":[]} 200' a GET friends/
+t "friends: can't invite"       'only add friends' a POST "stub-invite/?id=$SID" "{\"username\":\"$V\"}"
+t "friends: unknown username"   "no one with that username" a POST friends/ '{"username":"nobody-here-xyz"}'
+t "friends: partial username"   "no one with that username" a POST friends/ "{\"username\":\"${V:0:5}\"}"
+t "friends: yourself"           "That's you" a POST friends/ "{\"username\":\"$U\"}"
+t "friends: request"            ' 201' a POST friends/ "{\"username\":\"@$V\"}"
+t "friends: request twice"      'already asked' a POST friends/ "{\"username\":\"$V\"}"
+t "friends: sent shows"         "\"outgoing\":[{\"id\"" a GET friends/
+t "friends: still can't invite" 'only add friends' a POST "stub-invite/?id=$SID" "{\"username\":\"$V\"}"
+t "friends: they see it"        "\"incoming\":[{\"id\"" b GET friends/
+FRQ=$(req b GET friends/ | grep -o '"incoming":\[{"id":[0-9]*' | grep -o '[0-9]*$')
+t "friends: sender can't accept" ' 404' a POST "friend-request/?id=$FRQ" '{"action":"accept"}'
+t "friends: decline"            'Request declined' b POST "friend-request/?id=$FRQ" '{"action":"decline"}'
+t "friends: declined gone"      '{"friends":[],"incoming":[],"outgoing":[]} 200' a GET friends/
+t "friends: ask again"          ' 201' a POST friends/ "{\"username\":\"$V\"}"
+FRQ=$(req a GET friends/ | grep -o '"outgoing":\[{"id":[0-9]*' | grep -o '[0-9]*$')
+t "friends: they can't cancel"  ' 404' b DELETE "friend-request/?id=$FRQ"
+t "friends: cancel"             'Request cancelled' a DELETE "friend-request/?id=$FRQ"
+t "friends: they ask"           ' 201' b POST friends/ "{\"username\":\"$U\"}"
+t "friends: asking back accepts" 'are now friends' a POST friends/ "{\"username\":\"$V\"}"
+t "friends: listed"             "\"friends\":[{\"username\":\"$V\"" a GET friends/
+t "friends: listed for them"    "\"friends\":[{\"username\":\"$U\"" b GET friends/
+t "friends: already friends"    'already friends' a POST friends/ "{\"username\":\"$V\"}"
 t "stub: invite nobody"         "no one with that username" a POST "stub-invite/?id=$SID" '{"username":"nobody-here-xyz"}'
 t "stub: invite yourself"       "already on this stub" a POST "stub-invite/?id=$SID" "{\"username\":\"$U\"}"
 t "stub: invite friend"         ' 201' a POST "stub-invite/?id=$SID" "{\"username\":\"@$V\"}"
@@ -150,6 +172,16 @@ t "invite: re-invite"           ' 201' a POST "stub-invite/?id=$NC" "{\"username
 NIID=$(req b GET invites/ | sed -E 's/^\[\{"id":([0-9]+).*/\1/')
 t "invites: decline"            'Invite declined' b POST "invites/?id=$NIID" '{"action":"decline"}'
 t "invites: declined gone"      '[] 200' b GET invites/
+# unfriending takes back unanswered invites to shows, and search stops finding them
+UC=$(req a POST concerts/ '{"artist":"Unfriend Test","date":"2024-03-03"}' | sed -E 's/.*"id":([0-9]+).*/\1/')
+t "unfriend: invite first"      ' 201' a POST "stub-invite/?id=$UC" "{\"username\":\"$V\"}"
+t "unfriend: not a friend"      ' 404' a DELETE "friends/?username=nobody-here-xyz"
+t "unfriend"                    'Friend removed' b DELETE "friends/?username=$U"
+t "unfriend: invite gone"       '[] 200' b GET invites/
+t "unfriend: can't invite"      'only add friends' a POST "stub-invite/?id=$UC" "{\"username\":\"$V\"}"
+t "unfriend: shared show stays" "\"friends\":[{\"username\":\"$U\"" b GET "concert/?id=$FCID"
+t "befriend again"              ' 201' a POST friends/ "{\"username\":\"$V\"}"
+t "befriend again: accept"      'now friends' b POST friends/ "{\"username\":\"$U\"}"
 # leaving: deleting your copy takes you off; the last one off clears the comments
 t "leave: friend deletes"       'Concert deleted' b DELETE "concert/?id=$FCID"
 t "leave: friend gone"          '"friends":[]' a GET "concert/?id=$SID"

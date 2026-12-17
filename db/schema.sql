@@ -64,6 +64,20 @@ CREATE TABLE IF NOT EXISTS `stub_comments` (
   KEY `stub_id` (`stub_id`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Friends: a request from one person to another; accepted means they're friends (either direction).
+-- Only friends can find each other in search and add each other to shows.
+CREATE TABLE IF NOT EXISTS `friendships` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `from_user` int NOT NULL,
+  `to_user` int NOT NULL,
+  `status` enum('pending','accepted','declined','cancelled','removed') NOT NULL DEFAULT 'pending',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `responded_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `from_user` (`from_user`, `status`),
+  KEY `to_user` (`to_user`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `festivals` (
   `id` int NOT NULL AUTO_INCREMENT,
   `festival` text NOT NULL,

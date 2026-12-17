@@ -6,6 +6,7 @@ import { Concert } from '../Home';
 import { Stars, ratingWords } from '../StarRating';
 import { Avatar, Person, fullName, timeAgo } from '../People';
 import { SheetEmpty, SheetSection } from './EventSheet';
+import { FriendsData, loadFriends, matchesPerson, sendFriendRequest } from '../Friends';
 import './css/StubPanels.css';
 
 interface Member extends Person {
@@ -98,7 +99,7 @@ export function WentWith({ concert, stub, failed, reload, upcoming }: WentWithPr
             <p className="went-with-hint">
               {upcoming
                 ? 'Going with friends? Add them and this show lands in their CrowdNote too.'
-                : 'Went with friends? Add them to share this stub: you’ll see each other’s ratings and can talk about the show.'}
+                : 'Went with friends? Add them to share this stub: you’ll see each other’s ratings and can talk about the show. Only your CrowdNote friends can be added.'}
             </p>
           )}
 
@@ -173,7 +174,10 @@ function MemberRow({ member, upcoming }: { member: Member; upcoming: boolean }) 
   );
 }
 
-/** Type a name or username; pick someone to invite them. */
+/**
+ * Pick a friend to add: your friends (not already on it) show straight away, and typing filters them.
+ * Someone who isn't a friend yet can be sent a friend request here by their exact username.
+ */
 function FriendSearch({ concertId, exclude, onInvited, onClose }: {
   concertId: number;
   exclude: string[];
@@ -181,31 +185,17 @@ function FriendSearch({ concertId, exclude, onInvited, onClose }: {
   onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Person[] | null>(null);
+  const [friends, setFriends] = useState<FriendsData | null>(null);
   const [sending, setSending] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => input.current?.focus(), []);
+  const refresh = useCallback(() => loadFriends().then(setFriends).catch((error) => console.error(error)), []);
 
   useEffect(() => {
-    const q = query.trim().replace(/^@/, '');
-    if (q.length < 2) {
-      setResults(null);
-      return;
-    }
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      api
-        .get<Person[]>('users/', { params: { q } })
-        .then(({ data }) => !cancelled && setResults(data))
-        .catch((error) => console.error(error));
-    }, 220);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [query]);
+    input.current?.focus();
+    refresh();
+  }, [refresh]);
 
   const invite = (person: Person) => {
     setSending(person.username);
@@ -214,16 +204,34 @@ function FriendSearch({ concertId, exclude, onInvited, onClose }: {
       .post('stub-invite/', { username: person.username }, { params: { id: concertId } })
       .then(() => onInvited())
       .then(() => {
-        setMessage({ text: `Invite sent to ${person.fname || person.username}. It’ll show up on their Invites page.`, ok: true });
+        setMessage({ text: `Invite sent to ${person.fname || person.username}. It’ll show up on their Friends page.`, ok: true });
         setQuery('');
-        setResults(null);
         input.current?.focus();
       })
       .catch((error) => setMessage({ text: error.response?.data?.message ?? 'Couldn’t send the invite. Try again.', ok: false }))
       .finally(() => setSending(null));
   };
 
-  const shown = (results ?? []).filter((p) => !exclude.includes(p.username));
+  const request = (username: string) => {
+    setSending('@request');
+    setMessage(null);
+    sendFriendRequest(username)
+      .then((data) => {
+        setMessage({
+          text: data.friends ? `${data.message} You can add them now.` : `${data.message} Once they accept, you can add them to this show.`,
+          ok: true,
+        });
+        return refresh();
+      })
+      .catch((error) => setMessage({ text: error.response?.data?.message ?? 'Couldn’t send that. Try again.', ok: false }))
+      .finally(() => setSending(null));
+  };
+
+  const q = query.trim().replace(/^@/, '');
+  const available = (friends?.friends ?? []).filter((f) => !exclude.includes(f.username));
+  const shown = available.filter((f) => matchesPerson(f, q)).slice(0, q ? 8 : 6);
+  const pending = friends?.outgoing.find((r) => r.username.toLowerCase() === q.toLowerCase());
+  const usernameLike = /^[A-Za-z0-9_.-]{2,32}$/.test(q);
 
   return (
     <div className="friend-search">
@@ -241,29 +249,51 @@ function FriendSearch({ concertId, exclude, onInvited, onClose }: {
               onClose();
             }
           }}
-          placeholder="Search by name or @username"
+          placeholder={available.length ? 'Search your friends' : 'Their username'}
           aria-label="Find a friend"
+          autoCapitalize="none"
           maxLength={64}
         />
         <button type="button" className="glass friend-search-done" onClick={onClose}>Done</button>
       </div>
-      {results !== null && (
-        <ul className="friend-results" aria-label="People">
-          {shown.length === 0 ? (
-            <li className="friend-none">No one found. Check the spelling, or ask them for their username.</li>
-          ) : (
-            shown.map((p) => (
-              <li key={p.username}>
-                <Avatar person={p} size={34} />
-                <div className="person-text">
-                  <span className="person-name">{fullName(p)}</span>
-                  <span className="person-sub">@{p.username}</span>
-                </div>
-                <button type="button" className="glass glass-primary friend-invite" onClick={() => invite(p)} disabled={sending !== null}>
-                  {sending === p.username ? 'Sending…' : 'Invite'}
-                </button>
-              </li>
-            ))
+      {friends !== null && (
+        <ul className="friend-results" aria-label="Your friends">
+          {shown.map((p) => (
+            <li key={p.username}>
+              <Avatar person={p} size={34} />
+              <div className="person-text">
+                <span className="person-name">{fullName(p)}</span>
+                <span className="person-sub">@{p.username}</span>
+              </div>
+              <button type="button" className="glass glass-primary friend-invite" onClick={() => invite(p)} disabled={sending !== null}>
+                {sending === p.username ? 'Sending…' : 'Add'}
+              </button>
+            </li>
+          ))}
+          {shown.length === 0 && (
+            <li className="friend-none">
+              {friends.friends.length === 0
+                ? 'Only friends can be added to shows, and you haven’t added any yet. Type a friend’s exact username to send them a request.'
+                : available.length === 0 && !q
+                  ? 'All your friends are already on this show.'
+                  : q
+                    ? `None of your friends match “${q}”.`
+                    : 'Type a name to find a friend.'}
+            </li>
+          )}
+          {q && shown.length === 0 && usernameLike && (
+            <li className="friend-request-row">
+              {pending ? (
+                <span className="person-sub">You’ve asked @{pending.username} to be friends. Once they accept, you can add them here.</span>
+              ) : (
+                <>
+                  <span className="person-sub">Not friends yet?</span>
+                  <button type="button" className="glass friend-invite" onClick={() => request(q)} disabled={sending !== null}>
+                    {sending === '@request' ? 'Sending…' : `Send @${q} a friend request`}
+                  </button>
+                </>
+              )}
+            </li>
           )}
         </ul>
       )}

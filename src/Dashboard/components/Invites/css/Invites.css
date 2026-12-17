@@ -3,7 +3,6 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
-  max-width: 860px;
 }
 
 .invite-card {
@@ -175,27 +174,6 @@
   margin-right: auto;
   font-size: 0.88rem;
   color: #ff9a9a;
-}
-
-.invites-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  max-width: 860px;
-}
-
-.invites-empty-icon {
-  width: 56px;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 8px;
-  border-radius: 50%;
-  font-size: 1.3rem;
-  color: #c3cdf7;
-  background: var(--glass-raised);
-  box-shadow: var(--glass-raised-shadow);
 }
 
 @media (max-width: 680px) {

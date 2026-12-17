@@ -2,8 +2,8 @@
 /**
  * Fills the LOCAL development database with a demo account and sample concerts and festivals,
  * with dates relative to today so both the Home and Upcoming tabs have something to show, and a
- * second account, a friend, for trying shared stubs: the friend has invited the demo account onto
- * one of its past shows, rated it and left a comment.
+ * second account, a friend (already friends with the demo account), for trying shared stubs: the
+ * friend has invited the demo account onto one of its past shows, rated it and left a comment.
  * Run by `npm run dev` (it only adds an account that isn't there yet) and by `npm run dev:reset-db`.
  * Refuses to run against any database whose name doesn't end in _dev.
  */
@@ -45,6 +45,16 @@ if ($userIdOf(DEMO_USERNAME) === null) {
 }
 if ($userIdOf(FRIEND_USERNAME) === null) {
     seed_friend($pdo, $userIdOf(DEMO_USERNAME), $day, $photo);
+}
+// friends, unless they've ever had a friendship (so unfriending them while testing sticks)
+$demoId = $userIdOf(DEMO_USERNAME);
+$friendId = $userIdOf(FRIEND_USERNAME);
+$stmt = $pdo->prepare('SELECT 1 FROM friendships WHERE (from_user = ? AND to_user = ?) OR (from_user = ? AND to_user = ?)');
+$stmt->execute([$friendId, $demoId, $demoId, $friendId]);
+if (!$stmt->fetchColumn()) {
+    $pdo->prepare("INSERT INTO friendships (from_user, to_user, status, created_at, responded_at) VALUES (?, ?, 'accepted', ?, ?)")
+        ->execute([$friendId, $demoId, gmdate('Y-m-d H:i:s'), gmdate('Y-m-d H:i:s')]);
+    echo DEMO_USERNAME . ' and ' . FRIEND_USERNAME . " are friends.\n";
 }
 
 function seed_demo(PDO $pdo, callable $day, callable $photo): void

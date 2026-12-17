@@ -41,8 +41,8 @@ never the production one. You need MAMP installed; the app doesn't need to be op
 | `npm run dev:db` | Opens a `mysql` prompt on the dev database. |
 
 **Demo logins:** `demouser` / `demo-password` has 5 concerts (3 past, 2 upcoming) and 2 festivals, dated
-relative to today. `demofriend` / `demo-password` (Sam Rivera) is a second account for trying shared stubs: it has
-invited `demouser` to `demouser`'s most recent past show, rated it and left a comment. Either account is added
+relative to today. `demofriend` / `demo-password` (Sam Rivera) is a second account for trying friends and shared stubs: it's
+`demouser`'s friend and has invited `demouser` to `demouser`'s most recent past show, rated it and left a comment. Either account is added
 again on the next `npm run dev` if it's missing.
 
 The local config is `~/.config/crowdnote/local-dev.cnf` (created on first run, MAMP's default `root`/`root` login).

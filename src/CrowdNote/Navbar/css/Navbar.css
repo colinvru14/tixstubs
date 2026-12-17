@@ -152,8 +152,8 @@
   position: relative;
 }
 
-/* Invites: a glass pill with a count bubble that pops in when something new arrives */
-.invites-button {
+/* Friends: a glass pill with a count bubble that pops in when something new arrives */
+.friends-button {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -166,13 +166,13 @@
   color: #dfe5ff;
 }
 
-.invites-button.active {
+.friends-button.active {
   background: var(--glass-primary);
   box-shadow: var(--glass-primary-shadow);
   color: #ffffff;
 }
 
-.invites-badge {
+.friends-badge {
   position: absolute;
   top: -4px;
   right: -4px;
@@ -188,10 +188,10 @@
   color: #ffffff;
   background: linear-gradient(180deg, #ff7a8a, #e5405a);
   box-shadow: 0 0 0 2px rgba(15, 15, 35, 0.95), 0 4px 10px rgba(229, 64, 90, 0.45);
-  animation: invites-badge-pop 0.5s var(--glass-spring) both;
+  animation: friends-badge-pop 0.5s var(--glass-spring) both;
 }
 
-@keyframes invites-badge-pop {
+@keyframes friends-badge-pop {
   from {
     transform: scale(0.3);
     opacity: 0;
@@ -305,13 +305,13 @@
     font-size: 0.9rem;
   }
 
-  .invites-button {
+  .friends-button {
     width: 46px;
     padding: 0;
     justify-content: center;
   }
 
-  .invites-label {
+  .friends-label {
     display: none;
   }
 }

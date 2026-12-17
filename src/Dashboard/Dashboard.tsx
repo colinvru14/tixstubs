@@ -2,7 +2,7 @@ import { useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { Footer, NavItem, Navbar } from "../CrowdNote";
-import { AddConcert, AddEventButton, Festivals, Home, Invites, useInvites } from "./components";
+import { AddConcert, AddEventButton, Festivals, FriendsPage, Home, useFriends, useInvites } from "./components";
 import { EventType } from "./components/AddConcert/components";
 import { useAuth, useUser } from "../auth";
 import './css/Dashboard.css';
@@ -11,7 +11,7 @@ const SUBTITLES: Record<NavItem, string> = {
   home: "Every show you've been to, in one place",
   upcoming: "The shows you've got tickets for",
   festivals: "Your festival weekends",
-  invites: "Shows your friends say you went to with them",
+  friends: "Your people, and the shows they’ve added you to",
 };
 
 /** The page heading while adding something, in place of the greeting. */
@@ -27,6 +27,8 @@ export function Dashboard() {
   const [currentNav, setCurrentNav] = useState<NavItem>("home");
   const [adding, setAdding] = useState<EventType | null>(null);
   const { invites, reload: reloadInvites } = useInvites();
+  const { data: friends, reload: reloadFriends } = useFriends();
+  const waiting = (invites?.length ?? 0) + (friends?.incoming.length ?? 0);
 
   const handleNavItemClick = (navItem: NavItem) => {
     setAdding(null);
@@ -41,8 +43,16 @@ export function Dashboard() {
         return <Home upcoming />;
       case "festivals":
         return <Festivals />;
-      case "invites":
-        return <Invites invites={invites} reload={reloadInvites} onGoTo={handleNavItemClick} />;
+      case "friends":
+        return (
+          <FriendsPage
+            invites={invites}
+            friends={friends}
+            reloadInvites={reloadInvites}
+            reloadFriends={reloadFriends}
+            onGoTo={handleNavItemClick}
+          />
+        );
       default:
         return null;
     }
@@ -55,7 +65,7 @@ export function Dashboard() {
         onNavItemClick={handleNavItemClick}
         user={user}
         onLogout={logout}
-        invitesCount={invites?.length ?? 0}
+        waitingCount={waiting}
       />
       <main className="content">
         {adding ? (
@@ -68,11 +78,11 @@ export function Dashboard() {
               <h1 className="greeting">{ADD_HEADINGS[adding].title}</h1>
             </div>
           </div>
-        ) : currentNav === "invites" ? (
-          <div className="page-header" key="heading-invites">
+        ) : currentNav === "friends" ? (
+          <div className="page-header" key="heading-friends">
             <div>
-              <p className="eyebrow">{SUBTITLES.invites}</p>
-              <h1 className="greeting">Invites</h1>
+              <p className="eyebrow">{SUBTITLES.friends}</p>
+              <h1 className="greeting">Friends</h1>
             </div>
           </div>
         ) : (

@@ -35,28 +35,6 @@
   filter: saturate(0.4);
 }
 
-.person-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding-top: 1px;
-}
-
-.person-name {
-  font-weight: 650;
-  color: #eef1ff;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.person-sub {
-  font-size: 0.84rem;
-  color: #8f96b8;
-}
-
 .person-rating {
   display: flex;
   align-items: center;
@@ -311,4 +289,10 @@
   padding: 0;
   display: grid;
   place-items: center;
+}
+
+.friend-results .friend-request-row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 10px 12px;
 }

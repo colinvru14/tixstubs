@@ -1,11 +1,12 @@
 <?php
 /**
  * POST ?id=<your concert id> {"username": "..."} → invites a friend onto the concert's stub (sharing
- *   it for the first time makes the stub). They see it on their Invites page.
+ *   it for the first time makes the stub). Only friends can be added. They see it on their Friends page.
  * DELETE ?id=<invite id> → takes back an invite you sent that hasn't been answered.
  */
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/stubs.php';
+require __DIR__ . '/../lib/friends.php';
 
 $method = method('POST', 'DELETE');
 $userId = require_user();
@@ -30,6 +31,10 @@ if (!$friend) {
 $friendId = (int) $friend['id'];
 if ($friendId === $userId) {
     respond(['status' => 0, 'message' => "You're already on this stub."], 422);
+}
+
+if (!are_friends($userId, $friendId)) {
+    respond(['status' => 0, 'message' => "You can only add friends. Send {$friend['fname']} a friend request first."], 403);
 }
 
 $stubId = ensure_stub($concert, $userId);

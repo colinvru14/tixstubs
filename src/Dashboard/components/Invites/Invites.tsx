@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCheck, faLink, faTicket } from '@fortawesome/free-solid-svg-icons';
+import { faCheck, faLink } from '@fortawesome/free-solid-svg-icons';
 import { api } from '../../../api';
 import { NavItem } from '../../../CrowdNote';
 import { CoverImage, daysFromToday, invalidateList, relativeLabel } from '../EventTile';
@@ -18,19 +18,16 @@ interface Props {
 
 type Answer = { state: 'busy' } | { state: 'accepted'; linked: boolean } | { state: 'declined' } | { state: 'error'; message: string };
 
-/** Shows friends say you went to with them: accept to add it to your shows, or decline. */
-export function Invites({ invites, reload, onGoTo }: Props) {
+/**
+ * Shows friends say you went to with them: accept to add it to your shows, or decline. Nothing at
+ * all when there are none (the Friends page says so).
+ */
+export function ShowInvites({ invites, reload, onGoTo }: Props) {
   // answered cards stay put (with what happened) until you leave the page
   const [answers, setAnswers] = useState<Record<number, Answer>>({});
   const [kept, setKept] = useState<Invite[]>([]);
 
-  if (invites === null) {
-    return (
-      <div className="invite-list" aria-label="Loading your invites">
-        {[0, 1].map((i) => <div key={i} className="invite-card skeleton" />)}
-      </div>
-    );
-  }
+  if (invites === null) return null;
 
   const shown = [...invites, ...kept.filter((k) => !invites.some((i) => i.id === k.id))].sort((a, b) => b.id - a.id);
 
@@ -49,22 +46,14 @@ export function Invites({ invites, reload, onGoTo }: Props) {
       );
   };
 
-  if (shown.length === 0) {
-    return (
-      <div className="empty-state invites-empty">
-        <span className="invites-empty-icon" aria-hidden="true"><FontAwesomeIcon icon={faTicket} /></span>
-        <strong>No invites right now</strong>
-        When a friend adds you to a show you went to together, it shows up here for you to accept.
-      </div>
-    );
-  }
+  if (shown.length === 0) return null;
 
   const pending = shown.filter((i) => !answers[i.id] || answers[i.id].state === 'busy' || answers[i.id].state === 'error').length;
 
   return (
-    <section>
+    <section className="friends-section">
       <div className="section-head">
-        <h2>Waiting for you</h2>
+        <h2>Shows you were added to</h2>
         <span className="count">{pending}</span>
       </div>
       <div className="invite-list">
