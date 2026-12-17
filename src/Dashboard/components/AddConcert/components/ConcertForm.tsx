@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../../../api';
-import { EventTile, daysFromToday } from '../../EventTile';
+import { EventTile, daysFromToday, invalidateList } from '../../EventTile';
 import { Field, RatingPicker } from './FormParts';
 import { ImportedConcert, ImportLink } from './ImportLink';
 import '../../EventDetails/css/EventDetails.css'; // the rating styles
@@ -79,7 +79,10 @@ export function ConcertForm({ onAdded, onCancel, onImportHistory }: Props) {
     const rated = !upcoming && rating !== null;
     api
       .post('concerts/', { ...fields, rating: rated ? rating : null, rating_note: rated ? note : '' })
-      .then(() => onAdded(fields.date))
+      .then(() => {
+        invalidateList('concerts/');
+        onAdded(fields.date);
+      })
       .catch((e) => {
         console.error(e);
         setBusy(false);

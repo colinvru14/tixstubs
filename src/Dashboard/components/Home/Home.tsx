@@ -1,24 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import './css/Home.css';
-import { api } from '../../../api';
 import { Concert } from '.';
 import { ConcertDetails, EventModal } from '../EventDetails';
-import { EventTile, TileGrid, TileGridSkeleton, daysFromToday } from '../EventTile';
+import { EventTile, TileGrid, TileGridSkeleton, daysFromToday, useEventList } from '../EventTile';
 
 interface Props {
   upcoming: boolean;
 }
 
 export function Home({ upcoming }: Props) {
-  const [concerts, setConcerts] = useState<Concert[] | null>(null);
+  const { items: concerts, setItems: setConcerts, error } = useEventList<Concert>('concerts/', (c) => c.cover_img);
   const [selectedCard, setSelectedCard] = useState<number | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-
-  useEffect(() => {
-    api.get<Concert[]>('concerts/')
-      .then((response) => setConcerts(response.data))
-      .catch((error) => console.error(error));
-  }, []);
 
   const handleCardClick = (id: number) => {
     setSelectedCard(id);
@@ -27,7 +20,7 @@ export function Home({ upcoming }: Props) {
 
   // e.g. a new rating: the tile behind the pop-up updates straight away
   const updateConcert = (changed: Concert) =>
-    setConcerts((list) => (list ?? []).map((c) => (c.id === changed.id ? changed : c)));
+    setConcerts((list) => list.map((c) => (c.id === changed.id ? changed : c)));
 
   const closeModal = () => {
     setIsModalOpen(false);
@@ -43,6 +36,9 @@ export function Home({ upcoming }: Props) {
 
   const selected = concerts?.find((c) => c.id === selectedCard);
 
+  if (error) {
+    return <div className="empty-state"><strong>Couldn't load your shows</strong>Check your connection and refresh the page.</div>;
+  }
   if (concerts === null) {
     return <TileGridSkeleton />;
   }

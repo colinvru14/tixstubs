@@ -14,18 +14,16 @@
   border-radius: var(--radius);
   cursor: pointer;
   outline: none;
-  /* drop-shadow (not box-shadow) follows the notched shape */
-  filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.45));
-  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.35s ease;
-  /* tiles far off screen aren't laid out or painted until you scroll near them */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 340px auto 212px;
+  /* box-shadow, not drop-shadow: much cheaper to draw while scrolling, and the notches sit on the
+     top and bottom edges, where the difference doesn't show */
+  box-shadow: 0 16px 28px -6px rgba(0, 0, 0, 0.5);
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease;
 }
 
 .tile:hover,
 .tile:focus-visible {
   transform: translateY(-6px);
-  filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 18px rgba(114, 140, 233, 0.18));
+  box-shadow: 0 26px 40px -8px rgba(0, 0, 0, 0.6), 0 0 22px rgba(114, 140, 233, 0.18);
 }
 
 .tile.preview {
@@ -336,12 +334,12 @@
 /* ---- Loading placeholders ---- */
 .tile.skeleton {
   cursor: default;
-  filter: none;
+  box-shadow: none;
 }
 
 .tile.skeleton:hover {
   transform: none;
-  filter: none;
+  box-shadow: none;
 }
 
 .tile.skeleton .tile-ticket {

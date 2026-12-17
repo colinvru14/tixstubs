@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../../../api';
-import { EventTile } from '../../EventTile';
+import { EventTile, invalidateList } from '../../EventTile';
 import { Field } from './FormParts';
 import './css/AddForm.css';
 
@@ -62,7 +62,10 @@ export function FestivalForm({ onAdded, onCancel }: Props) {
     setError('');
     api
       .post('festivals/', fields)
-      .then(() => onAdded())
+      .then(() => {
+        invalidateList('festivals/');
+        onAdded();
+      })
       .catch((e) => {
         console.error(e);
         setBusy(false);

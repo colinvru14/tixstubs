@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { api, CurrentUser } from './api';
+import { clearEventLists } from './Dashboard/components/EventTile/listCache';
 
 type AuthState =
   | { status: 'loading' }
@@ -36,6 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.post('logout/');
     } finally {
+      clearEventLists(); // the next person to log in here mustn't see these
       setAuth({ status: 'out' });
     }
   }, []);

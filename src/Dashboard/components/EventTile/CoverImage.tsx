@@ -1,22 +1,29 @@
 import { useEffect, useState } from 'react';
+import { isPreloaded, usesOriginal } from './coverCache';
 
 /**
  * Ticketmaster photos are stored as the original upload ("..._SOURCE"), which can be 8000 pixels
  * wide and several megabytes. Ticketmaster serves the same photo in fixed sizes under a different
- * ending, so ask for one that fits: about 1100 wide for a tile, 2000 for the pop-up's photo.
+ * ending, so ask for one that fits. A few photos only exist at full size; those use the original.
  */
 const TICKETMASTER = /^(https:\/\/s1\.ticketm\.net\/dam\/.+?)_(SOURCE|(?:RETINA|TABLET|RECOMENDATION|ARTIST|EVENT|CUSTOM)[A-Z_]*_\d+_\d+\.jpg)$/;
 
-const SIZES = {
-  tile: '_RETINA_LANDSCAPE_16_9.jpg', // 1136 × 639
-  hero: '_TABLET_LANDSCAPE_LARGE_16_9.jpg', // 2048 × 1152
-};
+export type CoverSize = 'tile' | 'hero';
 
-export type CoverSize = keyof typeof SIZES;
+/** How wide a tile is drawn, so the browser can pick between the tile sizes below. */
+export const TILE_SIZES = '(max-width: 760px) 100vw, (max-width: 1180px) 50vw, 430px';
 
+/** One link per size: the default for a tile (1136 wide) or the pop-up's photo (2048 wide). */
 export function coverUrl(url: string, size: CoverSize): string {
   const match = TICKETMASTER.exec(url ?? '');
-  return match ? match[1] + SIZES[size] : url;
+  if (!match) return url;
+  return match[1] + (size === 'hero' ? '_TABLET_LANDSCAPE_LARGE_16_9.jpg' : '_RETINA_LANDSCAPE_16_9.jpg');
+}
+
+/** For tiles: 640 and 1136 wide, so a normal screen loads (and holds in memory) the smaller one. */
+export function tileSrcSet(url: string): string | undefined {
+  const match = TICKETMASTER.exec(url ?? '');
+  return match ? `${match[1]}_RETINA_PORTRAIT_16_9.jpg 640w, ${match[1]}_RETINA_LANDSCAPE_16_9.jpg 1136w` : undefined;
 }
 
 interface Props {
@@ -28,30 +35,34 @@ interface Props {
 }
 
 /**
- * A cover photo at a sensible size. It loads when it's near the screen, decodes off the main thread,
- * and fades in. If Ticketmaster has no photo at that size, it falls back to the original.
+ * A cover photo at a sensible size. Tile photos are normally loaded and decoded ahead of time
+ * (coverCache), so they're drawn at once; any other photo loads when near the screen and fades in.
  */
 export function CoverImage({ src, size, className, eager }: Props) {
-  const sized = coverUrl(src, size);
-  const [current, setCurrent] = useState(sized);
-  const [loaded, setLoaded] = useState(false);
+  const ready = size === 'tile' && isPreloaded(src);
+  const [original, setOriginal] = useState(usesOriginal(src));
+  const [loaded, setLoaded] = useState(ready);
 
   useEffect(() => {
-    setCurrent(sized);
-    setLoaded(false);
-  }, [sized]);
+    setOriginal(usesOriginal(src));
+    setLoaded(size === 'tile' && isPreloaded(src));
+  }, [src, size]);
+
+  const srcSet = size === 'tile' && !original ? tileSrcSet(src) : undefined;
 
   return (
     <img
       className={`${className}${loaded ? ' loaded' : ''}`}
-      src={current}
+      src={original ? src : coverUrl(src, size)}
+      srcSet={srcSet}
+      sizes={srcSet ? TILE_SIZES : undefined}
       alt=""
-      loading={eager ? 'eager' : 'lazy'}
+      loading={eager || ready ? 'eager' : 'lazy'}
       decoding="async"
       draggable={false}
       onLoad={() => setLoaded(true)}
       onError={() => {
-        if (current !== src) setCurrent(src);
+        if (!original) setOriginal(true);
       }}
     />
   );

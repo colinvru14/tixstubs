@@ -1,20 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import './css/Festivals.css';
-import { api } from '../../../api';
 import { Festival } from '.';
 import { EventModal, FestivalDetails } from '../EventDetails';
-import { EventTile, TileGrid, TileGridSkeleton } from '../EventTile';
+import { EventTile, TileGrid, TileGridSkeleton, useEventList } from '../EventTile';
 
 export function Festivals() {
-  const [festivals, setFestivals] = useState<Festival[] | null>(null);
+  const { items: festivals, error } = useEventList<Festival>('festivals/', (f) => f.cover_img);
   const [selectedCard, setSelectedCard] = useState<number | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-
-  useEffect(() => {
-    api.get<Festival[]>('festivals/')
-      .then((response) => setFestivals(response.data))
-      .catch((error) => console.error(error));
-  }, []);
 
   const handleCardClick = (id: number) => {
     setSelectedCard(id);
@@ -25,6 +18,9 @@ export function Festivals() {
     setIsModalOpen(false);
   };
 
+  if (error) {
+    return <div className="empty-state"><strong>Couldn't load your festivals</strong>Check your connection and refresh the page.</div>;
+  }
   if (festivals === null) {
     return <TileGridSkeleton />;
   }
