@@ -16,10 +16,14 @@ const TM_FESTIVAL_PASS = '/\s[-–]\s*(\d+)?-?\s*(jours?|days?|day pass|weekend|
  * 'cover_img', 'thumb' (a small version of the photo for the review list), 'shared_with' (the other
  * headliners' names, or [])].
  */
-function tm_order_to_events(string $title, string $date, string $venue, ?string $key): array
+function tm_order_to_events(string $title, string $date, string $venue, ?string $key, string $city = ''): array
 {
     $title = trim(preg_replace('/\s+/', ' ', $title));
-    $location = implode(', ', array_filter([$venue, $key && $venue !== '' ? tm_venue_city($venue, $key) : '']));
+    // StubHub names the city; for Ticketmaster rows, look it up from the venue.
+    if ($city === '' && $key && $venue !== '') {
+        $city = tm_venue_city($venue, $key);
+    }
+    $location = implode(', ', array_filter([$venue, $city]));
     $event = ['kind' => 'other', 'name' => tm_title_case($title), 'date' => $date, 'end_date' => $date,
               'location' => $location, 'cover_img' => '', 'thumb' => '', 'shared_with' => []];
 
@@ -29,8 +33,12 @@ function tm_order_to_events(string $title, string $date, string $venue, ?string 
         return [$event];
     }
 
-    $festival = preg_match('/\bfest(ival)?\b/i', $title) || preg_match(TM_FESTIVAL_PASS, $title);
-    if (preg_match(TM_FESTIVAL_PASS, $title, $m) && (int) ($m[1] ?? 0) > 1) {
+    // "... - 3 Day Pass (July 31 - August 2, 2026)": the pass is at the end once the dates are set aside.
+    $bare = trim(preg_replace('/\s*\([^)]*\)\s*$/', '', $title));
+    $festival = preg_match('/\bfest(ival)?\b/i', $title) || preg_match(TM_FESTIVAL_PASS, $bare);
+    if (($end = tm_end_date_in_title($title, $date)) !== null) {
+        $event['end_date'] = $end;
+    } elseif (preg_match(TM_FESTIVAL_PASS, $bare, $m) && (int) ($m[1] ?? 0) > 1) {
         $event['end_date'] = (new DateTime($date))->modify('+' . ((int) $m[1] - 1) . ' days')->format('Y-m-d');
     }
 
@@ -40,8 +48,9 @@ function tm_order_to_events(string $title, string $date, string $venue, ?string 
 
     if ($festival) {
         $event['kind'] = 'festival';
-        $year = preg_match('/\b(20\d\d)\b/', $head, $y) ? ' ' . $y[1] : '';
-        $event['name'] = $artist ? $artist['name'] . $year : tm_title_case($head);
+        // "OSHEAGA 2026" whichever site it came from, so the same festival is spotted as already added.
+        $name = $artist ? $artist['name'] : tm_title_case(trim(preg_replace('/\b20\d\d\b/', '', $head)));
+        $event['name'] = $name . ' ' . substr($date, 0, 4);
         return [tm_with_photo($event, $artist)];
     }
     if (!$artist) {
@@ -68,6 +77,27 @@ function tm_with_photo(array $event, ?array $attraction): array
         $event['thumb'] = small_image($attraction['images'] ?? []) ?? '';
     }
     return $event;
+}
+
+/**
+ * The end date written in a title, "(July 31 - August 2, 2026)" or "(Jul 31 - Aug 2)", if it's on or
+ * after the start date; otherwise null.
+ */
+function tm_end_date_in_title(string $title, string $start): ?string
+{
+    if (!preg_match('/\(\s*[a-z]+\.?\s+\d{1,2}\s*[-–]\s*([a-z]+)\.?\s+(\d{1,2})(?:,?\s*(\d{4}))?\s*\)/i', $title, $m)) {
+        return null;
+    }
+    $month = array_search(strtolower(substr($m[1], 0, 3)), ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], true);
+    if ($month === false) {
+        return null;
+    }
+    $year = isset($m[3]) && $m[3] !== '' ? (int) $m[3] : (int) substr($start, 0, 4);
+    if (!checkdate($month + 1, (int) $m[2], $year)) {
+        return null;
+    }
+    $end = sprintf('%04d-%02d-%02d', $year, $month + 1, (int) $m[2]);
+    return $end >= $start ? $end : null;
 }
 
 /** The act names at the start of a title: "SUM 41: TOUR OF THE SETTING SUM" → "SUM 41". */

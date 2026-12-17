@@ -56,6 +56,12 @@
   line-height: 1.7;
 }
 
+.import-orders-start ul {
+  margin: 4px 0 8px;
+  padding-left: 1.2em;
+  color: #c8d2f8;
+}
+
 .import-orders kbd {
   font-family: inherit;
   font-size: 0.85em;

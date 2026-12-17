@@ -42,8 +42,8 @@ export function AddEventButton({ onSelect }: { onSelect: (type: EventType) => vo
           <button className="menu-item rich" role="menuitem" onClick={() => choose(EventType.Import)}>
             <span className="menu-icon"><FontAwesomeIcon icon={faTicket} /></span>
             <span>
-              Import from Ticketmaster
-              <small>All your past orders at once</small>
+              Import ticket history
+              <small>Your Ticketmaster or StubHub orders</small>
             </span>
           </button>
         </div>

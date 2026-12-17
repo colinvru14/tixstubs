@@ -69,7 +69,7 @@ export function ImportLink({ onImport, onImportHistory }: { onImport: (concert: 
       </div>
       {note && <p className={`import-link-note ${note.kind}`} role="status">{note.message}</p>}
       <button type="button" className="import-link-history" onClick={onImportHistory}>
-        Lots of past shows? Import your whole Ticketmaster history
+        Lots of past shows? Import your Ticketmaster or StubHub history
       </button>
       <p className="import-link-or">or fill it in yourself</p>
     </div>
