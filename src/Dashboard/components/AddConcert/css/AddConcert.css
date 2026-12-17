@@ -6,19 +6,10 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 8px;
-  padding: 8px 14px 8px 10px;
-  border: none;
+  margin: 0 0 12px;
+  padding: 9px 16px 9px 13px;
   border-radius: 999px;
-  background: transparent;
-  color: #a9b8f3;
-  font: inherit;
-  font-size: 0.95rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s ease;
+  color: #c3cdf7;
+  font-size: 0.92rem;
 }
 
-.back-link:hover {
-  background: rgba(114, 140, 233, 0.12);
-}

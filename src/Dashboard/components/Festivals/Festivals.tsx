@@ -64,9 +64,9 @@ export function Festivals() {
       {isModalOpen && (
         <div className="modal" onClick={closeModal}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <span className="modal-close" onClick={closeModal}>
+            <button type="button" className="modal-close glass" onClick={closeModal} aria-label="Close">
               &times;
-            </span>
+            </button>
             <FestivalDetails eventId={selectedCard ?? 0} />
           </div>
         </div>

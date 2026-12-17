@@ -13,7 +13,7 @@ interface Props {
 export function AddConcert({ type, onCancel }: Props) {
   return (
     <div className="add-event">
-      <button className="back-link" onClick={onCancel}>
+      <button className="back-link glass" onClick={onCancel}>
         <FontAwesomeIcon icon={faArrowLeft} /> Back
       </button>
       {type === EventType.Concert && <ConcertForm />}

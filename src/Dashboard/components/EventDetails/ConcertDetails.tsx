@@ -169,8 +169,8 @@ export function ConcertDetails({ eventId }: Props) {
         <label>Cover Image:</label>
         <input type="url" name="cover_img" defaultValue={concert?.cover_img} onChange={handleChange}/><br />
 
-        <input type="submit" value="Save Changes" className="btn edit-btn" />
-        <button className="btn discard-btn" onClick={() => setIsEditing(false)}>Discard Changes</button>
+        <input type="submit" value="Save Changes" className="btn glass glass-primary" />
+        <button type="button" className="btn glass" onClick={() => setIsEditing(false)}>Discard Changes</button>
 
       </form>
     ) : (
@@ -212,8 +212,8 @@ export function ConcertDetails({ eventId }: Props) {
         <br />
         <h3>People you went with</h3>
         <br /><br />
-        <input type="submit" value="Delete" className="btn delete-btn" onClick={deleteConcert} />
-        {!isEditing && <button className="btn edit-btn" onClick={() => setIsEditing(!isEditing)}>Edit</button>}
+        <input type="submit" value="Delete" className="btn glass glass-danger" onClick={deleteConcert} />
+        {!isEditing && <button className="btn glass" onClick={() => setIsEditing(!isEditing)}>Edit</button>}
       </div>
     </div>
   );

@@ -31,9 +31,7 @@
   cursor: pointer;
 }
 
-.import-orders-close,
-.import-orders-link,
-.import-orders-select button {
+.import-orders-link {
   background: none;
   border: none;
   color: #a9b9f5;
@@ -41,6 +39,19 @@
   padding: 0;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.import-orders-close {
+  padding: 9px 16px;
+  border-radius: 999px;
+  color: #c3cdf7;
+  font-size: 0.92rem;
+}
+
+.import-orders-select button {
+  padding: 7px 15px;
+  border-radius: 999px;
+  font-size: 0.88rem;
 }
 
 .import-orders-start {
@@ -81,26 +92,16 @@
 .import-orders-primary {
   display: inline-block;
   min-width: 150px;
-  padding: 14px 24px;
-  border: none;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #728ce9 0%, #5a6fd8 100%);
-  box-shadow: 0 4px 12px rgba(114, 140, 233, 0.3);
-  color: #ffffff;
+  padding: 15px 28px;
+  border-radius: 999px;
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 700;
   text-align: center;
-  cursor: pointer;
 }
 
 .import-orders-file input:focus-visible + span {
   outline: 3px solid #a9b9f5;
   outline-offset: 2px;
-}
-
-.import-orders-primary:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .import-orders-link {
@@ -140,7 +141,8 @@
 
 .import-orders-select {
   display: flex;
-  gap: 14px;
+  align-items: center;
+  gap: 10px;
   margin: 8px 0 16px;
   color: #8b93a7;
 }
@@ -169,13 +171,6 @@
 .import-orders-list li.checked label {
   opacity: 1;
   border-color: rgba(114, 140, 233, 0.45);
-}
-
-.import-orders-list input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: #728ce9;
-  flex: none;
 }
 
 .import-orders-thumb {

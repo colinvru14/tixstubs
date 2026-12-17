@@ -113,7 +113,7 @@ export function ConcertForm () {
         <input type="file" name="photos" id="photos" multiple onChange={handleChange} />
         <br />
         <br />
-        <input type="submit" name="submit" value="ADD" />
+        <input type="submit" name="submit" value="Add" className="glass glass-primary" />
       </form>
       <div className="form-preview">
         <p className="form-preview-label">Preview</p>

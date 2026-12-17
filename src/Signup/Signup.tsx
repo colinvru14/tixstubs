@@ -135,11 +135,11 @@ export function Signup() {
           </div>
           <div className="form-options">
             <label className="checkbox-label" htmlFor="remember">
-              <input type="checkbox" id="remember" name="remember" />
+              <input type="checkbox" className="glass-check" id="remember" name="remember" />
               <span>Remember me</span>
             </label>
           </div>
-          <button type="submit" className="submit-button">
+          <button type="submit" className="submit-button glass glass-primary">
             Sign up
           </button>
           <p className="signup-link">Already have an account? <a href="/login">Sign in</a></p>

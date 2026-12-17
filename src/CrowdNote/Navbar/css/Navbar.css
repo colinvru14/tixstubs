@@ -55,43 +55,86 @@
   transform: rotate(-12deg) scale(1.05);
 }
 
+/* The tab switcher: a sunken groove (.glass-track) with one glass bubble that slides to the active tab. */
 .tabs {
+  position: relative;
   display: flex;
   gap: 4px;
   padding: 5px;
   border-radius: 999px;
-  background: rgba(30, 30, 50, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.tab-bubble {
+  position: absolute;
+  z-index: 0;
+  top: 5px;
+  bottom: 5px;
+  left: var(--bubble-left, 5px);
+  right: var(--bubble-right, 5px);
+  border-radius: 999px;
+  background: var(--glass-primary);
+  box-shadow: var(--glass-primary-shadow);
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: center;
+}
+
+/*
+ * The edge moving towards the new tab darts ahead; the other lets go a beat later and catches up,
+ * so the bubble stretches across like a drop. Neither edge overshoots (that would push it out of the
+ * groove on long moves); the wobble as it lands is the squash in Navbar.tsx.
+ */
+.tabs.bubble-ready .tab-bubble {
+  transition: left 0.5s var(--glass-ease), right 0.5s var(--glass-ease), opacity 0.2s ease;
+}
+
+.tabs.bubble-ready[data-dir="right"] .tab-bubble {
+  transition: right 0.38s cubic-bezier(0.16, 1, 0.3, 1), left 0.62s cubic-bezier(0.65, 0, 0.25, 1) 0.06s, opacity 0.2s ease;
+}
+
+.tabs.bubble-ready[data-dir="left"] .tab-bubble {
+  transition: left 0.38s cubic-bezier(0.16, 1, 0.3, 1), right 0.62s cubic-bezier(0.65, 0, 0.25, 1) 0.06s, opacity 0.2s ease;
 }
 
 .tab {
+  position: relative;
+  z-index: 1;
   padding: 10px 24px;
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: #b0b0b0;
+  color: #9da3bd;
   font: inherit;
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+  transition: color 0.3s ease, text-shadow 0.3s ease, transform 0.35s var(--glass-spring);
 }
 
 .tab:hover {
   color: #ffffff;
-  background: rgba(114, 140, 233, 0.12);
+}
+
+.tab:active {
+  transform: scale(0.95);
 }
 
 .tab.active {
   color: #ffffff;
-  background: linear-gradient(135deg, #728ce9 0%, #5a6fd8 100%);
-  box-shadow: 0 4px 14px rgba(114, 140, 233, 0.4);
+  text-shadow: 0 1px 8px rgba(150, 175, 255, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabs.bubble-ready .tab-bubble,
+  .tabs.bubble-ready[data-dir] .tab-bubble {
+    transition: none;
+  }
 }
 
 .tab:focus-visible,
-.brand:focus-visible,
-.avatar:focus-visible {
+.brand:focus-visible {
   outline: 2px solid #728ce9;
   outline-offset: 3px;
 }
@@ -102,25 +145,16 @@
   position: relative;
 }
 
+/* .glass bubble; the initials glow faintly */
 .avatar {
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: linear-gradient(135deg, #3a4790 0%, #728ce9 100%);
-  color: #ffffff;
-  font: inherit;
   font-size: 0.95rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.avatar:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 22px rgba(114, 140, 233, 0.35);
+  color: #dfe5ff;
+  text-shadow: 0 0 10px rgba(150, 175, 255, 0.5);
 }
 
 /* Popup menus (account menu and the Add event menu) */
@@ -183,10 +217,21 @@
   transition: background 0.2s ease;
 }
 
+/* the item under the pointer rises as a glass bubble */
+.menu-item {
+  transition: background 0.2s ease, box-shadow 0.25s var(--glass-ease), transform 0.35s var(--glass-spring);
+}
+
 .menu-item:hover,
 .menu-item:focus-visible {
   outline: none;
-  background: rgba(114, 140, 233, 0.15);
+  background: var(--glass-raised-hover);
+  box-shadow: var(--glass-raised-shadow);
+}
+
+.menu-item:active {
+  transform: scale(0.97);
+  box-shadow: var(--glass-pressed-shadow);
 }
 
 @media (max-width: 768px) {

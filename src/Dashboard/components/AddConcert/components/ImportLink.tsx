@@ -63,7 +63,7 @@ export function ImportLink({ onImport, onImportHistory }: { onImport: (concert: 
             }
           }}
         />
-        <button type="button" onClick={importLink} disabled={busy || !text.trim()}>
+        <button type="button" className="glass" onClick={importLink} disabled={busy || !text.trim()}>
           {busy ? 'Looking up…' : 'Import'}
         </button>
       </div>

@@ -15,26 +15,9 @@
 
 .import-link-row button {
   flex: none;
-  padding: 0 22px;
-  border: 2px solid #728ce9;
-  border-radius: 12px;
-  background: rgba(114, 140, 233, 0.1);
-  color: #a9b9f5;
-  font-family: inherit;
+  padding: 0 24px;
+  border-radius: 999px;
   font-size: 0.95rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.import-link-row button:hover:not(:disabled) {
-  background: linear-gradient(135deg, #728ce9 0%, #5a6fd8 100%);
-  color: #ffffff;
-}
-
-.import-link-row button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .import-link-note {

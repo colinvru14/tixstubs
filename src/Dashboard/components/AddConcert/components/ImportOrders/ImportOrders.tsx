@@ -148,7 +148,7 @@ export function ImportOrders({ onClose }: { onClose?: () => void }) {
     <div className="import-orders">
       <div className="import-orders-header">
         <h1>Import your ticket history</h1>
-        {onClose && step !== 'saving' && <button type="button" className="import-orders-close" onClick={onClose}>Back to the form</button>}
+        {onClose && step !== 'saving' && <button type="button" className="import-orders-close glass" onClick={onClose}>Back to the form</button>}
       </div>
 
       {step === 'start' && (
@@ -169,7 +169,7 @@ export function ImportOrders({ onClose }: { onClose?: () => void }) {
           </ol>
           <label className="import-orders-file">
             <input type="file" accept="application/pdf,.pdf" multiple onChange={(e) => handleFiles(e.target.files)} />
-            <span>Choose PDFs</span>
+            <span className="glass glass-primary">Choose PDFs</span>
           </label>
           {error && <p className="import-orders-error" role="alert">{error}</p>}
           <button type="button" className="import-orders-link" onClick={() => setPasteOpen(!pasteOpen)}>
@@ -183,7 +183,7 @@ export function ImportOrders({ onClose }: { onClose?: () => void }) {
                 value={pasted}
                 onChange={(e) => setPasted(e.target.value)}
               />
-              <button type="button" className="import-orders-primary" onClick={handlePaste} disabled={!pasted.trim()}>Find my events</button>
+              <button type="button" className="import-orders-primary glass glass-primary" onClick={handlePaste} disabled={!pasted.trim()}>Find my events</button>
             </div>
           )}
           <p className="import-orders-fineprint">
@@ -207,15 +207,15 @@ export function ImportOrders({ onClose }: { onClose?: () => void }) {
             Concerts and festivals are ticked; tick anything else you want to keep.
           </p>
           <div className="import-orders-select">
-            Select: <button type="button" onClick={() => select('music')}>Music only</button>
-            <button type="button" onClick={() => select('all')}>All</button>
-            <button type="button" onClick={() => select('none')}>None</button>
+            Select: <button type="button" className="glass" onClick={() => select('music')}>Music only</button>
+            <button type="button" className="glass" onClick={() => select('all')}>All</button>
+            <button type="button" className="glass" onClick={() => select('none')}>None</button>
           </div>
           <ul className="import-orders-list">
             {rows.map((r, i) => (
               <li key={`${r.name}|${r.date}|${i}`} className={r.checked ? 'checked' : ''}>
                 <label>
-                  <input type="checkbox" checked={r.checked} onChange={() => toggle(i)} />
+                  <input type="checkbox" className="glass-check" checked={r.checked} onChange={() => toggle(i)} />
                   <span className="import-orders-thumb" style={r.thumb ? { backgroundImage: `url(${r.thumb})` } : undefined} />
                   <span className="import-orders-text">
                     <span className="import-orders-name">{r.name}</span>
@@ -234,7 +234,7 @@ export function ImportOrders({ onClose }: { onClose?: () => void }) {
             ))}
           </ul>
           <div className="import-orders-actions">
-            <button type="button" className="import-orders-primary" onClick={save} disabled={!checkedCount}>
+            <button type="button" className="import-orders-primary glass glass-primary" onClick={save} disabled={!checkedCount}>
               Add {plural(checkedCount, 'event')}
             </button>
           </div>
@@ -253,7 +253,7 @@ export function ImportOrders({ onClose }: { onClose?: () => void }) {
           {result.failed.length > 0 && (
             <p className="import-orders-error">Couldn't add: {result.failed.join(', ')}. You can add these by hand.</p>
           )}
-          <button type="button" className="import-orders-primary" onClick={() => { window.location.href = '/'; }}>See my concerts</button>
+          <button type="button" className="import-orders-primary glass glass-primary" onClick={() => { window.location.href = '/'; }}>See my concerts</button>
         </div>
       )}
     </div>

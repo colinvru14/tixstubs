@@ -18,7 +18,7 @@ export function AddEventButton({ onSelect }: { onSelect: (type: EventType) => vo
 
   return (
     <div className="add-event-button" ref={ref}>
-      <button className="cta" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open}>
+      <button className="cta glass glass-primary" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open}>
         <FontAwesomeIcon icon={faPlus} />
         <span>Add event</span>
         <FontAwesomeIcon icon={faChevronDown} className={`cta-chevron${open ? " open" : ""}`} />
