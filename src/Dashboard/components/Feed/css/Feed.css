@@ -308,6 +308,16 @@
   font-size: 0.92rem;
 }
 
+.post-setlist {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.post-setlist .sheet-section {
+  margin: 0;
+}
+
 .post-conversation {
   margin-top: 16px;
   padding-top: 16px;

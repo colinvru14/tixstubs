@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faCommentSlash } from '@fortawesome/free-solid-svg-icons';
 import { api } from '../../../api';
 import { CommentThread, ThreadComment } from '../Comments';
+import { SetlistSection } from '../EventDetails';
 import { PostCard, commentCount } from './Feed';
 import { FeedPost, noteCommentCount } from './useFeed';
 
@@ -76,6 +77,9 @@ export function PostPage({ postId, compose, onBack }: PostPageProps) {
         <div className="post skeleton" aria-busy="true" aria-label="Loading" />
       ) : (
         <PostCard post={data.post}>
+          <div className="post-setlist">
+            <SetlistSection artist={data.post.artist} date={data.post.date} preview={8} />
+          </div>
           <section className="post-conversation" aria-labelledby="post-comments-title">
             <h2 id="post-comments-title">{commentCount(data.comments.length)}</h2>
             <CommentThread

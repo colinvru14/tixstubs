@@ -283,6 +283,40 @@
   animation: sheet-shimmer 1.3s linear infinite;
 }
 
+/* a long setlist in the feed: the first songs, then a button for the rest */
+.setlist li.setlist-more-row {
+  padding: 4px 6px 2px;
+}
+
+.setlist li.setlist-more-row:hover {
+  background: none;
+}
+
+.setlist-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  margin-left: 26px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: #9db0f5;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.setlist-more:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.setlist-more svg {
+  font-size: 0.72rem;
+}
+
 .sheet-source {
   margin: 8px 6px 0;
   text-align: right;

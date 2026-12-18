@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCalendarDays, faCamera, faCheck, faListOl, faLocationDot, faStar } from '@fortawesome/free-solid-svg-icons';
+import { faCalendarDays, faCamera, faCheck, faLocationDot, faStar } from '@fortawesome/free-solid-svg-icons';
 import { api } from '../../../api';
 import { Concert } from '../Home';
 import { daysFromToday } from '../EventTile';
 import { StarInput, ratingWords } from '../StarRating';
 import { Fact, SheetEmpty, SheetHero, SheetSection, longDate, splitVenue } from './EventSheet';
 import { Comments, WentWith, useStub } from './StubPanels';
+import { SetlistSection } from './Setlist';
 import './css/EventDetails.css';
 
 interface Props {
@@ -15,15 +16,9 @@ interface Props {
   onChange?: (concert: Concert) => void;
 }
 
-interface Song {
-  name: string;
-  info: string;
-}
-
 type Fields = Pick<Concert, 'artist' | 'shared_with' | 'date' | 'location' | 'cover_img'>;
 
 export function ConcertDetails({ concert, onChange }: Props) {
-  const [setlist, setSetlist] = useState<Song[] | null>(null); // null while loading
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -32,24 +27,6 @@ export function ConcertDetails({ concert, onChange }: Props) {
 
   const upcoming = (daysFromToday(concert.date) ?? -1) >= 0;
   const [venue, city] = splitVenue(concert.location);
-
-  useEffect(() => {
-    if (upcoming) {
-      setSetlist([]);
-      return;
-    }
-    let cancelled = false;
-    api
-      .get<{ songs: Song[] }>('setlist/', { params: { artist: concert.artist, date: concert.date } })
-      .then((response) => !cancelled && setSetlist(response.data.songs ?? []))
-      .catch((error) => {
-        console.error(error);
-        if (!cancelled) setSetlist([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [concert.artist, concert.date, upcoming]);
 
   const setField = (name: keyof Fields) => (event: React.ChangeEvent<HTMLInputElement>) =>
     setFields((current) => ({ ...current, [name]: event.target.value }));
@@ -138,30 +115,7 @@ export function ConcertDetails({ concert, onChange }: Props) {
 
             <WentWith concert={concert} stub={stub} failed={stubFailed} reload={reloadStub} upcoming={upcoming} />
 
-            <SheetSection title="Setlist" badge={setlist && setlist.length > 0 ? `${setlist.length} songs` : undefined}>
-              {setlist === null ? (
-                <div className="setlist-loading" aria-label="Loading the setlist">
-                  {[70, 52, 64, 45].map((w) => <span key={w} style={{ width: `${w}%` }} />)}
-                </div>
-              ) : setlist.length > 0 ? (
-                <ol className="setlist">
-                  {setlist.map((song, i) => (
-                    <li key={i}>
-                      <span className="setlist-n">{i + 1}</span>
-                      <span className="setlist-song">
-                        {song.name}
-                        {song.info && <span className="setlist-info">{song.info}</span>}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <SheetEmpty icon={<FontAwesomeIcon icon={faListOl} />}>
-                  {upcoming ? 'The setlist shows up here after the show.' : 'No setlist on setlist.fm for this show yet.'}
-                </SheetEmpty>
-              )}
-              {setlist && setlist.length > 0 && <p className="sheet-source">From setlist.fm</p>}
-            </SheetSection>
+            <SetlistSection artist={concert.artist} date={concert.date} />
 
             <SheetSection title="Photos & videos">
               <SheetEmpty icon={<FontAwesomeIcon icon={faCamera} />}>
