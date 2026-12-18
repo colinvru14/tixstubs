@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isPreloaded, usesOriginal } from './coverCache';
 
 /**
@@ -42,10 +42,15 @@ export function CoverImage({ src, size, className, eager }: Props) {
   const ready = size === 'tile' && isPreloaded(src);
   const [original, setOriginal] = useState(usesOriginal(src));
   const [loaded, setLoaded] = useState(ready);
+  const img = useRef<HTMLImageElement>(null);
 
+  // A new photo starts hidden until it has loaded. But a photo the browser already has can finish
+  // loading before this runs (and React's dev mode runs it twice), so check rather than assume:
+  // hiding a photo that's already loaded would leave it invisible, as no load event comes after.
   useEffect(() => {
     setOriginal(usesOriginal(src));
-    setLoaded(size === 'tile' && isPreloaded(src));
+    const done = img.current?.complete && (img.current.naturalWidth ?? 0) > 0;
+    setLoaded((size === 'tile' && isPreloaded(src)) || Boolean(done));
   }, [src, size]);
 
   if (!src) return null; // no photo: the gradient behind shows
@@ -54,6 +59,7 @@ export function CoverImage({ src, size, className, eager }: Props) {
 
   return (
     <img
+      ref={img}
       className={`${className}${loaded ? ' loaded' : ''}`}
       src={original ? src : coverUrl(src, size)}
       srcSet={srcSet}
