@@ -222,8 +222,9 @@ function tm_find_artist(array $words, string $key): array
         foreach ($data['_embedded']['attractions'] ?? [] as $a) {
             $name = tm_slug_words($a['name'] ?? '');
             $n = count($name);
-            if ($n > $bestLen && $n <= count($words) && array_slice($words, 0, $n) === $name) {
-                [$best, $bestLen] = [$a, $n];
+            if ($n <= count($words) && array_slice($words, 0, $n) === $name
+                && ($n > $bestLen || ($n === $bestLen && attraction_score($a) > attraction_score($best)))) {
+                [$best, $bestLen] = [$a, $n];  // same name twice: the likelier real artist
             }
         }
         if ($best) {

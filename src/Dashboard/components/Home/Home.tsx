@@ -2,16 +2,18 @@ import { useState } from 'react';
 import './css/Home.css';
 import { Concert } from '.';
 import { ConcertDetails, EventModal } from '../EventDetails';
-import { EventTile, TileGrid, TileGridSkeleton, daysFromToday, useEventList } from '../EventTile';
+import { EventTile, TileGrid, TileGridSkeleton, daysFromToday, invalidateList, useEventList } from '../EventTile';
 
 interface Props {
   upcoming: boolean;
+  /** Open this concert's pop-up straight away (coming back from editing it). */
+  openId?: number | null;
 }
 
-export function Home({ upcoming }: Props) {
+export function Home({ upcoming, openId = null }: Props) {
   const { items: concerts, setItems: setConcerts, error } = useEventList<Concert>('concerts/', (c) => c.cover_img);
-  const [selectedCard, setSelectedCard] = useState<number | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedCard, setSelectedCard] = useState<number | null>(openId);
+  const [isModalOpen, setIsModalOpen] = useState(openId !== null);
 
   const handleCardClick = (id: number) => {
     setSelectedCard(id);
@@ -24,6 +26,12 @@ export function Home({ upcoming }: Props) {
 
   const closeModal = () => {
     setIsModalOpen(false);
+  };
+
+  const removeConcert = (id: number) => {
+    setIsModalOpen(false);
+    setConcerts((list) => list.filter((c) => c.id !== id));
+    invalidateList('concerts/');
   };
 
   // Upcoming: today onwards, soonest first. Past: most recent first.
@@ -78,7 +86,7 @@ export function Home({ upcoming }: Props) {
       </section>
       {isModalOpen && selected && (
         <EventModal label={selected.artist} onClose={closeModal}>
-          <ConcertDetails concert={selected} onChange={updateConcert} />
+          <ConcertDetails concert={selected} onChange={updateConcert} onDeleted={() => removeConcert(selected.id)} />
         </EventModal>
       )}
     </>

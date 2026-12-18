@@ -21,10 +21,10 @@ export function AddConcert({ type, onCancel, onDone, onSwitch }: Props) {
         <ConcertForm
           onCancel={onCancel}
           onImportHistory={() => onSwitch(EventType.Import)}
-          onAdded={(date) => onDone((daysFromToday(date) ?? -1) >= 0 ? 'upcoming' : 'home')}
+          onDone={(date) => onDone((daysFromToday(date) ?? -1) >= 0 ? 'upcoming' : 'home')}
         />
       )}
-      {type === EventType.Festival && <FestivalForm onCancel={onCancel} onAdded={() => onDone('festivals')} />}
+      {type === EventType.Festival && <FestivalForm onCancel={onCancel} onDone={() => onDone('festivals')} />}
       {type === EventType.Import && <ImportOrders />}
     </div>
   );

@@ -83,6 +83,10 @@ t "festival create"             ' 201' a POST festivals/ '{"festival":"Osheaga",
 t "festival bad range"          'End date must be' a POST festivals/ '{"festival":"X","start_date":"2024-08-05","end_date":"2024-08-04"}'
 FID=$(req a GET festivals/ | sed -E 's/.*"id":([0-9]+).*/\1/')
 t "festival get"                '"festival":"Osheaga"' a GET "festival/?id=$FID"
+t "festival update"             'Festival updated' a POST "festival/?id=$FID" '{"festival":"Osheaga 2024","start_date":"2024-08-02","end_date":"2024-08-05","location":"Parc Jean-Drapeau, Montreal","cover_img":""}'
+t "festival updated"            '"festival":"Osheaga 2024","start_date":"2024-08-02","end_date":"2024-08-05","location":"Parc Jean-Drapeau, Montreal"' a GET "festival/?id=$FID"
+t "festival update bad range"   'End date must be' a POST "festival/?id=$FID" '{"festival":"X","start_date":"2024-08-05","end_date":"2024-08-04"}'
+t "festival update bad photo"   'http(s) link' a POST "festival/?id=$FID" '{"festival":"X","start_date":"2024-08-05","end_date":"2024-08-05","cover_img":"javascript:alert(1)"}'
 # second user must not see or touch the first user's data
 t "user 2 signup"               '"status":1' b POST signup/ "{\"username\":\"$V\",\"password\":\"password-two\",\"fname\":\"Bob\",\"lname\":\"B\",\"email\":\"b@example.com\"}"
 t "user 2 list empty"           '[] 200' b GET concerts/
@@ -91,6 +95,10 @@ t "user 2 can't update"         ' 404' b POST "concert/?id=$CID" '{"artist":"Hac
 t "user 2 can't rate"           ' 404' b POST "rating/?id=$CID" '{"rating":0.5}'
 t "user 2 can't delete"         ' 404' b DELETE "concert/?id=$CID"
 t "user 2 can't read festival"  ' 404' b GET "festival/?id=$FID"
+t "user 2 can't edit festival"  ' 404' b POST "festival/?id=$FID" '{"festival":"Hacked","start_date":"2024-01-01","end_date":"2024-01-01"}'
+t "user 2 can't delete festival" ' 404' b DELETE "festival/?id=$FID"
+t "festival delete"             'Festival deleted' a DELETE "festival/?id=$FID"
+t "festival gone"               ' 404' a GET "festival/?id=$FID"
 # shared stubs: user 1 adds user 2 to a concert
 R=$(req a POST concerts/ '{"artist":"Arkells","date":"2024-06-15","location":"Budweiser Stage, Toronto","rating":4}'); SID=$(echo "$R" | sed -E 's/.*"id":([0-9]+).*/\1/')
 t "stub: alone at first"        '"stub_id":null,"members":[{"me":true' a GET "stub/?id=$SID"
@@ -268,6 +276,9 @@ t "import: US link date (M-D-Y)"  '"date":"2023-02-25"' a POST import-link/ '{"t
 t "import: UK link date (D-M-Y)"  '"date":"2027-06-16"' a POST import-link/ '{"text":"https://www.ticketmaster.co.uk/shania-twain-the-places-ill-go-scarborough-16-06-2027/event/35006536D1E99CB6"}'
 t "import: link inside share text" '"match":"link"' a POST import-link/ '{"text":"Check out Taylor Swift on Ticketmaster! https://www.ticketmaster.ca/taylor-swift-the-eras-tour-toronto-ontario-11-14-2024/event/10006063C8A84A1D?irgwc=1."}'
 if grep -Eq '^ticketmaster_key=.+' "$CROWDNOTE_CONFIG"; then # these need the Ticketmaster API
+  t "artist image: real artist, not a tribute" '"url":"https:\/\/s1.ticketm.net\/dam\/a\/' a GET "artist-image/?artist=Coldplay"
+  t "artist image: \"the\" and case ignored"  '"url":"https:' a GET "artist-image/?artist=the%20tragically%20hip"
+  t "artist image: none rather than wrong"  '{"url":null}' a GET "artist-image/?artist=Zzqxv%20Nonexistent%20Band"
   t "import: past show artist"    '"artist":"Taylor Swift","date":"2024-11-14","location":"Toronto, Ontario"' a POST import-link/ '{"text":"https://www.ticketmaster.ca/taylor-swift-the-eras-tour-toronto-ontario-11-14-2024/event/10006063C8A84A1D"}'
   req a POST concerts/ '{"artist":"Muse","date":"2023-02-25"}' >/dev/null
   t "import: already added"       '"duplicate":true' a POST import-link/ '{"text":"https://www.ticketmaster.com/muse-new-york-new-york-02-25-2023/event/3B005D6AA1A2B5E7"}'

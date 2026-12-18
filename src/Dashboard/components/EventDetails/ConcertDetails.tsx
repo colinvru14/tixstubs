@@ -8,47 +8,31 @@ import { StarInput, ratingWords } from '../StarRating';
 import { Fact, SheetEmpty, SheetHero, SheetSection, longDate, splitVenue } from './EventSheet';
 import { Comments, WentWith, useStub } from './StubPanels';
 import { SetlistSection } from './Setlist';
+import { useEditEvent } from './editEvent';
 import './css/EventDetails.css';
 
 interface Props {
   concert: Concert;
   /** Called with the concert after a change saved here (the rating), so the list can update. */
   onChange?: (concert: Concert) => void;
+  /** Called once the concert is deleted. */
+  onDeleted?: () => void;
 }
 
-type Fields = Pick<Concert, 'artist' | 'shared_with' | 'date' | 'location' | 'cover_img'>;
-
-export function ConcertDetails({ concert, onChange }: Props) {
-  const [editing, setEditing] = useState(false);
+export function ConcertDetails({ concert, onChange, onDeleted }: Props) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [fields, setFields] = useState<Fields>(() => pickFields(concert));
+  const edit = useEditEvent();
   const { stub, reload: reloadStub, failed: stubFailed } = useStub(concert.id);
 
   const upcoming = (daysFromToday(concert.date) ?? -1) >= 0;
   const [venue, city] = splitVenue(concert.location);
 
-  const setField = (name: keyof Fields) => (event: React.ChangeEvent<HTMLInputElement>) =>
-    setFields((current) => ({ ...current, [name]: event.target.value }));
-
-  const save = (event: React.FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
-    api
-      .post('concert/', fields, { params: { id: concert.id } })
-      .then(() => window.location.reload())
-      .catch((error) => {
-        console.error(error);
-        setBusy(false);
-        alert(error.response?.data?.message ?? "Couldn't save your changes. Please try again.");
-      });
-  };
-
   const remove = () => {
     setBusy(true);
     api
       .delete('concert/', { params: { id: concert.id } })
-      .then(() => window.location.reload())
+      .then(() => onDeleted?.())
       .catch((error) => {
         console.error(error);
         setBusy(false);
@@ -56,87 +40,46 @@ export function ConcertDetails({ concert, onChange }: Props) {
       });
   };
 
-  const discard = () => {
-    setFields(pickFields(concert));
-    setEditing(false);
-  };
-
   return (
     <div className="event-sheet">
       <SheetHero
-        title={editing ? fields.artist || concert.artist : concert.artist}
-        sharedWith={editing ? fields.shared_with : concert.shared_with}
-        coverImg={editing ? fields.cover_img : concert.cover_img}
+        title={concert.artist}
+        sharedWith={concert.shared_with}
+        coverImg={concert.cover_img}
         date={concert.date}
         kicker={upcoming ? 'Upcoming show' : 'Concert'}
-        rating={editing ? null : concert.rating}
+        rating={concert.rating}
       />
 
       <div className="sheet-body">
-        {editing ? (
-          <form id="concert-edit" className="sheet-form" onSubmit={save}>
-            <label>
-              Artist
-              <input className="glass-input" type="text" value={fields.artist} onChange={setField('artist')} required maxLength={200} />
-            </label>
-            <label>
-              Shared bill with
-              <input className="glass-input" type="text" value={fields.shared_with} onChange={setField('shared_with')} placeholder="Other headliners" maxLength={500} />
-            </label>
-            <div className="sheet-form-row">
-              <label>
-                Date
-                <input className="glass-input" type="date" value={fields.date} onChange={setField('date')} required />
-              </label>
-              <label>
-                Venue
-                <input className="glass-input" type="text" value={fields.location} onChange={setField('location')} placeholder="Venue, City" />
-              </label>
-            </div>
-            <label>
-              Cover image
-              <input className="glass-input" type="url" value={fields.cover_img} onChange={setField('cover_img')} placeholder="https://…" />
-            </label>
-          </form>
+        <div className="sheet-facts">
+          <Fact icon={<FontAwesomeIcon icon={faCalendarDays} />} label="Date" value={longDate(concert.date)} />
+          <Fact icon={<FontAwesomeIcon icon={faLocationDot} />} label="Venue" value={venue} detail={city} />
+        </div>
+
+        {upcoming ? (
+          <SheetSection title="Your rating">
+            <SheetEmpty icon={<FontAwesomeIcon icon={faStar} />}>You can rate it after the show.</SheetEmpty>
+          </SheetSection>
         ) : (
-          <>
-            <div className="sheet-facts">
-              <Fact icon={<FontAwesomeIcon icon={faCalendarDays} />} label="Date" value={longDate(concert.date)} />
-              <Fact icon={<FontAwesomeIcon icon={faLocationDot} />} label="Venue" value={venue} detail={city} />
-            </div>
-
-            {upcoming ? (
-              <SheetSection title="Your rating">
-                <SheetEmpty icon={<FontAwesomeIcon icon={faStar} />}>You can rate it after the show.</SheetEmpty>
-              </SheetSection>
-            ) : (
-              <RatingCard concert={concert} onChange={onChange} />
-            )}
-
-            <WentWith concert={concert} stub={stub} failed={stubFailed} reload={reloadStub} upcoming={upcoming} />
-
-            <SetlistSection artist={concert.artist} date={concert.date} />
-
-            <SheetSection title="Photos & videos">
-              <SheetEmpty icon={<FontAwesomeIcon icon={faCamera} />}>
-                {stub?.stub_id ? 'Soon you’ll be able to share photos and videos here with everyone on this stub.' : 'Photos and videos are coming soon.'}
-              </SheetEmpty>
-            </SheetSection>
-
-            <Comments concertId={concert.id} stub={stub} reload={reloadStub} />
-          </>
+          <RatingCard concert={concert} onChange={onChange} />
         )}
+
+        <WentWith concert={concert} stub={stub} failed={stubFailed} reload={reloadStub} upcoming={upcoming} />
+
+        <SetlistSection artist={concert.artist} date={concert.date} />
+
+        <SheetSection title="Photos & videos">
+          <SheetEmpty icon={<FontAwesomeIcon icon={faCamera} />}>
+            {stub?.stub_id ? 'Soon you’ll be able to share photos and videos here with everyone on this stub.' : 'Photos and videos are coming soon.'}
+          </SheetEmpty>
+        </SheetSection>
+
+        <Comments concertId={concert.id} stub={stub} reload={reloadStub} />
       </div>
 
       <footer className={`sheet-actions${confirmingDelete ? ' confirming' : ''}`}>
-        {editing ? (
-          <>
-            <button type="button" className="glass" onClick={discard} disabled={busy}>Discard</button>
-            <button type="submit" form="concert-edit" className="glass glass-primary" disabled={busy}>
-              {busy ? 'Saving…' : 'Save changes'}
-            </button>
-          </>
-        ) : confirmingDelete ? (
+        {confirmingDelete ? (
           <>
             <span className="sheet-confirm">Delete this concert?</span>
             <button type="button" className="glass" onClick={() => setConfirmingDelete(false)} disabled={busy}>Cancel</button>
@@ -147,7 +90,9 @@ export function ConcertDetails({ concert, onChange }: Props) {
         ) : (
           <>
             <button type="button" className="glass glass-danger sheet-delete" onClick={() => setConfirmingDelete(true)}>Delete</button>
-            <button type="button" className="glass glass-primary" onClick={() => setEditing(true)}>Edit</button>
+            {edit && (
+              <button type="button" className="glass glass-primary" onClick={() => edit({ kind: 'concert', concert })}>Edit</button>
+            )}
           </>
         )}
       </footer>
@@ -249,14 +194,4 @@ function RatingCard({ concert, onChange }: { concert: Concert; onChange?: (conce
       </div>
     </SheetSection>
   );
-}
-
-function pickFields(concert: Concert): Fields {
-  return {
-    artist: concert.artist ?? '',
-    shared_with: concert.shared_with ?? '',
-    date: concert.date ?? '',
-    location: concert.location ?? '',
-    cover_img: concert.cover_img ?? '',
-  };
 }

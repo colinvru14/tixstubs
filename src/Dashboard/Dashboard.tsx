@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useMatch, useNavigate } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { Footer, NavItem, Navbar } from "../CrowdNote";
 import { AddConcert, AddEventButton, Feed, Festivals, FriendsPage, Home, PostPage, useFriends, useInvites } from "./components";
-import { EventType } from "./components/AddConcert/components";
+import { ConcertForm, EventType, FestivalForm } from "./components/AddConcert/components";
+import { EditEventContext, EditTarget } from "./components/EventDetails";
+import { daysFromToday } from "./components/EventTile";
 import { useAuth, useUser } from "../auth";
 import './css/Dashboard.css';
 
@@ -33,14 +35,36 @@ export function Dashboard() {
   const location = useLocation();
   const [currentNav, setCurrentNav] = useState<NavItem>(postId ? "feed" : "home");
   const [adding, setAdding] = useState<EventType | null>(null);
+  // the edit screen, opened from a pop-up's Edit button; afterwards that pop-up opens again
+  const [editing, setEditing] = useState<EditTarget | null>(null);
+  const [reopen, setReopen] = useState<number | null>(null);
   const { invites, reload: reloadInvites } = useInvites();
   const { data: friends, reload: reloadFriends } = useFriends();
   const waiting = (invites?.length ?? 0) + (friends?.incoming.length ?? 0);
 
   const handleNavItemClick = (navItem: NavItem) => {
     setAdding(null);
+    setEditing(null);
+    setReopen(null);
     setCurrentNav(navItem);
     if (postId) navigate("/");
+  };
+
+  const startEditing = useCallback((target: EditTarget) => {
+    setAdding(null);
+    setEditing(target);
+    window.scrollTo(0, 0);
+  }, []);
+  /** Back to the list the event is in (its date may have moved it), with its pop-up open. */
+  const finishEditing = (date?: string) => {
+    if (!editing) return;
+    if (editing.kind === "concert") {
+      setReopen(editing.concert.id);
+      if (date) setCurrentNav((daysFromToday(date) ?? -1) >= 0 ? "upcoming" : "home");
+    } else {
+      setReopen(editing.festival.id);
+    }
+    setEditing(null);
   };
 
   // The feed stays mounted (hidden) under a post, so coming back finds it where it was.
@@ -68,11 +92,11 @@ export function Dashboard() {
   const currentNavScreen = (() => {
     switch (currentNav) {
       case "home":
-        return <Home upcoming={false} />;
+        return <Home upcoming={false} openId={reopen} />;
       case "upcoming":
-        return <Home upcoming />;
+        return <Home upcoming openId={reopen} />;
       case "festivals":
-        return <Festivals />;
+        return <Festivals openId={reopen} />;
       case "feed":
         return <Feed friendCount={friends ? friends.friends.length : null} onGoTo={handleNavItemClick} onOpenPost={openPost} />;
       case "friends":
@@ -91,64 +115,88 @@ export function Dashboard() {
   })();
 
   return (
-    <div className="app-shell">
-      <Navbar
-        currentNav={currentNav}
-        onNavItemClick={handleNavItemClick}
-        user={user}
-        onLogout={logout}
-        waitingCount={waiting}
-      />
-      <main className="content">
-        {postId !== null && (
-          <PostPage
-            key={postId}
-            postId={postId}
-            compose={Boolean((location.state as { compose?: boolean } | null)?.compose)}
-            onBack={closePost}
-          />
-        )}
-        <div className="screen" hidden={postId !== null}>
-          {adding ? (
-            <div className="page-header adding" key={`heading-${adding}`}>
-              <div>
-                <button className="back-link glass" onClick={() => setAdding(null)}>
-                  <FontAwesomeIcon icon={faArrowLeft} /> Back
-                </button>
-                <p className="eyebrow">{ADD_HEADINGS[adding].eyebrow}</p>
-                <h1 className="greeting">{ADD_HEADINGS[adding].title}</h1>
-              </div>
-            </div>
-          ) : currentNav === "friends" || currentNav === "feed" ? (
-            <div className="page-header" key={`heading-${currentNav}`}>
-              <div>
-                <p className="eyebrow">{SUBTITLES[currentNav]}</p>
-                <h1 className="greeting">{currentNav === "feed" ? "Feed" : "Friends"}</h1>
-              </div>
-            </div>
-          ) : (
-            <div className="page-header">
-              <div>
-                <p className="eyebrow">{SUBTITLES[currentNav]}</p>
-                <h1 className="greeting">Welcome back, {user.fname}!</h1>
-              </div>
-              <AddEventButton onSelect={setAdding} />
-            </div>
-          )}
-          {adding ? (
-            <AddConcert
-              key={`screen-${adding}`}
-              type={adding}
-              onCancel={() => setAdding(null)}
-              onSwitch={setAdding}
-              onDone={(list) => handleNavItemClick(list)}
+    <EditEventContext.Provider value={startEditing}>
+      <div className="app-shell">
+        <Navbar
+          currentNav={currentNav}
+          onNavItemClick={handleNavItemClick}
+          user={user}
+          onLogout={logout}
+          waitingCount={waiting}
+        />
+        <main className="content">
+          {postId !== null && (
+            <PostPage
+              key={postId}
+              postId={postId}
+              compose={Boolean((location.state as { compose?: boolean } | null)?.compose)}
+              onBack={closePost}
             />
-          ) : (
-            currentNavScreen
           )}
-        </div>
-      </main>
-      <Footer nav={{ current: currentNav, onClick: handleNavItemClick }} username={user.username} />
-    </div>
+          <div className="screen" hidden={postId !== null}>
+            {editing ? (
+              <div className="page-header adding" key={`heading-edit-${editing.kind}`}>
+                <div>
+                  <button className="back-link glass" onClick={() => finishEditing()}>
+                    <FontAwesomeIcon icon={faArrowLeft} /> Back
+                  </button>
+                  <p className="eyebrow">
+                    {editing.kind === "festival"
+                      ? `${editing.festival.festival}: fix the details or the photo`
+                      : `${editing.concert.artist}: fix the details, the photo or your rating`}
+                  </p>
+                  <h1 className="greeting">{editing.kind === "festival" ? "Edit festival" : "Edit concert"}</h1>
+                </div>
+              </div>
+            ) : adding ? (
+              <div className="page-header adding" key={`heading-${adding}`}>
+                <div>
+                  <button className="back-link glass" onClick={() => setAdding(null)}>
+                    <FontAwesomeIcon icon={faArrowLeft} /> Back
+                  </button>
+                  <p className="eyebrow">{ADD_HEADINGS[adding].eyebrow}</p>
+                  <h1 className="greeting">{ADD_HEADINGS[adding].title}</h1>
+                </div>
+              </div>
+            ) : currentNav === "friends" || currentNav === "feed" ? (
+              <div className="page-header" key={`heading-${currentNav}`}>
+                <div>
+                  <p className="eyebrow">{SUBTITLES[currentNav]}</p>
+                  <h1 className="greeting">{currentNav === "feed" ? "Feed" : "Friends"}</h1>
+                </div>
+              </div>
+            ) : (
+              <div className="page-header">
+                <div>
+                  <p className="eyebrow">{SUBTITLES[currentNav]}</p>
+                  <h1 className="greeting">Welcome back, {user.fname}!</h1>
+                </div>
+                <AddEventButton onSelect={setAdding} />
+              </div>
+            )}
+            {editing ? (
+              <div className="add-event" key={`edit-${editing.kind}`}>
+                {editing.kind === "concert" ? (
+                  <ConcertForm concert={editing.concert} onCancel={() => finishEditing()} onDone={(date) => finishEditing(date)} />
+                ) : (
+                  <FestivalForm festival={editing.festival} onCancel={() => finishEditing()} onDone={() => finishEditing()} />
+                )}
+              </div>
+            ) : adding ? (
+              <AddConcert
+                key={`screen-${adding}`}
+                type={adding}
+                onCancel={() => setAdding(null)}
+                onSwitch={setAdding}
+                onDone={(list) => handleNavItemClick(list)}
+              />
+            ) : (
+              currentNavScreen
+            )}
+          </div>
+        </main>
+        <Footer nav={{ current: currentNav, onClick: handleNavItemClick }} username={user.username} />
+      </div>
+    </EditEventContext.Provider>
   );
 }

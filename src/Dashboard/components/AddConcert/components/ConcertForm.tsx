@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../../../api';
 import { EventTile, daysFromToday, invalidateList } from '../../EventTile';
-import { Field, RatingPicker } from './FormParts';
+import { CoverField, Field, RatingPicker } from './FormParts';
+import type { Concert } from '../../Home';
 import { ImportedConcert, ImportLink } from './ImportLink';
 import '../../EventDetails/css/EventDetails.css'; // the rating styles
 import './css/AddForm.css';
@@ -18,17 +19,23 @@ const EMPTY = { artist: '', shared_with: '', date: '', location: '', cover_img: 
 type Fields = typeof EMPTY;
 
 interface Props {
+  /** Edit this concert instead of adding a new one. */
+  concert?: Concert;
   /** Called once the concert is saved, with its date (to show the right list). */
-  onAdded: (date: string) => void;
+  onDone: (date: string) => void;
   onCancel: () => void;
-  /** Open the import-your-whole-history screen instead. */
-  onImportHistory: () => void;
+  /** Open the import-your-whole-history screen instead (adding only). */
+  onImportHistory?: () => void;
 }
 
-export function ConcertForm({ onAdded, onCancel, onImportHistory }: Props) {
-  const [fields, setFields] = useState<Fields>(EMPTY);
-  const [rating, setRating] = useState<number | null>(null);
-  const [note, setNote] = useState('');
+export function ConcertForm({ concert, onDone, onCancel, onImportHistory }: Props) {
+  const [fields, setFields] = useState<Fields>(() =>
+    concert
+      ? { artist: concert.artist, shared_with: concert.shared_with, date: concert.date, location: concert.location, cover_img: concert.cover_img }
+      : EMPTY,
+  );
+  const [rating, setRating] = useState<number | null>(concert?.rating ?? null);
+  const [note, setNote] = useState(concert?.rating_note ?? '');
   const [artistQuery, setArtistQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -57,7 +64,8 @@ export function ConcertForm({ onAdded, onCancel, onImportHistory }: Props) {
   const set = (name: keyof Fields, lookUpPhoto = true) => (event: React.ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
     setFields((f) => ({ ...f, [name]: value }));
-    if (name === 'artist' && lookUpPhoto) setArtistQuery(value);
+    // editing: keep the photo they have; Find a photo is there if they want a new one
+    if (name === 'artist' && lookUpPhoto && !concert) setArtistQuery(value);
   };
 
   /** Fills the form (and the preview) from a Ticketmaster link. The photo usually comes with it. */
@@ -77,25 +85,35 @@ export function ConcertForm({ onAdded, onCancel, onImportHistory }: Props) {
     setBusy(true);
     setError('');
     const rated = !upcoming && rating !== null;
-    api
-      .post('concerts/', { ...fields, rating: rated ? rating : null, rating_note: rated ? note : '' })
+    const save = concert
+      ? api.post('concert/', fields, { params: { id: concert.id } }).then(() => {
+          // the rating has its own endpoint; only touch it if it changed (it moves the show up friends' feeds)
+          const newNote = rated ? note.trim() : '';
+          const changed = !upcoming && (rating !== concert.rating || newNote !== concert.rating_note);
+          return changed ? api.post('rating/', { rating: rated ? rating : null, note: newNote }, { params: { id: concert.id } }) : null;
+        })
+      : api.post('concerts/', { ...fields, rating: rated ? rating : null, rating_note: rated ? note : '' });
+    save
       .then(() => {
         invalidateList('concerts/');
-        onAdded(fields.date);
+        onDone(fields.date);
       })
       .catch((e) => {
         console.error(e);
         setBusy(false);
-        setError(e.response?.data?.message ?? "Couldn't add this concert. Please try again.");
+        setError(e.response?.data?.message ?? (concert ? "Couldn't save your changes. Please try again." : "Couldn't add this concert. Please try again."));
       });
   };
 
   return (
     <div className="add-layout">
       <form onSubmit={handleSubmit} className="add-card glass-panel">
-        <ImportLink onImport={handleImport} onImportHistory={onImportHistory} />
-
-        <div className="add-divider"><span>or fill it in yourself</span></div>
+        {!concert && onImportHistory && (
+          <>
+            <ImportLink onImport={handleImport} onImportHistory={onImportHistory} />
+            <div className="add-divider"><span>or fill it in yourself</span></div>
+          </>
+        )}
 
         <div className="add-fields">
           <Field label="Artist" required>
@@ -112,9 +130,7 @@ export function ConcertForm({ onAdded, onCancel, onImportHistory }: Props) {
               <input className="glass-input" type="text" value={fields.location} onChange={set('location')} maxLength={200} placeholder="Venue, City" />
             </Field>
           </div>
-          <Field label="Cover image" hint="Found for you from the artist's name. Paste a link to use another photo.">
-            <input className="glass-input" type="url" value={fields.cover_img} onChange={set('cover_img')} placeholder="https://…" />
-          </Field>
+          <CoverField value={fields.cover_img} onChange={(url) => setFields((f) => ({ ...f, cover_img: url }))} name={fields.artist} what="artist" />
         </div>
 
         <RatingPicker rating={rating} note={note} onRating={setRating} onNote={setNote} upcoming={upcoming} />
@@ -122,7 +138,9 @@ export function ConcertForm({ onAdded, onCancel, onImportHistory }: Props) {
         <footer className="add-actions">
           {error && <p className="add-error" role="alert">{error}</p>}
           <button type="button" className="glass" onClick={onCancel} disabled={busy}>Cancel</button>
-          <button type="submit" className="glass glass-primary" disabled={busy}>{busy ? 'Adding…' : 'Add concert'}</button>
+          <button type="submit" className="glass glass-primary" disabled={busy}>
+            {concert ? (busy ? 'Saving…' : 'Save changes') : busy ? 'Adding…' : 'Add concert'}
+          </button>
         </footer>
       </form>
 
@@ -137,7 +155,7 @@ export function ConcertForm({ onAdded, onCancel, onImportHistory }: Props) {
           start={fields.date || SAMPLE.date}
           rating={upcoming ? null : rating}
         />
-        <p className="add-preview-caption">This is how it'll look in your collection.</p>
+        <p className="add-preview-caption">{concert ? 'Your ticket, with your changes.' : 'This is how it\'ll look in your collection.'}</p>
       </aside>
     </div>
   );

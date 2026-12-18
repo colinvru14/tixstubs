@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../../../api';
 import { EventTile, invalidateList } from '../../EventTile';
-import { Field } from './FormParts';
+import { CoverField, Field } from './FormParts';
+import type { Festival } from '../../Festivals';
 import './css/AddForm.css';
 
 const SAMPLE = {
@@ -16,12 +17,18 @@ const EMPTY = { festival: '', start_date: '', end_date: '', location: '', cover_
 type Fields = typeof EMPTY;
 
 interface Props {
-  onAdded: () => void;
+  /** Edit this festival instead of adding a new one. */
+  festival?: Festival;
+  onDone: () => void;
   onCancel: () => void;
 }
 
-export function FestivalForm({ onAdded, onCancel }: Props) {
-  const [fields, setFields] = useState<Fields>(EMPTY);
+export function FestivalForm({ festival, onDone, onCancel }: Props) {
+  const [fields, setFields] = useState<Fields>(() =>
+    festival
+      ? { festival: festival.festival, start_date: festival.start_date, end_date: festival.end_date || festival.start_date, location: festival.location, cover_img: festival.cover_img }
+      : EMPTY,
+  );
   const [nameQuery, setNameQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -53,23 +60,22 @@ export function FestivalForm({ onAdded, onCancel }: Props) {
       if (name === 'start_date' && (!f.end_date || f.end_date < value)) next.end_date = value;
       return next;
     });
-    if (name === 'festival') setNameQuery(value);
+    if (name === 'festival' && !festival) setNameQuery(value);
   };
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     setBusy(true);
     setError('');
-    api
-      .post('festivals/', fields)
+    (festival ? api.post('festival/', fields, { params: { id: festival.id } }) : api.post('festivals/', fields))
       .then(() => {
         invalidateList('festivals/');
-        onAdded();
+        onDone();
       })
       .catch((e) => {
         console.error(e);
         setBusy(false);
-        setError(e.response?.data?.message ?? "Couldn't add this festival. Please try again.");
+        setError(e.response?.data?.message ?? (festival ? "Couldn't save your changes. Please try again." : "Couldn't add this festival. Please try again."));
       });
   };
 
@@ -91,15 +97,15 @@ export function FestivalForm({ onAdded, onCancel }: Props) {
           <Field label="Where">
             <input className="glass-input" type="text" value={fields.location} onChange={set('location')} maxLength={200} placeholder="Park or venue, City" />
           </Field>
-          <Field label="Cover image" hint="Found for you from the festival's name. Paste a link to use another photo.">
-            <input className="glass-input" type="url" value={fields.cover_img} onChange={set('cover_img')} placeholder="https://…" />
-          </Field>
+          <CoverField value={fields.cover_img} onChange={(url) => setFields((f) => ({ ...f, cover_img: url }))} name={fields.festival} what="festival" />
         </div>
 
         <footer className="add-actions">
           {error && <p className="add-error" role="alert">{error}</p>}
           <button type="button" className="glass" onClick={onCancel} disabled={busy}>Cancel</button>
-          <button type="submit" className="glass glass-primary" disabled={busy}>{busy ? 'Adding…' : 'Add festival'}</button>
+          <button type="submit" className="glass glass-primary" disabled={busy}>
+            {festival ? (busy ? 'Saving…' : 'Save changes') : busy ? 'Adding…' : 'Add festival'}
+          </button>
         </footer>
       </form>
 
@@ -113,7 +119,7 @@ export function FestivalForm({ onAdded, onCancel }: Props) {
           start={fields.start_date || SAMPLE.start_date}
           end={fields.end_date || (fields.start_date ? fields.start_date : SAMPLE.end_date)}
         />
-        <p className="add-preview-caption">This is how it'll look in your collection.</p>
+        <p className="add-preview-caption">{festival ? 'Your ticket, with your changes.' : 'This is how it\'ll look in your collection.'}</p>
       </aside>
     </div>
   );

@@ -2,12 +2,13 @@ import { useState } from 'react';
 import './css/Festivals.css';
 import { Festival } from '.';
 import { EventModal, FestivalDetails } from '../EventDetails';
-import { EventTile, TileGrid, TileGridSkeleton, useEventList } from '../EventTile';
+import { EventTile, TileGrid, TileGridSkeleton, invalidateList, useEventList } from '../EventTile';
 
-export function Festivals() {
-  const { items: festivals, error } = useEventList<Festival>('festivals/', (f) => f.cover_img);
-  const [selectedCard, setSelectedCard] = useState<number | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+/** openId: open this festival's pop-up straight away (coming back from editing it). */
+export function Festivals({ openId = null }: { openId?: number | null }) {
+  const { items: festivals, setItems: setFestivals, error } = useEventList<Festival>('festivals/', (f) => f.cover_img);
+  const [selectedCard, setSelectedCard] = useState<number | null>(openId);
+  const [isModalOpen, setIsModalOpen] = useState(openId !== null);
 
   const handleCardClick = (id: number) => {
     setSelectedCard(id);
@@ -16,6 +17,12 @@ export function Festivals() {
 
   const closeModal = () => {
     setIsModalOpen(false);
+  };
+
+  const removeFestival = (id: number) => {
+    setIsModalOpen(false);
+    setFestivals((list) => list.filter((f) => f.id !== id));
+    invalidateList('festivals/');
   };
 
   if (error) {
@@ -61,7 +68,7 @@ export function Festivals() {
       </section>
       {isModalOpen && selected && (
         <EventModal label={selected.festival} onClose={closeModal}>
-          <FestivalDetails festival={selected} />
+          <FestivalDetails festival={selected} onDeleted={() => removeFestival(selected.id)} />
         </EventModal>
       )}
     </>
