@@ -5,6 +5,7 @@ import { Dashboard } from './Dashboard';
 import { SpotifyCallback } from './Dashboard/components';
 import { Signup } from './Signup';
 import { LegalPage } from './Legal';
+import { AuthCallback } from './SignIn';
 import { AuthProvider, GuestOnly, RequireAuth } from './auth';
 
 function App() {
@@ -14,6 +15,7 @@ function App() {
         <Routes>
           <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
           <Route path="/signup" element={<GuestOnly><Signup /></GuestOnly>} />
+          <Route path="/auth/:provider" element={<AuthCallback />} />
           <Route path="/terms" element={<LegalPage doc="terms" />} />
           <Route path="/privacy" element={<LegalPage doc="privacy" />} />
           <Route path="/spotify/callback" element={<RequireAuth><SpotifyCallback /></RequireAuth>} />

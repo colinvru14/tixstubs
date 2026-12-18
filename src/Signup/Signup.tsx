@@ -1,155 +1,112 @@
-import './css/Signup.css';
-import logo from '../images/logo_transparent.png'
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { FormEvent, useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { faAt, faEnvelope, faLock, faUser } from '@fortawesome/free-solid-svg-icons';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { AuthField, AuthLayout, PROVIDER_NAMES, Provider, SocialButtons, SocialProfile } from '../SignIn';
+
+interface Social {
+  provider: Provider;
+  profile: SocialProfile;
+}
 
 export function Signup() {
   const navigate = useNavigate();
   const { refresh } = useAuth();
-  const [username, setUsername] = useState<string>();
-  const [password, setPassword] = useState<string>();
-  const [fname, setFname] = useState<string>();
-  const [lname, setLname] = useState<string>();
-  const [email, setEmail] = useState<string>();
-  const [errors, setErrors] = useState<string>();
-  
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const fieldName = event.target.name;
-    const fieldValue = event.target.value;
+  // back from Google or Apple as someone new: only a username (and the name) left to pick
+  const [social, setSocial] = useState<Social | null>((useLocation().state as { social?: Social } | null)?.social ?? null);
+  const [fields, setFields] = useState({
+    fname: social?.profile.fname ?? '',
+    lname: social?.profile.lname ?? '',
+    username: social?.profile.username ?? '',
+    email: '',
+    password: '',
+  });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-    switch(fieldName){
-      case "username":
-        setUsername(fieldValue);
-        break;
-      case "password":
-        setPassword(fieldValue);
-        break;
-      case "fname":
-        setFname(fieldValue);
-        break;
-      case "lname":
-        setLname(fieldValue);
-        break;
-      case "email":
-        setEmail(fieldValue);
-        break;
-    }
-  }
+  // a reload loses the page's state, but the server still has the half-made account for a while
+  useEffect(() => {
+    if (social || new URLSearchParams(window.location.search).get('finish') !== '1') return;
+    api.get<Social>('auth/complete/').then(({ data }) => {
+      setSocial(data);
+      setFields((f) => ({ ...f, fname: data.profile.fname, lname: data.profile.lname, username: data.profile.username }));
+    }).catch(() => {});
+  }, [social]);
 
-  const handleSubmit = (event: any) => {
+  const set = (name: keyof typeof fields) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setFields({ ...fields, [name]: e.target.value });
+
+  const submit = (event: FormEvent) => {
     event.preventDefault();
-
-    const inputs = {
-      username,
-      password,
-      fname,
-      lname,
-      email,
-    }
-
-    api.post('signup/', inputs)
-      .then((response) => {
-        if (response.data.status === 1) {
-          refresh().then(() => navigate('/dashboard', { replace: true }));
-        } else {
-          setErrors(response.data.message);
-        }
+    setBusy(true);
+    setError('');
+    const call = social
+      ? api.post('auth/complete/', { username: fields.username, fname: fields.fname, lname: fields.lname })
+      : api.post('signup/', fields);
+    call
+      .then(({ data }) => {
+        if (data.status === 1) return refresh().then(() => navigate('/', { replace: true }));
+        setError(data.message);
+        setBusy(false);
       })
-      .catch((error) => {
-        console.error(error);
-        alert("There was an error signing you up. This is our fault, please try again later.");
+      .catch((e) => {
+        setError(e.response?.data?.message || 'Something went wrong on our end. Please try again in a moment.');
+        setBusy(false);
       });
   };
 
-  const errorsMessage = errors ? <div className="errors">{errors}</div> : null;
+  const consent = (
+    <p className="auth-terms">
+      By creating an account, you agree to the{' '}
+      <a href="/terms" target="_blank" rel="noopener noreferrer">Terms and Conditions</a> and{' '}
+      <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
+    </p>
+  );
+
+  if (social) {
+    return (
+      <AuthLayout
+        page="signup"
+        title="Almost there"
+        subtitle={<>You’re signing up with {PROVIDER_NAMES[social.provider]}{social.profile.email && <> as <strong>{social.profile.email}</strong></>}. Pick the username your friends will find you by.</>}
+      >
+        <form className="auth-form" onSubmit={submit}>
+          <div className="auth-row">
+            <AuthField id="fname" icon={faUser} label="First name" placeholder="First name" autoComplete="given-name" value={fields.fname} onChange={set('fname')} required />
+            <AuthField id="lname" icon={faUser} label="Last name" placeholder="Last name" autoComplete="family-name" value={fields.lname} onChange={set('lname')} required />
+          </div>
+          <AuthField id="username" icon={faAt} label="Username" placeholder="Username" autoComplete="username" value={fields.username} onChange={set('username')} required autoFocus />
+          <p className="auth-hint">6 to 20 letters or numbers. Friends can only find you by typing it exactly.</p>
+          {error && <p className="auth-error" role="alert">{error}</p>}
+          <button type="submit" className="glass glass-primary auth-submit" disabled={busy}>
+            {busy ? 'Creating your account…' : 'Create account'}
+          </button>
+          {consent}
+        </form>
+        <p className="auth-switch">Not you? <Link to="/signup" replace onClick={() => setSocial(null)}>Start over</Link></p>
+      </AuthLayout>
+    );
+  }
 
   return (
-    <div className="signup">
-      <section className="signup-form">
-        <div className="signup-header">
-          <img src={logo} alt='CrowdNote Logo' className="logo" />
-          <h1>CrowdNote</h1>
+    <AuthLayout page="signup" title="Join CrowdNote" subtitle="Keep every show you’ve been to, rate them, and see what your friends thought.">
+      <form className="auth-form" onSubmit={submit}>
+        <div className="auth-row">
+          <AuthField id="fname" icon={faUser} label="First name" placeholder="First name" autoComplete="given-name" value={fields.fname} onChange={set('fname')} required autoFocus />
+          <AuthField id="lname" icon={faUser} label="Last name" placeholder="Last name" autoComplete="family-name" value={fields.lname} onChange={set('lname')} required />
         </div>
-        <h2>Join the club</h2>
-        <p className="subtitle">Create your account to get started</p>
-        {errorsMessage}
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label htmlFor="username">Username</label>
-            <input 
-              type="text" 
-              id="username"
-              name="username" 
-              placeholder="Enter your username" 
-              onChange={handleChange}
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="password">Password</label>
-            <input 
-              type="password" 
-              id="password"
-              name="password" 
-              placeholder="At least 8 characters" 
-              onChange={handleChange}
-              minLength={8}
-              maxLength={72}
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="email">Email</label>
-            <input 
-              type="email" 
-              id="email"
-              name="email" 
-              placeholder="Enter your email" 
-              onChange={handleChange}
-              required
-            />
-          </div>
-          <div className="form-group form-group-half">
-            <label htmlFor="fname">First Name</label>
-            <input 
-              type="text" 
-              id="fname"
-              name="fname" 
-              placeholder="Enter your first name" 
-              onChange={handleChange}
-              required
-            />
-          </div>
-          <div className="form-group form-group-half">
-            <label htmlFor="lname">Last Name</label>
-            <input 
-              type="text" 
-              id="lname"
-              name="lname" 
-              placeholder="Enter your last name" 
-              onChange={handleChange}
-              required
-            />
-          </div>
-          <div className="form-options">
-            <label className="checkbox-label" htmlFor="remember">
-              <input type="checkbox" className="glass-check" id="remember" name="remember" />
-              <span>Remember me</span>
-            </label>
-          </div>
-          <button type="submit" className="submit-button glass glass-primary">
-            Sign up
-          </button>
-          <p className="signup-terms">
-            By signing up, you agree to the{" "}
-            <a href="/terms" target="_blank" rel="noopener noreferrer">Terms and Conditions</a> and{" "}
-            <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
-          </p>
-          <p className="signup-link">Already have an account? <a href="/login">Sign in</a></p>
-        </form>
-      </section>
-    </div>
+        <AuthField id="username" icon={faAt} label="Username" placeholder="Username" autoComplete="username" value={fields.username} onChange={set('username')} required />
+        <AuthField id="email" icon={faEnvelope} label="Email" type="email" placeholder="Email" autoComplete="email" value={fields.email} onChange={set('email')} required />
+        <AuthField id="password" icon={faLock} label="Password" type="password" placeholder="Password, at least 8 characters" autoComplete="new-password" value={fields.password} onChange={set('password')} minLength={8} maxLength={72} required />
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        <button type="submit" className="glass glass-primary auth-submit" disabled={busy}>
+          {busy ? 'Creating your account…' : 'Create account'}
+        </button>
+        {consent}
+      </form>
+      <SocialButtons onError={setError} />
+      <p className="auth-switch">Already have an account? <Link to="/login">Log in</Link></p>
+    </AuthLayout>
   );
 }

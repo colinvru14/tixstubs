@@ -32,6 +32,7 @@ delete_test_accounts() {
     DELETE FROM concerts WHERE user_id IN ($test_users);
     DELETE FROM festivals WHERE user_id IN ($test_users);
     DELETE FROM spotify_artists WHERE user_id IN ($test_users);
+    DELETE FROM user_identities WHERE user_id IN ($test_users);
     DELETE FROM spotify_links WHERE user_id IN ($test_users);
     DELETE FROM user_areas WHERE user_id IN ($test_users);
     DELETE FROM discover_cache WHERE user_id IN ($test_users);
@@ -308,11 +309,15 @@ if grep -Eq '^ticketmaster_key=.+' "$CROWDNOTE_CONFIG"; then
   t "orders: festival dup by name" '"duplicate":true' a POST import-orders/ "$STUB"
   t "orders: already added"        '"duplicate":true' a POST import-orders/ '{"events":[{"title":"MUSE","date":"2023-02-25","venue":""}]}'
 fi
-# Spotify, against scripts/spotify-mock.php (a second API server whose config points at it)
-SPOTIFY_MOCK=8789; SPOTIFY_API=8790
-"$PHP" -S "127.0.0.1:$SPOTIFY_MOCK" "$ROOT/scripts/spotify-mock.php" >> "$ROOT/.dev/api.log" 2>&1 & BG_PIDS+=($!)
+# Spotify, Google and Apple, against scripts/mock-providers.php (a second API server whose config points at it)
+SPOTIFY_MOCK=8789; SPOTIFY_API=8790; M="http://127.0.0.1:$SPOTIFY_MOCK"
+openssl ecparam -name prime256v1 -genkey -noout -out "$D/apple.p8" 2>/dev/null
+openssl ec -in "$D/apple.p8" -pubout -out "$D/apple.pub" 2>/dev/null
+MOCK_APPLE_PUBLIC_KEY="$D/apple.pub" "$PHP" -S "127.0.0.1:$SPOTIFY_MOCK" "$ROOT/scripts/mock-providers.php" >> "$ROOT/.dev/api.log" 2>&1 & BG_PIDS+=($!)
 SPOTIFY_CONFIG="$D/spotify.cnf"
-{ cat "$CROWDNOTE_CONFIG"; printf '\n[crowdnote]\nspotify_client_id=test-client\nspotify_client_secret=test-secret\nspotify_accounts_url=http://127.0.0.1:%s\nspotify_api_url=http://127.0.0.1:%s/v1\n' "$SPOTIFY_MOCK" "$SPOTIFY_MOCK"; } > "$SPOTIFY_CONFIG"
+{ cat "$CROWDNOTE_CONFIG"; printf '\n[crowdnote]\nspotify_client_id=test-client\nspotify_client_secret=test-secret\nspotify_accounts_url=%s\nspotify_api_url=%s/v1\n' "$M" "$M"
+  printf 'google_client_id=google-test-client\ngoogle_client_secret=google-test-secret\ngoogle_auth_url=%s/google/auth\ngoogle_token_url=%s/google/token\ngoogle_issuer=%s/google\n' "$M" "$M" "$M"
+  printf 'apple_client_id=com.example.crowdnote\napple_team_id=TEAMID1234\napple_key_id=KEY123\napple_private_key_file=%s\napple_auth_url=%s/apple/auth\napple_token_url=%s/apple/token\napple_issuer=%s/apple\n' "$D/apple.p8" "$M" "$M" "$M"; } > "$SPOTIFY_CONFIG"
 MAIN_CONFIG="$CROWDNOTE_CONFIG"; export CROWDNOTE_CONFIG="$SPOTIFY_CONFIG"; start_api "$SPOTIFY_API"; export CROWDNOTE_CONFIG="$MAIN_CONFIG"
 MAIN_B="$B"; B="http://127.0.0.1:$SPOTIFY_API/api"
 spotify_state() { req a POST spotify/connect/ '{}' | sed -E 's/.*state=([0-9a-f]+).*/\1/'; }
@@ -350,9 +355,70 @@ t "spotify: reconnect"              '"broken":false' a POST spotify/callback/ "{
 t "spotify: disconnect"             '"connected":false' a DELETE spotify/
 check "spotify: artists deleted"    '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM spotify_artists WHERE user_id = (SELECT id FROM users WHERE username = '$U')")"
 check "spotify: tokens deleted"     '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM spotify_links WHERE user_id = (SELECT id FROM users WHERE username = '$U')")"
+
+# Signing in with Google and Apple
+code_for() { printf '{"who":"%s","nonce":"%s"}' "$1" "$2" | base64 | tr '+/' '-_' | tr -d '=\n'; }
+start() { # jar provider → sets ST (state) and NC (nonce)
+  local r; r=$(req "$1" POST auth/start/ "{\"provider\":\"$2\"}"); LAST_START="$r"
+  ST=$(echo "$r" | sed -E 's/.*[?&]state=([0-9a-f]+).*/\1/'); NC=$(echo "$r" | sed -E 's/.*[?&]nonce=([0-9a-f]+).*/\1/'); }
+finish() { req "$1" POST auth/finish/ "{\"provider\":\"$2\",\"code\":\"$3\",\"state\":\"$ST\"${4:-}}"; }
+t "auth: both offered"              '"google":true,"apple":true' g GET auth/providers/
+t "auth: unknown provider"          ' 400' g POST auth/start/ '{"provider":"myspace"}'
+start g google
+check "auth: google asks"           'scope=openid+email+profile' "$LAST_START"
+check "auth: google comes back"     'redirect_uri=http%3A%2F%2F127.0.0.1%3A'"$SPOTIFY_API"'%2Fauth%2Fgoogle' "$LAST_START"
+t "auth: wrong state"               '"error":"expired"' g POST auth/finish/ "{\"provider\":\"google\",\"code\":\"$(code_for alex "$NC")\",\"state\":\"beef\"}"
+t "auth: right state works"         '"status":"new"' g POST auth/finish/ "{\"provider\":\"google\",\"code\":\"$(code_for alex "$NC")\",\"state\":\"$ST\"}"
+t "auth: state used once"           '"error":"expired"' g POST auth/finish/ "{\"provider\":\"google\",\"code\":\"$(code_for alex "$NC")\",\"state\":\"$ST\"}"
+start g google; check "auth: bad code"        '"error":"failed"' "$(finish g google "$(code_for bad "$NC")")"
+start g google; check "auth: wrong nonce"     '"error":"failed"' "$(finish g google "$(code_for nonce "$NC")")"
+start g apple;  check "auth: wrong provider"  '"error":"expired"' "$(finish g google "$(code_for alex "$NC")")"
+FAN=fan$RANDOM; GU=tester$RANDOM$RANDOM
+start g google; R=$(finish g google "$(code_for "$FAN" "$NC")")
+check "auth: new person"            '"status":"new","provider":"google","profile":{"fname":"Fan'"${FAN#fan}"'","lname":"Tester","email":"'"$FAN"'@example.com","username":"' "$R"
+t "auth: not signed in yet"         ' 401' g GET me/
+t "auth: finish form"               '"email":"'"$FAN"'@example.com"' g GET auth/complete/
+t "auth: username checked"          'Username must be 6 to 20' g POST auth/complete/ '{"username":"no","fname":"Fan","lname":"Tester"}'
+t "auth: username taken"            'That username is taken' g POST auth/complete/ "{\"username\":\"$U\",\"fname\":\"Fan\",\"lname\":\"Tester\"}"
+t "auth: account made"              '"status":1' g POST auth/complete/ "{\"username\":\"$GU\",\"fname\":\"Fan\",\"lname\":\"Tester\"}"
+t "auth: signed in"                 "\"username\":\"$GU\"" g GET me/
+t "auth: nothing left to finish"    ' 404' g GET auth/complete/
+t "auth: no password to guess"      '"status":0' z POST login/ "{\"username\":\"$GU\",\"password\":\"\"}"
+req g POST logout/ >/dev/null
+start g google; t "auth: back again = signed in" '"status":"in"' g POST auth/finish/ "{\"provider\":\"google\",\"code\":\"$(code_for "$FAN" "$NC")\",\"state\":\"$ST\"}"
+t "auth: same account"              "\"username\":\"$GU\"" g GET me/
+req g POST logout/ >/dev/null
+# Apple posts a form to the API, which passes it on to the app's page
+start h apple
+check "auth: apple asks"            'response_mode=form_post' "$LAST_START"
+check "auth: apple returns to API"  'redirect_uri=http%3A%2F%2F127.0.0.1%3A'"$SPOTIFY_API"'%2Fapi%2Fauth%2Fapple%2Freturn%2F' "$LAST_START"
+AC=$(code_for "apple$FAN" "$NC")
+check "auth: apple form passed on"  "Location: http://127.0.0.1:$SPOTIFY_API/auth/apple?code=$AC&state=$ST&fname=Sam&lname=Lee" \
+  "$(curl -s -D - -o /dev/null --data-urlencode "code=$AC" --data-urlencode "state=$ST" --data-urlencode 'user={"name":{"firstName":"Sam","lastName":"Lee"}}' "$B/auth/apple/return/" | tr -d '\r')"
+check "auth: apple key accepted"    '"status":"new","provider":"apple","profile":{"fname":"Sam","lname":"Lee","email":"apple'"$FAN"'@privaterelay.example.com"' "$(finish h apple "$AC" ',"fname":"Sam","lname":"Lee"')"
+AU=tester$RANDOM$RANDOM
+t "auth: apple account made"        '"status":1' h POST auth/complete/ "{\"username\":\"$AU\",\"fname\":\"Sam\",\"lname\":\"Lee\"}"
+req h POST logout/ >/dev/null
+# an email that already has a password account: the password connects it, the email alone doesn't
+DU=tester$RANDOM$RANDOM
+req y POST signup/ "{\"username\":\"$DU\",\"password\":\"dupe-pass-1\",\"fname\":\"Dee\",\"lname\":\"Upe\",\"email\":\"dupe@example.com\"}" >/dev/null; req y POST logout/ >/dev/null
+start k google; check "auth: other account's login" '"status":"link","provider":"google","email":"Dupe@Example.com"' "$(finish k google "$(code_for dupe "$NC")")"
+t "auth: not connected to another"  '"connected":null' k POST login/ "{\"username\":\"$U\",\"password\":\"p@ss word!\"}"
+req k POST logout/ >/dev/null
+start y google; check "auth: email has an account" '"status":"link"' "$(finish y google "$(code_for dupe "$NC")")"
+t "auth: not signed in by email"    ' 401' y GET me/
+t "auth: password connects it"      '"connected":"google"' y POST login/ "{\"username\":\"$DU\",\"password\":\"dupe-pass-1\"}"
+req y POST logout/ >/dev/null
+start y google; t "auth: then Google signs in" '"status":"in"' y POST auth/finish/ "{\"provider\":\"google\",\"code\":\"$(code_for dupe "$NC")\",\"state\":\"$ST\"}"
+t "auth: into that account"         "\"username\":\"$DU\"" y GET me/
+req y POST logout/ >/dev/null
+req y POST signup/ "{\"username\":\"tester$RANDOM$RANDOM\",\"password\":\"unver-pass-1\",\"fname\":\"Un\",\"lname\":\"Ver\",\"email\":\"unverified@example.com\"}" >/dev/null; req y POST logout/ >/dev/null
+start y google; check "auth: unconfirmed email never links" '"status":"new"' "$(finish y google "$(code_for unverified "$NC")")"
 B="$MAIN_B"
 t "spotify: off without an app"     '"available":false' a GET spotify/
 t "spotify: connect needs an app"   ' 503' a POST spotify/connect/ '{}'
+t "auth: none set up here"          '"google":false,"apple":false' g GET auth/providers/
+t "auth: start needs setup"         ' 503' g POST auth/start/ '{"provider":"google"}'
 
 # Discover
 t "discover: no area yet"           '"area":null' a GET discover/

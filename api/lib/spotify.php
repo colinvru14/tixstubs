@@ -42,25 +42,6 @@ function spotify_redirect_uri(): string
     return site_origin() . '/spotify/callback';
 }
 
-/**
- * This site's address as the browser sees it. In development the React dev server forwards API calls
- * from 127.0.0.1:3000 and says so in X-Forwarded-Host; that header is only believed from this machine.
- */
-function site_origin(): string
-{
-    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-    $https = ($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off';
-    $local = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
-    if ($local && !empty($_SERVER['HTTP_X_FORWARDED_HOST'])) {
-        $host = trim(explode(',', $_SERVER['HTTP_X_FORWARDED_HOST'])[0]);
-        $https = ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? 'http') === 'https';
-    }
-    if (!preg_match('/^[a-z0-9.\-\[\]:]+$/i', $host)) {
-        $host = 'localhost';
-    }
-    return ($https ? 'https' : 'http') . '://' . $host;
-}
-
 /** The Spotify page that asks the person to let CrowdNote read their artists. */
 function spotify_authorize_url(string $state, string $redirectUri): string
 {

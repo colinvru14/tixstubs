@@ -56,7 +56,7 @@ again on the next `npm run dev` if it's missing.
 The local config is `~/.config/crowdnote/local-dev.cnf` (created on first run, MAMP's default `root`/`root` login).
 Add `ticketmaster_key` / `setlistfm_key` there to get artist photos, setlists and Discover locally. To try Connect
 Spotify locally, add the Spotify keys, register `http://127.0.0.1:3000/spotify/callback` in the Spotify app, and open
-the app at `http://127.0.0.1:3000` (Spotify doesn't accept `localhost`). `scripts/spotify-mock.php` stands in for
+the app at `http://127.0.0.1:3000` (Spotify doesn't accept `localhost`). `scripts/mock-providers.php` stands in for
 Spotify in the API tests. The scripts refuse to touch
 any database whose name doesn't end in `_dev`.
 

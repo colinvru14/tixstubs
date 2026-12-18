@@ -171,3 +171,16 @@ CREATE TABLE IF NOT EXISTS `discover_cache` (
   `payload` mediumtext NOT NULL,
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: signing in with Google or Apple. One row per way someone can sign in besides a password.
+CREATE TABLE IF NOT EXISTS `user_identities` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
+  `provider` enum('google','apple') NOT NULL,
+  `subject` varchar(255) NOT NULL COMMENT 'the provider''s own id for the person (the ID token''s sub)',
+  `email` varchar(100) NOT NULL DEFAULT '' COMMENT 'as the provider gave it (Apple''s may be a private relay address)',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `provider_subject` (`provider`, `subject`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
