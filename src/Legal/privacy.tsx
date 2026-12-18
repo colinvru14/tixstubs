@@ -18,6 +18,7 @@ export const PRIVACY: LegalDoc = {
     "We keep what you give us: your name, username, email, and the shows you add.",
     "Friends see your name and the shows you rate, with your note. Shows you haven't rated stay private.",
     "No ads, no analytics, no tracking cookies, and we never sell your information.",
+    "If you connect Spotify, we only read which artists you play most and follow, to suggest shows. Disconnect any time.",
     "Imported order PDFs are read in your browser. Only each show's name, date, venue and city reach us.",
     <>Want your account deleted? Email <Contact />.</>,
   ],
@@ -34,6 +35,12 @@ export const PRIVACY: LegalDoc = {
           <p><strong>Friends and shared shows.</strong> Who you're friends with, friend requests you send or receive, the
             shows you add friends to (and whether they said yes), and the comments you post on shared shows and on
             friends' ratings.</p>
+          <p><strong>Discover.</strong> The area you want shows suggested in: a city you type, or your location if you
+            choose to share it, which we round to about a kilometre before keeping it. Also how far you'll travel.</p>
+          <p><strong>Spotify, if you connect it.</strong> Your Spotify display name and user id, the artists you play most
+            and the artists you follow (with their Spotify photo and link), and the keys Spotify gives us to read those
+            again. We ask Spotify for read-only access to just these two things: not your playlists, listening history,
+            email or anything else, and we never post to your account.</p>
           <p><strong>Technical information.</strong> A session cookie that keeps you logged in (see <a href="#cookies">Cookies</a>).
             Like any website, our host's servers also record standard request logs, such as your IP address, browser type and
             the pages requested.</p>
@@ -58,7 +65,8 @@ export const PRIVACY: LegalDoc = {
       body: (
         <>
           <p>Only to run CrowdNote: to log you in, show you your shows, find artist photos, setlists and event details, let
-            friends find you and share shows with you, and keep the service secure and working.</p>
+            friends find you and share shows with you, suggest upcoming shows near you from the shows you've added and
+            rated (and your Spotify artists, if connected), and keep the service secure and working.</p>
           <p>We don't show ads, we don't use analytics or tracking tools, and we don't sell or rent your information to
             anyone. We don't send marketing email. If we ever need to email you, it will be about your account.</p>
         </>
@@ -75,6 +83,8 @@ export const PRIVACY: LegalDoc = {
             your note, and which of their friends went with you. Your friends can comment on your rating, and those
             comments are visible to you and your friends. You can delete any comment on your own rating. To take a
             rating out of the feed, clear it.</p>
+          <p><strong>Your Discover page</strong>, your area and your Spotify artists are only for you. Friends don't see
+            them.</p>
           <p><strong>Finding you.</strong> There's no public directory. Someone can only find you by typing your exact
             username. When they send you a friend request, they see your name and username.</p>
           <p><strong>Friends</strong> see your name and username and your rated shows, and can add you to a show. You
@@ -96,12 +106,16 @@ export const PRIVACY: LegalDoc = {
             <li><strong>Our web host</strong> stores the website and database, so your account and shows are kept on its servers, which may be in
               another country than yours.</li>
             <li><strong>Ticketmaster's Discovery API</strong> receives artist names, dates, venues or event links to find
-              event details and artist photos. It doesn't receive your name, email or account.</li>
+              event details and artist photos, and, for Discover, the city you type or your rounded location and the
+              artists you like, to find shows near you. It doesn't receive your name, email or account. Ticket links take
+              you to Ticketmaster's own site, where their privacy policy applies.</li>
+            <li><strong>Spotify</strong>, only if you connect it: you log in on Spotify's own site and choose to let
+              CrowdNote read your top and followed artists. We never see your Spotify password.</li>
             <li><strong>setlist.fm</strong> receives an artist and date to find the setlist for a show.</li>
             <li><strong>Images</strong> such as artist photos load directly from where they're hosted (usually Ticketmaster's
               image servers), so those servers see your IP address, as with any image on the web.</li>
           </ul>
-          <p>CrowdNote isn't affiliated with or endorsed by Ticketmaster, StubHub or setlist.fm.</p>
+          <p>CrowdNote isn't affiliated with or endorsed by Ticketmaster, StubHub, setlist.fm or Spotify.</p>
         </>
       ),
     },
@@ -123,7 +137,11 @@ export const PRIVACY: LegalDoc = {
           <p>We keep your information for as long as you have an account. When you delete a show, it's removed along
             with the comments on your rating of it. When the last person leaves a shared show, its comments are deleted
             too. If you unfriend someone, comments you've already left on each other's ratings stay where they are.</p>
-          <p>When your account is deleted, we delete your account, shows, ratings, friendships and comments. Server logs
+          <p>Your Spotify artists are read again every few days while you're connected. When you disconnect Spotify, we
+            delete the keys and the artists we read from it straight away. You can also remove CrowdNote's access from
+            your Spotify account settings. Clearing your area in Discover deletes it.</p>
+          <p>When your account is deleted, we delete your account, shows, ratings, friendships, comments, area and
+            anything from Spotify. Server logs
             and backups are kept by our host for a limited time before they're overwritten.</p>
         </>
       ),
@@ -133,8 +151,8 @@ export const PRIVACY: LegalDoc = {
       title: "Your choices and rights",
       body: (
         <>
-          <p>In the app you can edit or delete your shows, ratings and notes, delete your comments, remove friends, and
-            leave a shared show by deleting it from your list.</p>
+          <p>In the app you can edit or delete your shows, ratings and notes, delete your comments, remove friends, leave a
+            shared show by deleting it from your list, change your Discover area, and connect or disconnect Spotify.</p>
           <p>To get a copy of your information, correct your account details or delete your account, email <Contact />.
             Depending on where you live, privacy laws such as Canada's PIPEDA, the EU and UK GDPR or California's CCPA
             may give you further rights, and you can complain to your local data protection authority. We'll answer

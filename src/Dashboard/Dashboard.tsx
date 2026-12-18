@@ -3,7 +3,8 @@ import { useLocation, useMatch, useNavigate } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { Footer, NavItem, Navbar } from "../CrowdNote";
-import { AddConcert, AddEventButton, Feed, Festivals, FriendsPage, Home, PostPage, useFriends, useInvites } from "./components";
+import { AddConcert, AddEventButton, Discover, Feed, Festivals, FriendsPage, Home, PostPage, useFriends, useInvites } from "./components";
+import type { SpotifyResult } from "./components/Discover";
 import { ConcertForm, EventType, FestivalForm } from "./components/AddConcert/components";
 import { EditEventContext, EditTarget } from "./components/EventDetails";
 import { daysFromToday } from "./components/EventTile";
@@ -15,6 +16,7 @@ const SUBTITLES: Record<NavItem, string> = {
   upcoming: "The shows you've got tickets for",
   festivals: "Your festival weekends",
   feed: "What your friends thought of the shows they’ve been to",
+  discover: "Upcoming shows near you, picked for your taste",
   friends: "Your people, and the shows they’ve added you to",
 };
 
@@ -33,7 +35,18 @@ export function Dashboard() {
   const postId = Number(postMatch?.params.postId) || null;
   const navigate = useNavigate();
   const location = useLocation();
-  const [currentNav, setCurrentNav] = useState<NavItem>(postId ? "feed" : "home");
+  const [currentNav, setCurrentNav] = useState<NavItem>(postId ? "feed" : location.pathname === "/discover" ? "discover" : "home");
+  // back from connecting Spotify (/spotify/callback sends people to /discover saying how it went)
+  const [spotifyResult, setSpotifyResult] = useState<SpotifyResult | null>(
+    (location.state as { spotify?: SpotifyResult } | null)?.spotify ?? null,
+  );
+  useEffect(() => {
+    if (location.pathname !== "/discover") return;
+    const result = (location.state as { spotify?: SpotifyResult } | null)?.spotify;
+    setCurrentNav("discover");
+    if (result) setSpotifyResult(result);
+    navigate("/", { replace: true }); // so reloading the page doesn't say it again
+  }, [location.pathname, location.state, navigate]);
   const [adding, setAdding] = useState<EventType | null>(null);
   // the edit screen, opened from a pop-up's Edit button; afterwards that pop-up opens again
   const [editing, setEditing] = useState<EditTarget | null>(null);
@@ -97,6 +110,8 @@ export function Dashboard() {
         return <Home upcoming openId={reopen} />;
       case "festivals":
         return <Festivals openId={reopen} />;
+      case "discover":
+        return <Discover spotifyResult={spotifyResult} onDismissResult={() => setSpotifyResult(null)} onGoTo={handleNavItemClick} />;
       case "feed":
         return <Feed friendCount={friends ? friends.friends.length : null} onGoTo={handleNavItemClick} onOpenPost={openPost} />;
       case "friends":
@@ -158,11 +173,11 @@ export function Dashboard() {
                   <h1 className="greeting">{ADD_HEADINGS[adding].title}</h1>
                 </div>
               </div>
-            ) : currentNav === "friends" || currentNav === "feed" ? (
+            ) : currentNav === "friends" || currentNav === "feed" || currentNav === "discover" ? (
               <div className="page-header" key={`heading-${currentNav}`}>
                 <div>
                   <p className="eyebrow">{SUBTITLES[currentNav]}</p>
-                  <h1 className="greeting">{currentNav === "feed" ? "Feed" : "Friends"}</h1>
+                  <h1 className="greeting">{{ feed: "Feed", discover: "Discover", friends: "Friends" }[currentNav]}</h1>
                 </div>
               </div>
             ) : (

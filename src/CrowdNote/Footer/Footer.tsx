@@ -19,6 +19,7 @@ const GROUPS: { heading: string; links: { id: NavItem; label: string }[] }[] = [
       { id: "home", label: "Concerts" },
       { id: "upcoming", label: "Upcoming" },
       { id: "festivals", label: "Festivals" },
+      { id: "discover", label: "Discover" },
     ],
   },
   {

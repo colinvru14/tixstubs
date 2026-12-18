@@ -1,0 +1,746 @@
+/* Discover: shows near you, picked for your taste. */
+
+.discover {
+  --spotify: #1ed760;
+  text-align: left;
+  color: #e6e9f7;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* the same raised card as a feed post */
+.taste-card,
+.spotify-card,
+.area-picker:not(.editing),
+.discover-notice {
+  border-radius: 26px;
+  background: linear-gradient(160deg, rgba(40, 44, 84, 0.9), rgba(20, 22, 44, 0.94));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 18px 36px -14px rgba(0, 0, 0, 0.55);
+  animation: discover-in 0.45s var(--glass-ease) both;
+}
+
+.discover-top,
+.discover-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: 20px;
+  align-items: start;
+  margin: 0 0 40px;
+}
+
+/* ---------------------------------------------------------------- area */
+
+.area-picker:not(.editing) {
+  padding: 30px 30px 26px;
+}
+
+.area-picker.editing {
+  margin: 4px 0 18px;
+  padding: 16px 0 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.area-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin: 0 0 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 120%, rgba(116, 152, 255, 0.7), rgba(43, 50, 116, 0.9));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 20px -6px rgba(72, 102, 240, 0.6);
+  color: #ffffff;
+  font-size: 1.15rem;
+}
+
+.area-picker h2 {
+  margin: 0 0 6px;
+  font-size: 1.45rem;
+  letter-spacing: -0.02em;
+}
+
+.area-lead,
+.area-now {
+  margin: 0 0 20px;
+  color: #9aa0b8;
+}
+
+.area-now {
+  margin-bottom: 14px;
+  font-size: 0.95rem;
+}
+
+.area-now strong {
+  color: #e6e9f7;
+}
+
+.area-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+.area-here {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+
+.area-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0;
+  color: #9aa0b8;
+  font-size: 0.9rem;
+}
+
+.area-chip {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+}
+
+.area-radius {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 20px 0 0;
+  color: #9aa0b8;
+  font-size: 0.9rem;
+}
+
+.area-radius-track {
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+}
+
+.area-radius-option {
+  padding: 7px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #9da3bd;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.25s ease, box-shadow 0.25s ease, transform 0.35s var(--glass-spring);
+}
+
+.area-radius-option:hover {
+  color: #ffffff;
+}
+
+.area-radius-option:active {
+  transform: scale(0.94);
+}
+
+.area-radius-option.active {
+  background: var(--glass-primary);
+  box-shadow: var(--glass-primary-shadow);
+  color: #ffffff;
+}
+
+.area-error {
+  margin: 14px 0 0;
+  color: #ffb4b4;
+  font-size: 0.92rem;
+}
+
+.area-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 22px 0 0;
+}
+
+.area-forget {
+  margin-right: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #9aa0b8;
+  font: inherit;
+  font-size: 0.88rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.area-forget:hover {
+  color: #ffd0d0;
+}
+
+.area-actions .glass {
+  padding: 11px 22px;
+  border-radius: 999px;
+}
+
+/* ---------------------------------------------------------------- what the picks are based on */
+
+.taste-card {
+  padding: 22px 24px;
+}
+
+.taste-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 18px;
+  color: #b9c0dc;
+}
+
+.taste-area > svg {
+  color: #8fa4f5;
+}
+
+.taste-area strong {
+  color: #ffffff;
+}
+
+.taste-change,
+.spotify-disconnect,
+.discover-credit button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #9fb2ff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(159, 178, 255, 0.4);
+  cursor: pointer;
+}
+
+.taste-change:hover,
+.spotify-disconnect:hover,
+.discover-credit button:hover {
+  color: #ffffff;
+}
+
+.taste-heading {
+  margin: 0 0 10px;
+  color: #8e95b3;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.taste-artists {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.taste-artist {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(114, 140, 233, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(114, 140, 233, 0.2);
+  color: #dfe4ff;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.taste-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #ffd56b;
+  font-size: 0.78rem;
+}
+
+.taste-spotify {
+  color: var(--spotify);
+}
+
+.taste-sounds {
+  margin: 14px 0 0;
+  color: #9aa0b8;
+  font-size: 0.9rem;
+}
+
+.taste-empty {
+  margin: 0;
+  color: #9aa0b8;
+}
+
+/* ---------------------------------------------------------------- Spotify */
+
+.spotify-card {
+  padding: 22px 24px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(30, 215, 96, 0.16), rgba(30, 215, 96, 0) 60%),
+    linear-gradient(160deg, rgba(40, 44, 84, 0.9), rgba(20, 22, 44, 0.94));
+}
+
+.spotify-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 10px;
+}
+
+.spotify-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.spotify-logo {
+  flex: none;
+  color: var(--spotify);
+  font-size: 1.9rem;
+}
+
+.spotify-who {
+  margin: 2px 0 0;
+  color: #9aa0b8;
+  font-size: 0.86rem;
+}
+
+.spotify-text {
+  margin: 0 0 18px;
+  color: #a9b0cc;
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+
+.spotify-connect {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px;
+  border-radius: 999px;
+  background:
+    radial-gradient(130% 150% at 50% 135%, rgba(30, 215, 96, 0.75) 0%, rgba(30, 215, 96, 0.25) 45%, rgba(30, 215, 96, 0) 72%),
+    linear-gradient(180deg, #1c3b2a 0%, #10241a 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(120, 240, 160, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 1px 1px rgba(0, 0, 0, 0.5),
+    0 10px 26px -8px rgba(30, 215, 96, 0.5);
+  color: #ffffff;
+}
+
+.spotify-connect svg {
+  font-size: 1.2rem;
+}
+
+.glass.spotify-connect:hover:not(:disabled) {
+  background:
+    radial-gradient(130% 150% at 50% 135%, rgba(30, 215, 96, 0.85) 0%, rgba(30, 215, 96, 0.3) 45%, rgba(30, 215, 96, 0) 72%),
+    linear-gradient(180deg, #1f4430 0%, #12291d 100%);
+}
+
+.spotify-off {
+  margin: 0;
+  color: #7f86a3;
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+.spotify-error {
+  margin: 12px 0 0;
+  color: #ffb4b4;
+  font-size: 0.9rem;
+}
+
+.spotify-faces {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 8px;
+  margin: 8px 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.spotify-faces a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: #c6cbe2;
+  text-decoration: none;
+}
+
+.spotify-faces img,
+.spotify-face-letter {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px rgba(30, 215, 96, 0.3), 0 6px 14px -4px rgba(0, 0, 0, 0.6);
+  transition: transform 0.35s var(--glass-spring);
+}
+
+.spotify-face-letter {
+  display: grid;
+  place-items: center;
+  background: #24284a;
+  font-weight: 700;
+}
+
+.spotify-faces a:hover img,
+.spotify-faces a:hover .spotify-face-letter {
+  transform: scale(1.08);
+}
+
+.spotify-face-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spotify-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.spotify-actions .glass {
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.spotify-actions.confirming span {
+  color: #ffd0d0;
+  font-weight: 600;
+}
+
+.spotify-disconnect {
+  margin-left: auto;
+  color: #9aa0b8;
+  font-size: 0.88rem;
+}
+
+.spotify-callback {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  min-height: 100vh;
+  color: #c6cbe2;
+}
+
+.spotify-callback-logo {
+  color: #1ed760;
+  font-size: 3rem;
+  animation: spotify-pulse 1.2s ease-in-out infinite alternate;
+}
+
+/* ---------------------------------------------------------------- notices and empty states */
+
+.discover-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 0 0 24px;
+  padding: 16px 18px;
+}
+
+.discover-notice.good {
+  box-shadow:
+    inset 0 0 0 1px rgba(30, 215, 96, 0.35),
+    0 18px 36px -14px rgba(0, 0, 0, 0.55);
+}
+
+.discover-notice-logo {
+  flex: none;
+  margin-top: 2px;
+  color: var(--spotify);
+  font-size: 1.5rem;
+}
+
+.discover-notice div {
+  flex: 1;
+}
+
+.discover-notice p {
+  margin: 4px 0 0;
+  color: #a9b0cc;
+  font-size: 0.93rem;
+}
+
+.discover-notice-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  color: #b9c0dc;
+  cursor: pointer;
+}
+
+.discover-notice-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.discover-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.5;
+}
+
+.discover-empty strong {
+  color: #e6e9f7;
+  font-size: 1.15rem;
+}
+
+.discover-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin: 0 0 6px;
+  border-radius: 50%;
+  background: rgba(114, 140, 233, 0.14);
+  color: #a9b8f3;
+  font-size: 1.3rem;
+}
+
+.discover-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.discover-empty-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 11px 20px;
+  border-radius: 999px;
+}
+
+/* ---------------------------------------------------------------- the shows */
+
+.discover-section {
+  margin: 0 0 48px;
+}
+
+.discover-section .section-head {
+  margin-bottom: 4px;
+}
+
+.discover-hint {
+  margin: 0 0 20px;
+  color: #8e95b3;
+  font-size: 0.92rem;
+}
+
+.discover-none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 22px 24px;
+  border: 1px dashed rgba(114, 140, 233, 0.3);
+  border-radius: 22px;
+  color: #9aa0b8;
+}
+
+.discover-none .discover-empty-action {
+  margin: 0;
+}
+
+.discover-finding {
+  margin: 0 0 18px;
+  color: #a9b8f3;
+  font-weight: 600;
+  min-height: 1.4em;
+}
+
+.discover-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  animation: discover-in 0.45s var(--glass-ease) both;
+}
+
+.discover-card .tile {
+  cursor: default;
+}
+
+.discover-card.added .tile {
+  opacity: 0.6;
+}
+
+.discover-card-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  padding: 0 6px;
+}
+
+.discover-why {
+  margin: 0;
+  color: #c9d2ff;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.discover-title {
+  margin: 0;
+  overflow: hidden;
+  color: #9aa0b8;
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.discover-facts {
+  margin: 0;
+  color: #8e95b3;
+  font-size: 0.84rem;
+}
+
+.discover-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.discover-actions .glass {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.discover-actions a svg {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.discover-added {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  color: #8be0a8;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.discover-hide {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-left: auto;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #6f7695;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.discover-hide:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+}
+
+.discover-card.skeleton .discover-card-foot .skeleton-line {
+  width: 60%;
+}
+
+.discover-credit {
+  margin: -16px 0 0;
+  color: #7f86a3;
+  font-size: 0.86rem;
+}
+
+@keyframes discover-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes spotify-pulse {
+  from { transform: scale(0.94); opacity: 0.7; }
+  to { transform: scale(1.04); opacity: 1; }
+}
+
+@media (max-width: 900px) {
+  .discover-top,
+  .discover-setup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .area-picker:not(.editing) {
+    padding: 24px 20px 20px;
+  }
+
+  .area-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .area-here {
+    justify-content: center;
+    padding: 12px 18px;
+  }
+
+  .taste-card,
+  .spotify-card {
+    padding: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .taste-card,
+  .spotify-card,
+  .area-picker,
+  .discover-notice,
+  .discover-card,
+  .spotify-callback-logo {
+    animation: none;
+  }
+}

@@ -41,6 +41,9 @@ session_dir=$(dirname "$CROWDNOTE_CONFIG")/dev-sessions
 # Optional: API keys for setlists and artist photos. Leave blank to skip those features.
 setlistfm_key=
 ticketmaster_key=
+# Optional: Connect Spotify (see the README).
+spotify_client_id=
+spotify_client_secret=
 EOF
   )
 }

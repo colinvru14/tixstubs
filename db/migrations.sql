@@ -111,3 +111,63 @@ CREATE TABLE IF NOT EXISTS `rating_comments` (
   PRIMARY KEY (`id`),
   KEY `concert_id` (`concert_id`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: Discover, shows near you picked for your taste.
+-- Where you go to shows. Rounded to about a kilometre: the city, not the house.
+CREATE TABLE IF NOT EXISTS `user_areas` (
+  `user_id` int NOT NULL,
+  `label` varchar(120) NOT NULL COMMENT 'e.g. "Toronto, ON"',
+  `lat` decimal(5,2) NOT NULL,
+  `lng` decimal(6,2) NOT NULL,
+  `radius_km` smallint NOT NULL DEFAULT 50,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A connected Spotify account. Only read access to top and followed artists is asked for.
+CREATE TABLE IF NOT EXISTS `spotify_links` (
+  `user_id` int NOT NULL,
+  `spotify_id` varchar(64) NOT NULL,
+  `display_name` varchar(200) NOT NULL DEFAULT '',
+  `access_token` varchar(1000) NOT NULL DEFAULT '',
+  `refresh_token` varchar(1000) NOT NULL DEFAULT '',
+  `expires_at` datetime DEFAULT NULL COMMENT 'UTC, when access_token runs out',
+  `connected_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `synced_at` datetime DEFAULT NULL COMMENT 'UTC, when spotify_artists was last read from Spotify',
+  `broken` tinyint NOT NULL DEFAULT 0 COMMENT '1 once Spotify stops accepting the tokens: connect again',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The artists someone listens to on Spotify, as last read; weight says how much.
+CREATE TABLE IF NOT EXISTS `spotify_artists` (
+  `user_id` int NOT NULL,
+  `artist_key` varchar(200) NOT NULL COMMENT 'artist_key(name): "The Beatles" and "beatles" are the same',
+  `name` varchar(300) NOT NULL,
+  `weight` float NOT NULL,
+  `top_rank` smallint DEFAULT NULL COMMENT 'best place in their top artists (1 = most played); NULL if only followed',
+  `follows` tinyint NOT NULL DEFAULT 0,
+  `image` varchar(500) NOT NULL DEFAULT '',
+  `url` varchar(300) NOT NULL DEFAULT '' COMMENT 'the artist on Spotify',
+  PRIMARY KEY (`user_id`, `artist_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Artist name -> Ticketmaster artist and genre, so each name is looked up once a month at most.
+CREATE TABLE IF NOT EXISTS `tm_artists` (
+  `artist_key` varchar(200) NOT NULL,
+  `tm_id` varchar(40) DEFAULT NULL COMMENT 'NULL: Ticketmaster has no artist by that name',
+  `name` varchar(300) NOT NULL DEFAULT '',
+  `genre_id` varchar(40) NOT NULL DEFAULT '',
+  `genre` varchar(100) NOT NULL DEFAULT '',
+  `subgenre_id` varchar(40) NOT NULL DEFAULT '',
+  `subgenre` varchar(100) NOT NULL DEFAULT '',
+  `checked_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`artist_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Someone's Discover page as last worked out (it takes several Ticketmaster searches), kept for hours.
+CREATE TABLE IF NOT EXISTS `discover_cache` (
+  `user_id` int NOT NULL,
+  `built_at` datetime NOT NULL COMMENT 'UTC',
+  `payload` mediumtext NOT NULL,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

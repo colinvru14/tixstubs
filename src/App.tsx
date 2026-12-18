@@ -2,6 +2,7 @@ import './App.css';
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Login } from './Login';
 import { Dashboard } from './Dashboard';
+import { SpotifyCallback } from './Dashboard/components';
 import { Signup } from './Signup';
 import { LegalPage } from './Legal';
 import { AuthProvider, GuestOnly, RequireAuth } from './auth';
@@ -15,6 +16,7 @@ function App() {
           <Route path="/signup" element={<GuestOnly><Signup /></GuestOnly>} />
           <Route path="/terms" element={<LegalPage doc="terms" />} />
           <Route path="/privacy" element={<LegalPage doc="privacy" />} />
+          <Route path="/spotify/callback" element={<RequireAuth><SpotifyCallback /></RequireAuth>} />
           <Route path="*" element={<RequireAuth><Dashboard /></RequireAuth>} />
         </Routes>
       </BrowserRouter>

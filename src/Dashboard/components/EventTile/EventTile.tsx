@@ -95,7 +95,7 @@ export function EventTile({ title, sharedWith, location, coverImg, start, end, r
 
   return (
     <article
-      className={`tile${selected ? ' selected' : ''}${preview ? ' preview' : ''}${coverImg ? '' : ' no-cover'}`}
+      className={`tile${selected ? ' selected' : ''}${preview || !onClick ? ' preview' : ''}${coverImg ? '' : ' no-cover'}`}
       onClick={onClick}
       onKeyDown={onKeyDown}
       role={onClick ? 'button' : undefined}

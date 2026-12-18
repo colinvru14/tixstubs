@@ -31,6 +31,10 @@ delete_test_accounts() {
     DELETE FROM friendships WHERE from_user IN ($test_users) OR to_user IN ($test_users);
     DELETE FROM concerts WHERE user_id IN ($test_users);
     DELETE FROM festivals WHERE user_id IN ($test_users);
+    DELETE FROM spotify_artists WHERE user_id IN ($test_users);
+    DELETE FROM spotify_links WHERE user_id IN ($test_users);
+    DELETE FROM user_areas WHERE user_id IN ($test_users);
+    DELETE FROM discover_cache WHERE user_id IN ($test_users);
     DELETE FROM users WHERE id IN (SELECT id FROM ($test_users) AS t);
     DELETE s FROM stubs s LEFT JOIN concerts c ON c.stub_id = s.id WHERE c.id IS NULL;
     DELETE m FROM stub_comments m LEFT JOIN stubs s ON s.id = m.stub_id WHERE s.id IS NULL;
@@ -304,6 +308,75 @@ if grep -Eq '^ticketmaster_key=.+' "$CROWDNOTE_CONFIG"; then
   t "orders: festival dup by name" '"duplicate":true' a POST import-orders/ "$STUB"
   t "orders: already added"        '"duplicate":true' a POST import-orders/ '{"events":[{"title":"MUSE","date":"2023-02-25","venue":""}]}'
 fi
+# Spotify, against scripts/spotify-mock.php (a second API server whose config points at it)
+SPOTIFY_MOCK=8789; SPOTIFY_API=8790
+"$PHP" -S "127.0.0.1:$SPOTIFY_MOCK" "$ROOT/scripts/spotify-mock.php" >> "$ROOT/.dev/api.log" 2>&1 & BG_PIDS+=($!)
+SPOTIFY_CONFIG="$D/spotify.cnf"
+{ cat "$CROWDNOTE_CONFIG"; printf '\n[crowdnote]\nspotify_client_id=test-client\nspotify_client_secret=test-secret\nspotify_accounts_url=http://127.0.0.1:%s\nspotify_api_url=http://127.0.0.1:%s/v1\n' "$SPOTIFY_MOCK" "$SPOTIFY_MOCK"; } > "$SPOTIFY_CONFIG"
+MAIN_CONFIG="$CROWDNOTE_CONFIG"; export CROWDNOTE_CONFIG="$SPOTIFY_CONFIG"; start_api "$SPOTIFY_API"; export CROWDNOTE_CONFIG="$MAIN_CONFIG"
+MAIN_B="$B"; B="http://127.0.0.1:$SPOTIFY_API/api"
+spotify_state() { req a POST spotify/connect/ '{}' | sed -E 's/.*state=([0-9a-f]+).*/\1/'; }
+t "spotify: not connected"          '"available":true,"connected":false' a GET spotify/
+t "spotify: logged out"             ' 401' z POST spotify/connect/ '{}'
+check "spotify: connect link"       'response_type=code' "$(req a POST spotify/connect/ '{}')"
+check "spotify: asks read-only"     'scope=user-top-read+user-follow-read' "$(req a POST spotify/connect/ '{}')"
+check "spotify: back to the app"    'redirect_uri=http%3A%2F%2F127.0.0.1%3A'"$SPOTIFY_API"'%2Fspotify%2Fcallback' "$(req a POST spotify/connect/ '{}')"
+spotify_state >/dev/null
+t "spotify: wrong state"            '"error":"expired"' a POST spotify/callback/ '{"code":"good","state":"0123abcd"}'
+ST=$(spotify_state)
+t "spotify: state used once"        '"error":"expired"' a POST spotify/callback/ '{"code":"good","state":"nope"}'
+t "spotify: ...really once"         '"error":"expired"' a POST spotify/callback/ "{\"code\":\"good\",\"state\":\"$ST\"}"
+ST=$(spotify_state)
+t "spotify: account not let in"     '"error":"not_allowed"' a POST spotify/callback/ "{\"code\":\"stranger\",\"state\":\"$ST\"}"
+t "spotify: still not connected"    '"connected":false' a GET spotify/
+ST=$(spotify_state)
+t "spotify: bad code"               '"error":"failed"' a POST spotify/callback/ "{\"code\":\"made-up\",\"state\":\"$ST\"}"
+ST=$(spotify_state)
+R=$(req a POST spotify/callback/ "{\"code\":\"good\",\"state\":\"$ST\"}")
+check "spotify: connected"          '"connected":true,"name":"Mock Listener"' "$R"
+check "spotify: most played first"  '"artists":[{"name":"Arkells"' "$R"
+check "spotify: follows kept"       '"name":"Mother Mother","image":"https:\/\/i.example.com\/mothermother-160.jpg","url":"https:\/\/open.spotify.com\/artist\/mothermother","top_rank":null,"follows":true' "$R"
+check "spotify: other user unaffected" '"connected":false' "$(req b GET spotify/)"
+t "spotify: sync again"             '"connected":true' a POST spotify/ '{}'
+t "spotify: sync needs JSON"        ' 415' a POST spotify/
+mysql_cli "$DB_NAME" -e "UPDATE spotify_links SET expires_at = '2000-01-01', access_token = 'old' WHERE user_id = (SELECT id FROM users WHERE username = '$U')"
+t "spotify: token refreshed"        '"connected":true' a POST spotify/ '{}'
+check "spotify: new token kept"     'tok-good' "$(mysql_cli "$DB_NAME" -N -e "SELECT access_token FROM spotify_links WHERE user_id = (SELECT id FROM users WHERE username = '$U')")"
+mysql_cli "$DB_NAME" -e "UPDATE spotify_links SET expires_at = '2000-01-01', refresh_token = 'ref-revoked' WHERE user_id = (SELECT id FROM users WHERE username = '$U')"
+t "spotify: revoked = 502"          ' 502' a POST spotify/ '{}'
+t "spotify: says reconnect"         '"broken":true' a GET spotify/
+ST=$(spotify_state)
+t "spotify: reconnect"              '"broken":false' a POST spotify/callback/ "{\"code\":\"good\",\"state\":\"$ST\"}"
+t "spotify: disconnect"             '"connected":false' a DELETE spotify/
+check "spotify: artists deleted"    '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM spotify_artists WHERE user_id = (SELECT id FROM users WHERE username = '$U')")"
+check "spotify: tokens deleted"     '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM spotify_links WHERE user_id = (SELECT id FROM users WHERE username = '$U')")"
+B="$MAIN_B"
+t "spotify: off without an app"     '"available":false' a GET spotify/
+t "spotify: connect needs an app"   ' 503' a POST spotify/connect/ '{}'
+
+# Discover
+t "discover: no area yet"           '"area":null' a GET discover/
+t "discover: area suggestions"      '"suggestions":["Toronto"]' a GET discover/area/
+t "discover: radius must be listed" 'Pick one of 25, 50, 100, 200 km' a POST discover/area/ '{"city":"Toronto","radius_km":30}'
+t "discover: area needs something"  ' 422' a POST discover/area/ '{}'
+t "discover: bad spot"              "doesn't look right" a POST discover/area/ '{"lat":"north","lng":12}'
+t "discover: area is yours"         '"area":null' b GET discover/area/
+if grep -Eq '^ticketmaster_key=.+' "$CROWDNOTE_CONFIG"; then
+  t "discover: city found"          '"label":"Toronto, ON"' a POST discover/area/ '{"city":"toronto","radius_km":100}'
+  t "discover: unknown city"        "couldn't find Qwzxplorvile" a POST discover/area/ '{"city":"Qwzxplorvile"}'
+  t "discover: area kept"           '"label":"Toronto, ON"' a GET discover/area/
+  t "discover: only the radius"     '"radius_km":200' a POST discover/area/ '{"radius_km":200}'
+  check "discover: rounded spot"    '"lat":45.5,"lng":-73.57' "$(req a POST discover/area/ '{"lat":45.50171,"lng":-73.56729,"radius_km":50}')"
+  R=$(req a POST discover/area/ '{"city":"Toronto","radius_km":100}')
+  R=$(req a GET discover/)
+  check "discover: page"            '"ready":true' "$R"
+  check "discover: from your shows" '"taste":{"artists":[{"name":"Muse"' "$R"
+  check "discover: has suggestions" '"sound":[{"id":"' "$R"
+  check "discover: kept for later"  '1' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM discover_cache WHERE user_id = (SELECT id FROM users WHERE username = '$U')")"
+  t "discover: area forgotten"      '"area":null' a DELETE discover/area/
+  check "discover: page dropped"    '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM discover_cache WHERE user_id = (SELECT id FROM users WHERE username = '$U')")"
+fi
+
 t "concert delete"              'Concert deleted' a DELETE "concert/?id=$CID"
 t "deleted is gone"             ' 404' a GET "concert/?id=$CID"
 t "wrong method = 405"          ' 405' a PUT "concert/?id=$CID"

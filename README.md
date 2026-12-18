@@ -24,8 +24,16 @@ the site at `/`, the API at `/api/`.
   [crowdnote]
   session_dir=/home/<account>/.crowdnote-sessions
   setlistfm_key=...       # https://api.setlist.fm/docs/1.0/index.html
-  ticketmaster_key=...    # https://developer.ticketmaster.com
+  ticketmaster_key=...    # https://developer.ticketmaster.com (also powers Discover)
+  spotify_client_id=...   # optional, for Connect Spotify: an app at https://developer.spotify.com/dashboard
+  spotify_client_secret=...
   ```
+
+  For Connect Spotify, add `https://crowdnote.colinmatti.com/spotify/callback` as a Redirect URI in the Spotify app.
+  A new Spotify app starts in Spotify's Personal tier (formerly Development Mode): the owner needs Spotify Premium, and
+  only the owner plus up to five people added under **User Management** can connect. Anyone else gets a
+  "Spotify didn't let CrowdNote in yet" message, and Discover still works from their shows. Opening it to everyone
+  needs Spotify's Business tier (a registered business, verified by Spotify).
 
 ### Developing locally
 
@@ -46,7 +54,10 @@ relative to today. `demofriend` / `demo-password` (Sam Rivera) is a second accou
 again on the next `npm run dev` if it's missing.
 
 The local config is `~/.config/crowdnote/local-dev.cnf` (created on first run, MAMP's default `root`/`root` login).
-Add `ticketmaster_key` / `setlistfm_key` there to get artist photos and setlists locally. The scripts refuse to touch
+Add `ticketmaster_key` / `setlistfm_key` there to get artist photos, setlists and Discover locally. To try Connect
+Spotify locally, add the Spotify keys, register `http://127.0.0.1:3000/spotify/callback` in the Spotify app, and open
+the app at `http://127.0.0.1:3000` (Spotify doesn't accept `localhost`). `scripts/spotify-mock.php` stands in for
+Spotify in the API tests. The scripts refuse to touch
 any database whose name doesn't end in `_dev`.
 
 A typical change: `npm run dev` and work in the browser → `npm run test:api` → `npm run preview` →

@@ -66,9 +66,11 @@ export const TERMS: LegalDoc = {
         <>
           <p>Only import order history and links from your own Ticketmaster or StubHub account. You're responsible for
             following those services' own terms.</p>
-          <p>Event details, artist photos and setlists come from outside services such as Ticketmaster and setlist.fm. We
-            can't promise they're complete or correct. Those services, their names and their images belong to their
-            owners, and CrowdNote isn't affiliated with or endorsed by them.</p>
+          <p>Event details, artist photos, setlists and suggested shows come from outside services such as Ticketmaster,
+            setlist.fm and Spotify. We can't promise they're complete or correct, or that a suggested show still has
+            tickets. Tickets are bought on Ticketmaster's site, under its terms, not from us. Those services, their names
+            and their images belong to their owners, and CrowdNote isn't affiliated with or endorsed by them.</p>
+          <p>If you connect Spotify, you're also following Spotify's terms, and you can disconnect at any time.</p>
         </>
       ),
     },
