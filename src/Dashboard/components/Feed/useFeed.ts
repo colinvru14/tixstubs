@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../../api';
 import { Person } from '../People';
-import { ThreadComment } from '../Comments';
 
 /** Whose ratings: your friends' or your own. */
 export type FeedWho = 'friends' | 'me';
@@ -23,7 +22,7 @@ export interface FeedPost {
   you_were_there: boolean;
   /** Your friends who went with them. */
   went_with: Person[];
-  comments: ThreadComment[];
+  comment_count: number;
 }
 
 interface FeedPage {
@@ -33,6 +32,22 @@ interface FeedPage {
 
 /** The first page of each feed, kept for the visit so coming back to the tab shows it at once. */
 const firstPages: Partial<Record<FeedWho, FeedPage>> = {};
+
+type CountListener = (postId: number, count: number) => void;
+const countListeners = new Set<CountListener>();
+
+/** A post's comment count changed (on its own page): keeps the feed's count in step. */
+export function noteCommentCount(postId: number, count: number) {
+  for (const who of ['friends', 'me'] as FeedWho[]) {
+    const page = firstPages[who];
+    if (page) firstPages[who] = withCount(page, postId, count);
+  }
+  countListeners.forEach((listener) => listener(postId, count));
+}
+
+function withCount(page: FeedPage, postId: number, count: number): FeedPage {
+  return { ...page, posts: page.posts.map((p) => (p.id === postId ? { ...p, comment_count: count } : p)) };
+}
 
 /** Forgets the feeds (on logout). */
 export function clearFeed() {
@@ -96,19 +111,13 @@ export function useFeed(who: FeedWho) {
       .finally(() => setLoadingMore(false));
   }, [feed, loadingMore, who]);
 
-  /** Puts a post's fresh comment thread in place (after posting or deleting). */
-  const setComments = useCallback(
-    (postId: number, comments: ThreadComment[]) => {
-      const update = (page: FeedPage): FeedPage => ({
-        ...page,
-        posts: page.posts.map((p) => (p.id === postId ? { ...p, comments } : p)),
-      });
-      setFeed((current) => (current ? update(current) : current));
-      const cached = firstPages[who];
-      if (cached) firstPages[who] = update(cached);
-    },
-    [who],
-  );
+  useEffect(() => {
+    const listener: CountListener = (postId, count) => setFeed((current) => (current ? withCount(current, postId, count) : current));
+    countListeners.add(listener);
+    return () => {
+      countListeners.delete(listener);
+    };
+  }, []);
 
-  return { feed, failed, loadingMore, loadMore, refresh, setComments };
+  return { feed, failed, loadingMore, loadMore, refresh };
 }

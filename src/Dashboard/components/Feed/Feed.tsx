@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faComment, faRotateRight, faStar, faTicket, faUserGroup, faUserPlus } from '@fortawesome/free-solid-svg-icons';
-import { api } from '../../../api';
+import { faChevronRight, faComment, faRotateRight, faStar, faTicket, faUserGroup, faUserPlus } from '@fortawesome/free-solid-svg-icons';
 import { NavItem } from '../../../CrowdNote';
 import { Avatar, fullName, namesList, timeAgo } from '../People';
 import { Stars, ratingWords } from '../StarRating';
-import { CommentThread, ThreadComment } from '../Comments';
 import { CoverImage } from '../EventTile/CoverImage';
 import { FeedPost, FeedWho, useFeed } from './useFeed';
 import './css/Feed.css';
@@ -14,6 +12,8 @@ interface FeedProps {
   /** How many friends you have, once known: none means the feed can only be empty. */
   friendCount: number | null;
   onGoTo: (nav: NavItem) => void;
+  /** Opens a post's page; compose puts the cursor in the comment box. */
+  onOpenPost: (postId: number, compose: boolean) => void;
 }
 
 const SWITCH: { id: FeedWho; label: string }[] = [
@@ -21,8 +21,8 @@ const SWITCH: { id: FeedWho; label: string }[] = [
   { id: 'me', label: 'You' },
 ];
 
-/** Ratings from your friends (or yours), each with a thread where friends can talk about it. */
-export function Feed({ friendCount, onGoTo }: FeedProps) {
+/** Ratings from your friends (or yours). Each one's conversation is on its own page (PostPage). */
+export function Feed({ friendCount, onGoTo, onOpenPost }: FeedProps) {
   const [who, setWho] = useState<FeedWho>('friends');
 
   return (
@@ -40,13 +40,13 @@ export function Feed({ friendCount, onGoTo }: FeedProps) {
           </button>
         ))}
       </div>
-      <FeedList key={who} who={who} friendCount={friendCount} onGoTo={onGoTo} />
+      <FeedList key={who} who={who} friendCount={friendCount} onGoTo={onGoTo} onOpenPost={onOpenPost} />
     </div>
   );
 }
 
-function FeedList({ who, friendCount, onGoTo }: FeedProps & { who: FeedWho }) {
-  const { feed, failed, loadingMore, loadMore, refresh, setComments } = useFeed(who);
+function FeedList({ who, friendCount, onGoTo, onOpenPost }: FeedProps & { who: FeedWho }) {
+  const { feed, failed, loadingMore, loadMore, refresh } = useFeed(who);
   const more = useRef<HTMLDivElement>(null);
 
   // load the next page as the end of the list comes near
@@ -107,7 +107,7 @@ function FeedList({ who, friendCount, onGoTo }: FeedProps & { who: FeedWho }) {
       <ol className="feed-list">
         {feed.posts.map((post) => (
           <li key={post.id}>
-            <Post post={post} onComments={setComments} />
+            <PostCard post={post} onOpen={(compose) => onOpenPost(post.id, compose)} />
           </li>
         ))}
       </ol>
@@ -136,23 +136,24 @@ function showDate(iso: string) {
   return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 
-function Post({ post, onComments }: { post: FeedPost; onComments: (id: number, comments: ThreadComment[]) => void }) {
-  const [open, setOpen] = useState(false);
-  const card = useRef<HTMLElement>(null);
-  const count = post.comments.length;
+export function commentCount(count: number) {
+  return count === 0 ? 'No comments yet' : `${count} comment${count === 1 ? '' : 's'}`;
+}
+
+interface PostCardProps {
+  post: FeedPost;
+  /** In the feed: opens the post's own page (from the photo or the comments button). */
+  onOpen?: (compose: boolean) => void;
+  children?: React.ReactNode;
+}
+
+/** A rating: who, the show, the stars and the note. In the feed, a comments button leads to its page. */
+export function PostCard({ post, onOpen, children }: PostCardProps) {
   const name = post.by.me ? 'You' : fullName(post.by);
-
-  const thread = (request: Promise<{ data: { comments: ThreadComment[] } }>) =>
-    request.then(({ data }) => onComments(post.id, data.comments));
-
-  const startComment = () => {
-    setOpen(true);
-    // already showing: jump to the box
-    card.current?.querySelector('textarea')?.focus();
-  };
+  const count = post.comment_count;
 
   return (
-    <article className="post" ref={card} aria-label={`${name} rated ${post.artist} ${post.rating} out of 5`}>
+    <article className="post" aria-label={`${name} rated ${post.artist} ${post.rating} out of 5`}>
       <header className="post-head">
         <Avatar person={post.by} size={40} />
         <p className="post-who">
@@ -163,7 +164,10 @@ function Post({ post, onComments }: { post: FeedPost; onComments: (id: number, c
         </p>
       </header>
 
-      <div className={`post-show${post.cover_img ? '' : ' no-cover'}`}>
+      <div
+        className={`post-show${post.cover_img ? '' : ' no-cover'}${onOpen ? ' opens' : ''}`}
+        onClick={onOpen ? () => onOpen(false) : undefined}
+      >
         <CoverImage src={post.cover_img} size="tile" className="post-cover" />
         <div className="post-show-text">
           {(post.you_were_there || post.went_with.length > 0) && (
@@ -188,25 +192,16 @@ function Post({ post, onComments }: { post: FeedPost; onComments: (id: number, c
       </div>
       {post.rating_note && <blockquote className="post-note">{post.rating_note}</blockquote>}
 
-      <div className="post-actions">
-        <button type="button" className="post-comment-button" onClick={startComment} aria-expanded={open || count > 0}>
-          <FontAwesomeIcon icon={faComment} />
-          {count === 0 ? 'Comment' : `${count} comment${count === 1 ? '' : 's'}`}
-        </button>
-      </div>
-
-      {(open || count > 0) && (
-        <div className="post-thread">
-          <CommentThread
-            comments={post.comments}
-            collapseTo={2}
-            autoFocus={open && count === 0}
-            onPost={(body) => thread(api.post('rating-comments/', { body }, { params: { id: post.id } }))}
-            onDelete={(c) => thread(api.delete('rating-comments/', { params: { id: c.id } }))}
-            placeholder={post.by.me ? 'Reply to your friends…' : `Say something to ${post.by.fname || 'them'}…`}
-          />
+      {onOpen && (
+        <div className="post-actions">
+          <button type="button" className="post-comment-button" onClick={() => onOpen(count === 0)}>
+            <FontAwesomeIcon icon={faComment} />
+            {count === 0 ? 'Comment' : commentCount(count)}
+            <FontAwesomeIcon icon={faChevronRight} className="post-comment-go" />
+          </button>
         </div>
       )}
+      {children}
     </article>
   );
 }

@@ -199,7 +199,14 @@ t "feed: shared show rated"     'Rating saved' b POST "rating/?id=$FCID" '{"rati
 t "feed: you were there"        "\"id\":$FCID,\"artist\":\"Arkells\"" a GET feed/
 check "feed: flagged"           '"you_were_there":true' "$(req a GET feed/ | grep -o "\"id\":$FCID,.*" | head -c 600)"
 t "feed: comment"               ' 201' a POST "rating-comments/?id=$FEA" '{"body":"Wish I was there"}'
-t "feed: comment in feed"       '"body":"Wish I was there"' a GET feed/
+t "feed: count in feed"         '"comment_count":1' a GET feed/
+check "feed: no comments in feed" '0' "$(req a GET feed/ | grep -c 'Wish I was there')"
+t "post: with its comments"     "{\"post\":{\"id\":$FEA,\"artist\":\"Feed Band\"" a GET "feed/?id=$FEA"
+t "post: the conversation"      '"comments":[{"id":' a GET "feed/?id=$FEA"
+t "post: owner sees it"         '"body":"Wish I was there","created_at"' b GET "feed/?id=$FEA"
+t "post: yours flagged"         '"me":true' b GET "feed/?id=$FEA"
+t "post: unrated"               ' 404' a GET "feed/?id=$FUN"
+t "post: bad id"                ' 400' a GET "feed/?id=abc"
 t "feed: owner sees it"         '"mine":false,"can_delete":true' b GET "rating-comments/?id=$FEA"
 t "feed: commenter can delete"  '"mine":true,"can_delete":true' a GET "rating-comments/?id=$FEA"
 t "feed: empty comment"         ' 422' a POST "rating-comments/?id=$FEA" '{"body":"   "}'
@@ -207,6 +214,7 @@ t "feed: unrated can't"         ' 404' a POST "rating-comments/?id=$FUN" '{"body
 t "feed: stranger signup"       '"status":1' c POST signup/ "{\"username\":\"$W\",\"password\":\"password-three\",\"fname\":\"Cy\",\"lname\":\"C\",\"email\":\"c@example.com\"}"
 t "feed: stranger sees nothing" '{"posts":[],"next":null} 200' c GET feed/
 t "feed: stranger can't read"   ' 404' c GET "rating-comments/?id=$FEA"
+t "post: stranger can't open"   ' 404' c GET "feed/?id=$FEA"
 t "feed: stranger can't post"   ' 404' c POST "rating-comments/?id=$FEA" '{"body":"hi"}'
 RC=$(req a GET "rating-comments/?id=$FEA" | grep -o '"comments":\[{"id":[0-9]*' | grep -o '[0-9]*$')
 t "feed: stranger can't delete" ' 404' c DELETE "rating-comments/?id=$RC"

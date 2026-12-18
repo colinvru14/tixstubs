@@ -115,22 +115,6 @@
   place-items: center;
 }
 
-.comment-more {
-  align-self: flex-start;
-  margin: 0 0 2px 42px;
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: #9db0f5;
-  cursor: pointer;
-}
-
-.comment-more:hover {
-  color: #ffffff;
-}
 
 .comment-error {
   margin: 8px 0 0;
@@ -145,8 +129,4 @@
 
 @media (prefers-reduced-motion: reduce) {
   .comment { animation: none; }
-}
-
-.comment-more-row {
-  display: flex;
 }

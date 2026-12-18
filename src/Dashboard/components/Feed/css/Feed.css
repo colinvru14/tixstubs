@@ -273,8 +273,52 @@
   outline-offset: 2px;
 }
 
-.post-thread {
-  margin-top: 10px;
+.post-comment-go {
+  font-size: 0.7rem;
+  opacity: 0.6;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.post-comment-button:hover .post-comment-go {
+  opacity: 1;
+  transform: translateX(2px);
+}
+
+.post-show.opens {
+  cursor: pointer;
+}
+
+.post-show.opens .post-cover {
+  transition: opacity 0.4s ease, transform 0.5s var(--glass-ease, ease);
+}
+
+.post-show.opens:hover .post-cover.loaded {
+  transform: scale(1.03);
+}
+
+/* ---- a post's own page ---- */
+.post-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 9px 16px 9px 13px;
+  border-radius: 999px;
+  color: #c3cdf7;
+  font-size: 0.92rem;
+}
+
+.post-conversation {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.post-conversation h2 {
+  margin: 0 0 14px;
+  color: #eef1ff;
+  font-size: 1.05rem;
+  font-weight: 700;
 }
 
 /* ---- loading, more, empty ---- */

@@ -21,18 +21,15 @@ interface CommentThreadProps {
   placeholder: string;
   /** Shown when there are no comments yet; nothing if left out. */
   emptyText?: string;
-  /** Show only the newest few, with a "View all" to open the rest. */
-  collapseTo?: number;
   /** Focus the box when it appears (after someone taps "Comment"). */
   autoFocus?: boolean;
 }
 
 /** A chat-like thread with a box to add to it. Cmd/Ctrl+Enter posts. */
-export function CommentThread({ comments, onPost, onDelete, placeholder, emptyText, collapseTo, autoFocus }: CommentThreadProps) {
+export function CommentThread({ comments, onPost, onDelete, placeholder, emptyText, autoFocus }: CommentThreadProps) {
   const [draft, setDraft] = useState('');
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState('');
-  const [expanded, setExpanded] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const count = comments.length;
   const lastCount = useRef(count);
@@ -42,9 +39,6 @@ export function CommentThread({ comments, onPost, onDelete, placeholder, emptyTe
     if (count > lastCount.current) list.current?.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     lastCount.current = count;
   }, [count]);
-
-  const hidden = collapseTo !== undefined && !expanded ? Math.max(0, count - collapseTo) : 0;
-  const shown = hidden ? comments.slice(hidden) : comments;
 
   const post = () => {
     const body = draft.trim();
@@ -68,14 +62,7 @@ export function CommentThread({ comments, onPost, onDelete, placeholder, emptyTe
         emptyText && <p className="comments-empty">{emptyText}</p>
       ) : (
         <ol className="comment-list" ref={list}>
-          {hidden > 0 && (
-            <li className="comment-more-row">
-              <button type="button" className="comment-more" onClick={() => setExpanded(true)}>
-                View {hidden === 1 ? '1 earlier comment' : `${hidden} earlier comments`}
-              </button>
-            </li>
-          )}
-          {shown.map((c) => (
+          {comments.map((c) => (
             <li key={c.id} className={`comment${c.mine ? ' mine' : ''}`}>
               <Avatar person={c} size={32} />
               <div className="comment-bubble">
