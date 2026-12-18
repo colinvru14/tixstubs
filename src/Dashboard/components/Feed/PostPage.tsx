@@ -7,6 +7,20 @@ import { SetlistSection } from '../EventDetails';
 import { PostCard, commentCount } from './Feed';
 import { FeedPost, noteCommentCount } from './useFeed';
 
+/** Wide enough for the setlist to sit beside the post rather than inside it. */
+const SIDE_BY_SIDE = '(min-width: 1100px)';
+
+function useWide() {
+  const [wide, setWide] = useState(() => window.matchMedia(SIDE_BY_SIDE).matches);
+  useEffect(() => {
+    const query = window.matchMedia(SIDE_BY_SIDE);
+    const change = () => setWide(query.matches);
+    query.addEventListener('change', change);
+    return () => query.removeEventListener('change', change);
+  }, []);
+  return wide;
+}
+
 interface PostData {
   post: FeedPost;
   comments: ThreadComment[];
@@ -26,6 +40,7 @@ interface PostPageProps {
 export function PostPage({ postId, compose, onBack }: PostPageProps) {
   const [data, setData] = useState<PostData | null>(null);
   const [missing, setMissing] = useState(false);
+  const wide = useWide();
 
   const load = useCallback(
     () =>
@@ -62,7 +77,7 @@ export function PostPage({ postId, compose, onBack }: PostPageProps) {
     request.then(({ data }) => setComments(data.comments));
 
   return (
-    <div className="feed post-page">
+    <div className={`post-page${wide ? ' wide' : ''}`}>
       <button className="back-link glass post-back" onClick={onBack}>
         <FontAwesomeIcon icon={faArrowLeft} /> Feed
       </button>
@@ -74,24 +89,36 @@ export function PostPage({ postId, compose, onBack }: PostPageProps) {
           The rating may have been cleared or the show deleted, or you’re no longer friends.
         </div>
       ) : !data ? (
-        <div className="post skeleton" aria-busy="true" aria-label="Loading" />
+        <div className="post-layout">
+          <div className="post skeleton" aria-busy="true" aria-label="Loading" />
+          {wide && <div className="post-side post skeleton" />}
+        </div>
       ) : (
-        <PostCard post={data.post}>
-          <div className="post-setlist">
-            <SetlistSection artist={data.post.artist} date={data.post.date} preview={8} />
-          </div>
-          <section className="post-conversation" aria-labelledby="post-comments-title">
-            <h2 id="post-comments-title">{commentCount(data.comments.length)}</h2>
-            <CommentThread
-              comments={data.comments}
-              autoFocus={compose}
-              onPost={(body) => thread(api.post('rating-comments/', { body }, { params: { id: postId } }))}
-              onDelete={(c) => thread(api.delete('rating-comments/', { params: { id: c.id } }))}
-              placeholder={data.post.by.me ? 'Reply to your friends…' : `Say something to ${data.post.by.fname || 'them'}…`}
-              emptyText={data.post.by.me ? 'When friends comment on your rating, it shows up here.' : 'Start the conversation.'}
-            />
-          </section>
-        </PostCard>
+        <div className="post-layout">
+          <PostCard post={data.post}>
+            {!wide && (
+              <div className="post-setlist">
+                <SetlistSection artist={data.post.artist} date={data.post.date} preview={8} />
+              </div>
+            )}
+            <section className="post-conversation" aria-labelledby="post-comments-title">
+              <h2 id="post-comments-title">{commentCount(data.comments.length)}</h2>
+              <CommentThread
+                comments={data.comments}
+                autoFocus={compose}
+                onPost={(body) => thread(api.post('rating-comments/', { body }, { params: { id: postId } }))}
+                onDelete={(c) => thread(api.delete('rating-comments/', { params: { id: c.id } }))}
+                placeholder={data.post.by.me ? 'Reply to your friends…' : `Say something to ${data.post.by.fname || 'them'}…`}
+                emptyText={data.post.by.me ? 'When friends comment on your rating, it shows up here.' : 'Start the conversation.'}
+              />
+            </section>
+          </PostCard>
+          {wide && (
+            <aside className="post-side" aria-label="Setlist">
+              <SetlistSection artist={data.post.artist} date={data.post.date} />
+            </aside>
+          )}
+        </div>
       )}
     </div>
   );
