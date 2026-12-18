@@ -20,12 +20,13 @@ check() { # name expected-substring actual
   if [[ "$3" == *"$2"* ]]; then pass=$((pass+1)); echo "ok   $1"; else fail=$((fail+1)); echo "FAIL $1 -> $3"; fi
 }
 t() { local n=$1 e=$2; shift 2; local r; r=$(req "$@"); check "$n" "$e" "$r"; }
-U=tester$RANDOM; V=other$RANDOM
+U=tester$RANDOM; V=other$RANDOM; W=tester$RANDOM$RANDOM
 # also clears accounts left by earlier runs that were stopped part way
 delete_test_accounts() {
   local test_users="SELECT id FROM users WHERE username REGEXP '^(tester|other)[0-9]+\$'"
   mysql_cli "$DB_NAME" -e "
     DELETE FROM stub_comments WHERE user_id IN ($test_users);
+    DELETE FROM rating_comments WHERE user_id IN ($test_users) OR concert_id IN (SELECT id FROM concerts WHERE user_id IN ($test_users));
     DELETE FROM stub_invites WHERE from_user IN ($test_users) OR to_user IN ($test_users);
     DELETE FROM friendships WHERE from_user IN ($test_users) OR to_user IN ($test_users);
     DELETE FROM concerts WHERE user_id IN ($test_users);
@@ -33,7 +34,8 @@ delete_test_accounts() {
     DELETE FROM users WHERE id IN (SELECT id FROM ($test_users) AS t);
     DELETE s FROM stubs s LEFT JOIN concerts c ON c.stub_id = s.id WHERE c.id IS NULL;
     DELETE m FROM stub_comments m LEFT JOIN stubs s ON s.id = m.stub_id WHERE s.id IS NULL;
-    DELETE i FROM stub_invites i LEFT JOIN stubs s ON s.id = i.stub_id WHERE s.id IS NULL;"
+    DELETE i FROM stub_invites i LEFT JOIN stubs s ON s.id = i.stub_id WHERE s.id IS NULL;
+    DELETE r FROM rating_comments r LEFT JOIN concerts c ON c.id = r.concert_id WHERE c.id IS NULL;"
 }
 t "me logged out = 401"        ' 401' a GET me/
 t "signup validation"           'Password must be at least 8' a POST signup/ "{\"username\":\"$U\",\"password\":\"short\",\"fname\":\"Te\",\"lname\":\"St\",\"email\":\"t@example.com\"}"
@@ -182,6 +184,56 @@ t "unfriend: can't invite"      'only add friends' a POST "stub-invite/?id=$UC" 
 t "unfriend: shared show stays" "\"friends\":[{\"username\":\"$U\"" b GET "concert/?id=$FCID"
 t "befriend again"              ' 201' a POST friends/ "{\"username\":\"$V\"}"
 t "befriend again: accept"      'now friends' b POST friends/ "{\"username\":\"$U\"}"
+# feed: friends' rated shows, newest rating first, and comments on a rating
+newid() { sed -E 's/.*"id":([0-9]+).*/\1/'; }
+FEA=$(req b POST concerts/ '{"artist":"Feed Band","date":"2022-01-01","rating":3.5,"rating_note":"So loud"}' | newid)
+FUN=$(req b POST concerts/ '{"artist":"Feed Unrated","date":"2022-01-02"}' | newid)
+t "feed: newest rating first"   "{\"posts\":[{\"id\":$FEA,\"artist\":\"Feed Band\"" a GET feed/
+t "feed: rating and note"       '"rating":3.5,"rating_note":"So loud","rated_at":"20' a GET feed/
+t "feed: who rated it"          "\"by\":{\"username\":\"$V\",\"fname\":\"Bob\",\"lname\":\"B\",\"me\":false}" a GET feed/
+check "feed: unrated left out"  '0' "$(req a GET feed/ | grep -c 'Feed Unrated')"
+check "feed: not your own"      '0' "$(req a GET feed/ | grep -c '"me":true')"
+t "feed: yours"                 "\"by\":{\"username\":\"$U\"" a GET "feed/?who=me"
+check "feed: yours only"        '0' "$(req a GET 'feed/?who=me' | grep -c "\"username\":\"$V\",\"fname\":\"Bob\",\"lname\":\"B\",\"me\"")"
+t "feed: shared show rated"     'Rating saved' b POST "rating/?id=$FCID" '{"rating":4.5,"note":"Encore!"}'
+t "feed: you were there"        "\"id\":$FCID,\"artist\":\"Arkells\"" a GET feed/
+check "feed: flagged"           '"you_were_there":true' "$(req a GET feed/ | grep -o "\"id\":$FCID,.*" | head -c 600)"
+t "feed: comment"               ' 201' a POST "rating-comments/?id=$FEA" '{"body":"Wish I was there"}'
+t "feed: comment in feed"       '"body":"Wish I was there"' a GET feed/
+t "feed: owner sees it"         '"mine":false,"can_delete":true' b GET "rating-comments/?id=$FEA"
+t "feed: commenter can delete"  '"mine":true,"can_delete":true' a GET "rating-comments/?id=$FEA"
+t "feed: empty comment"         ' 422' a POST "rating-comments/?id=$FEA" '{"body":"   "}'
+t "feed: unrated can't"         ' 404' a POST "rating-comments/?id=$FUN" '{"body":"hi"}'
+t "feed: stranger signup"       '"status":1' c POST signup/ "{\"username\":\"$W\",\"password\":\"password-three\",\"fname\":\"Cy\",\"lname\":\"C\",\"email\":\"c@example.com\"}"
+t "feed: stranger sees nothing" '{"posts":[],"next":null} 200' c GET feed/
+t "feed: stranger can't read"   ' 404' c GET "rating-comments/?id=$FEA"
+t "feed: stranger can't post"   ' 404' c POST "rating-comments/?id=$FEA" '{"body":"hi"}'
+RC=$(req a GET "rating-comments/?id=$FEA" | grep -o '"comments":\[{"id":[0-9]*' | grep -o '[0-9]*$')
+t "feed: stranger can't delete" ' 404' c DELETE "rating-comments/?id=$RC"
+t "feed: owner deletes"         '"comments":[]' b DELETE "rating-comments/?id=$RC"
+t "feed: own comment again"     ' 201' a POST "rating-comments/?id=$FEA" '{"body":"Second try"}'
+RC=$(req a GET "rating-comments/?id=$FEA" | grep -o '"comments":\[{"id":[0-9]*' | grep -o '[0-9]*$')
+t "feed: commenter deletes"     '"comments":[]' a DELETE "rating-comments/?id=$RC"
+ratedat() { mysql_cli "$DB_NAME" -N -e "SELECT rated_at FROM concerts WHERE id = $1"; }
+mysql_cli "$DB_NAME" -e "UPDATE concerts SET rated_at = rated_at - INTERVAL 1 DAY WHERE id = $FEA"
+BEFORE=$(ratedat "$FEA")
+req b POST "rating/?id=$FEA" '{"rating":3.5,"note":"So loud"}' >/dev/null
+check "feed: same rating keeps place" "$BEFORE" "$(ratedat "$FEA")"
+req b POST "rating/?id=$FEA" '{"rating":4,"note":"So loud"}' >/dev/null
+check "feed: new rating moves up"     '1' "$(mysql_cli "$DB_NAME" -N -e "SELECT rated_at > '$BEFORE' FROM concerts WHERE id = $FEA")"
+for i in $(seq 1 21); do req b POST concerts/ "{\"artist\":\"Page $i\",\"date\":\"2021-01-01\",\"rating\":3}" >/dev/null; done
+NEXT=$(req a GET feed/ | grep -o '"next":"[^"]*"' | cut -d'"' -f4)
+check "feed: pages of 20"       '20' "$(req a GET feed/ | grep -o '"by":' | wc -l | tr -d ' ')"
+check "feed: next page cursor"  '|' "$NEXT"
+t "feed: next page"             '"artist":"Page 1"' a GET "feed/?before=$(echo "$NEXT" | sed 's/ /%20/; s/|/%7C/')"
+check "feed: no repeats"        '0' "$( { req a GET feed/; req a GET "feed/?before=$(echo "$NEXT" | sed 's/ /%20/; s/|/%7C/')"; } | grep -o '"id":[0-9]*,"artist"' | sort | uniq -d | wc -l | tr -d ' ')"
+t "feed: bad cursor"            ' 422' a GET "feed/?before=nope"
+req a POST "rating-comments/?id=$FEA" '{"body":"Going away"}' >/dev/null
+t "feed: cleared rating hidden" 'Rating cleared' b POST "rating/?id=$FEA" '{"rating":null}'
+check "feed: gone from feed"    '0' "$(req a GET feed/ | grep -c 'Feed Band')"
+t "feed: delete rated show"     'Concert deleted' b DELETE "concert/?id=$FEA"
+check "feed: its comments gone" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM rating_comments WHERE concert_id = $FEA")"
+t "feed: needs login"           ' 401' z GET feed/
 # leaving: deleting your copy takes you off; the last one off clears the comments
 t "leave: friend deletes"       'Concert deleted' b DELETE "concert/?id=$FCID"
 t "leave: friend gone"          '"friends":[]' a GET "concert/?id=$SID"

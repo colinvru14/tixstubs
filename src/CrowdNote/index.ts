@@ -1,4 +1,4 @@
 export {Navbar} from './Navbar';
 export {Footer} from './Footer';
 export {useDismiss} from './useDismiss';
-export type NavItem = "home" | "upcoming" | "festivals" | "friends";
+export type NavItem = "home" | "upcoming" | "festivals" | "feed" | "friends";

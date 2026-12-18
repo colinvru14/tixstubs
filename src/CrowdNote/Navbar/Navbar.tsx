@@ -20,6 +20,7 @@ const TABS: { id: NavItem; label: string }[] = [
   { id: "home", label: "Home" },
   { id: "festivals", label: "Festivals" },
   { id: "upcoming", label: "Upcoming" },
+  { id: "feed", label: "Feed" },
 ];
 
 export function Navbar({ currentNav, onNavItemClick, user, onLogout, waitingCount }: NavbarProps) {

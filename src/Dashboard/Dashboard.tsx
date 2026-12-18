@@ -2,7 +2,7 @@ import { useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { Footer, NavItem, Navbar } from "../CrowdNote";
-import { AddConcert, AddEventButton, Festivals, FriendsPage, Home, useFriends, useInvites } from "./components";
+import { AddConcert, AddEventButton, Feed, Festivals, FriendsPage, Home, useFriends, useInvites } from "./components";
 import { EventType } from "./components/AddConcert/components";
 import { useAuth, useUser } from "../auth";
 import './css/Dashboard.css';
@@ -11,6 +11,7 @@ const SUBTITLES: Record<NavItem, string> = {
   home: "Every show you've been to, in one place",
   upcoming: "The shows you've got tickets for",
   festivals: "Your festival weekends",
+  feed: "What your friends thought of the shows they’ve been to",
   friends: "Your people, and the shows they’ve added you to",
 };
 
@@ -43,6 +44,8 @@ export function Dashboard() {
         return <Home upcoming />;
       case "festivals":
         return <Festivals />;
+      case "feed":
+        return <Feed friendCount={friends ? friends.friends.length : null} onGoTo={handleNavItemClick} />;
       case "friends":
         return (
           <FriendsPage
@@ -78,11 +81,11 @@ export function Dashboard() {
               <h1 className="greeting">{ADD_HEADINGS[adding].title}</h1>
             </div>
           </div>
-        ) : currentNav === "friends" ? (
-          <div className="page-header" key="heading-friends">
+        ) : currentNav === "friends" || currentNav === "feed" ? (
+          <div className="page-header" key={`heading-${currentNav}`}>
             <div>
-              <p className="eyebrow">{SUBTITLES.friends}</p>
-              <h1 className="greeting">Friends</h1>
+              <p className="eyebrow">{SUBTITLES[currentNav]}</p>
+              <h1 className="greeting">{currentNav === "feed" ? "Feed" : "Friends"}</h1>
             </div>
           </div>
         ) : (

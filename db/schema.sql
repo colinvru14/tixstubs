@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS `concerts` (
   `rating` decimal(2,1) DEFAULT NULL COMMENT '0 to 5 stars in halves; NULL = not rated',
   `rating_note` varchar(1000) NOT NULL DEFAULT '' COMMENT 'what the user wrote about their rating',
   `stub_id` int DEFAULT NULL COMMENT 'shared with friends who went: every concert row with this stub_id is one person on the stub',
+  `rated_at` datetime DEFAULT NULL COMMENT 'UTC, when the rating or note last changed; NULL for ratings from before it was kept',
   `user_id` int NOT NULL,
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
@@ -88,4 +89,15 @@ CREATE TABLE IF NOT EXISTS `festivals` (
   `cover_img` text NOT NULL,
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Friends talking about someone's rating of a show, in the feed.
+CREATE TABLE IF NOT EXISTS `rating_comments` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `concert_id` int NOT NULL COMMENT 'the rated concert row: its owner and their friends can comment',
+  `user_id` int NOT NULL,
+  `body` varchar(2000) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `concert_id` (`concert_id`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

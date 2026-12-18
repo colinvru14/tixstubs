@@ -16,7 +16,7 @@ export const PRIVACY: LegalDoc = {
   ),
   summary: [
     "We keep what you give us: your name, username, email, and the shows you add.",
-    "Your shows are private. Friends see your name; people on a shared show see your rating, note and comments there.",
+    "Friends see your name and the shows you rate, with your note. Shows you haven't rated stay private.",
     "No ads, no analytics, no tracking cookies, and we never sell your information.",
     "Imported order PDFs are read in your browser. Only each show's name, date, venue and city reach us.",
     <>Want your account deleted? Email <Contact />.</>,
@@ -32,7 +32,8 @@ export const PRIVACY: LegalDoc = {
           <p><strong>Your shows.</strong> The concerts and festivals you add: artist or festival name, date, venue and city,
             the cover image link, and any rating and note you give a show.</p>
           <p><strong>Friends and shared shows.</strong> Who you're friends with, friend requests you send or receive, the
-            shows you add friends to (and whether they said yes), and the comments you post on shared shows.</p>
+            shows you add friends to (and whether they said yes), and the comments you post on shared shows and on
+            friends' ratings.</p>
           <p><strong>Technical information.</strong> A session cookie that keeps you logged in (see <a href="#cookies">Cookies</a>).
             Like any website, our host's servers also record standard request logs, such as your IP address, browser type and
             the pages requested.</p>
@@ -68,10 +69,16 @@ export const PRIVACY: LegalDoc = {
       title: "Who can see what",
       body: (
         <>
-          <p><strong>Your shows are private.</strong> Nobody else can see your list of concerts and festivals.</p>
+          <p><strong>Shows you haven't rated are private</strong>, and so are your festivals. Nobody else can see them,
+            except the friends you add to a show.</p>
+          <p><strong>Shows you rate</strong> appear in your friends' feeds: the show, its date and venue, your rating and
+            your note, and which of their friends went with you. Your friends can comment on your rating, and those
+            comments are visible to you and your friends. You can delete any comment on your own rating. To take a
+            rating out of the feed, clear it.</p>
           <p><strong>Finding you.</strong> There's no public directory. Someone can only find you by typing your exact
             username. When they send you a friend request, they see your name and username.</p>
-          <p><strong>Friends</strong> see your name and username, and can add you to a show. You choose whether to accept.</p>
+          <p><strong>Friends</strong> see your name and username and your rated shows, and can add you to a show. You
+            choose whether to accept.</p>
           <p><strong>On a shared show</strong>, everyone on that show sees who else is on it, each person's rating and rating
             note for it, and the comments. Comments you post there are visible to everyone on the show, including
             anyone who joins later.</p>
@@ -113,8 +120,9 @@ export const PRIVACY: LegalDoc = {
       title: "How long we keep it",
       body: (
         <>
-          <p>We keep your information for as long as you have an account. When you delete a show, it's removed. When the
-            last person leaves a shared show, its comments are deleted too.</p>
+          <p>We keep your information for as long as you have an account. When you delete a show, it's removed along
+            with the comments on your rating of it. When the last person leaves a shared show, its comments are deleted
+            too. If you unfriend someone, comments you've already left on each other's ratings stay where they are.</p>
           <p>When your account is deleted, we delete your account, shows, ratings, friendships and comments. Server logs
             and backups are kept by our host for a limited time before they're overwritten.</p>
         </>

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCommentDots, faPaperPlane, faUserPlus, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faCommentDots, faUserPlus, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { api } from '../../../api';
 import { Concert } from '../Home';
 import { Stars, ratingWords } from '../StarRating';
-import { Avatar, Person, fullName, timeAgo } from '../People';
+import { Avatar, Person, fullName } from '../People';
 import { SheetEmpty, SheetSection } from './EventSheet';
 import { FriendsData, loadFriends, matchesPerson, sendFriendRequest } from '../Friends';
+import { CommentThread, ThreadComment } from '../Comments';
 import './css/StubPanels.css';
 
 interface Member extends Person {
@@ -21,18 +22,11 @@ interface Invited extends Person {
   mine: boolean;
 }
 
-interface Comment extends Person {
-  id: number;
-  body: string;
-  created_at: string;
-  mine: boolean;
-}
-
 export interface Stub {
   stub_id: number | null;
   members: Member[];
   invited: Invited[];
-  comments: Comment[];
+  comments: ThreadComment[];
 }
 
 /**
@@ -304,93 +298,23 @@ function FriendSearch({ concertId, exclude, onInvited, onClose }: {
 
 /** The conversation on the stub: everyone on it can read and post. */
 export function Comments({ concertId, stub, reload }: { concertId: number; stub: Stub | null; reload: () => Promise<void> }) {
-  const [draft, setDraft] = useState('');
-  const [posting, setPosting] = useState(false);
-  const [error, setError] = useState('');
-  const list = useRef<HTMLOListElement>(null);
-  const count = stub?.comments.length ?? 0;
-  const lastCount = useRef(count);
-
-  // new comments: keep the newest in view
-  useEffect(() => {
-    if (count > lastCount.current) list.current?.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    lastCount.current = count;
-  }, [count]);
-
   if (!stub) return null;
-
-  const shared = stub.stub_id !== null;
-
-  const post = () => {
-    const body = draft.trim();
-    if (!body || posting) return;
-    setPosting(true);
-    setError('');
-    api
-      .post('comments/', { body }, { params: { id: concertId } })
-      .then(() => reload())
-      .then(() => setDraft(''))
-      .catch((e) => setError(e.response?.data?.message ?? 'Couldn’t post that. Try again.'))
-      .finally(() => setPosting(false));
-  };
-
-  const remove = (comment: Comment) =>
-    api.delete('comments/', { params: { id: comment.id } }).then(reload).catch((e) => console.error(e));
+  const count = stub.comments.length;
 
   return (
     <SheetSection title="Comments" badge={count > 0 ? String(count) : undefined}>
-      {!shared ? (
+      {stub.stub_id === null ? (
         <SheetEmpty icon={<FontAwesomeIcon icon={faCommentDots} />}>
           Add the friends you went with and you can talk about the show here.
         </SheetEmpty>
       ) : (
-        <div className="comments">
-          {count === 0 ? (
-            <p className="comments-empty">No comments yet. Start the conversation.</p>
-          ) : (
-            <ol className="comment-list" ref={list}>
-              {stub.comments.map((c) => (
-                <li key={c.id} className={`comment${c.mine ? ' mine' : ''}`}>
-                  <Avatar person={c} size={32} />
-                  <div className="comment-bubble">
-                    <div className="comment-head">
-                      <span className="comment-name">{c.mine ? 'You' : fullName(c)}</span>
-                      <time dateTime={c.created_at} title={new Date(c.created_at).toLocaleString()}>{timeAgo(c.created_at)}</time>
-                      {c.mine && (
-                        <button type="button" className="comment-delete" onClick={() => remove(c)}>Delete</button>
-                      )}
-                    </div>
-                    <p className="comment-body">{c.body}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-          <form
-            className="comment-compose"
-            onSubmit={(e) => {
-              e.preventDefault();
-              post();
-            }}
-          >
-            <textarea
-              className="glass-input"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) post();
-              }}
-              placeholder="Say something about the show…"
-              maxLength={2000}
-              rows={2}
-              aria-label="Write a comment"
-            />
-            <button type="submit" className="glass glass-primary comment-send" disabled={posting || !draft.trim()} aria-label="Post comment">
-              <FontAwesomeIcon icon={faPaperPlane} />
-            </button>
-          </form>
-          {error && <p className="friend-message" role="alert">{error}</p>}
-        </div>
+        <CommentThread
+          comments={stub.comments}
+          onPost={(body) => api.post('comments/', { body }, { params: { id: concertId } }).then(reload)}
+          onDelete={(c) => api.delete('comments/', { params: { id: c.id } }).then(reload)}
+          placeholder="Say something about the show…"
+          emptyText="No comments yet. Start the conversation."
+        />
       )}
     </SheetSection>
   );

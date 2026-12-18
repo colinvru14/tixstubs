@@ -13,7 +13,7 @@ export const TERMS: LegalDoc = {
   ),
   summary: [
     "Be yourself, keep your password to yourself, and be kind in comments.",
-    "What you add is yours. You let us store it and show it to the people you share it with.",
+    "What you add is yours. You let us store it and show it to the people you share it with, like friends seeing the shows you rate.",
     "Only import your own ticket history, and only add friends who were there.",
     "CrowdNote is free and provided as is. Show details from other services may be wrong.",
     "You can leave any time. We can close accounts that break these terms.",
@@ -53,7 +53,8 @@ export const TERMS: LegalDoc = {
         <>
           <p>Only add friends to shows they actually went to, or have tickets for, with you. They can accept or decline. Once
             they're on a show, they'll see everyone's ratings, notes and comments for it.</p>
-          <p>Comments are a place to talk about the show. Don't post anything hateful, harassing, threatening, sexually
+          <p>Shows you rate appear in your friends' feeds, where they can comment on your rating. Comments, there and on
+            shared shows, are a place to talk about the show. Don't post anything hateful, harassing, threatening, sexually
             explicit, illegal, or anyone's private information, and don't spam people with friend requests.</p>
         </>
       ),

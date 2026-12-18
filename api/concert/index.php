@@ -15,7 +15,8 @@ if ($method === 'GET') {
     $concert ? respond(with_friends([concert_out($concert)], $userId)[0]) : respond(['status' => 0, 'message' => 'Concert not found'], 404);
 }
 
-// Deleting your concert takes you off its stub; the last one off removes the stub's comments too.
+// Deleting your concert takes you off its stub (the last one off removes the stub's comments too)
+// and takes its rating out of the feed with the comments on it.
 if ($method === 'DELETE') {
     $stmt = db()->prepare('SELECT stub_id FROM concerts WHERE id = ? AND user_id = ?');
     $stmt->execute([$id, $userId]);
@@ -24,6 +25,7 @@ if ($method === 'DELETE') {
         respond(['status' => 0, 'message' => 'Concert not found'], 404);
     }
     db()->prepare('DELETE FROM concerts WHERE id = ? AND user_id = ?')->execute([$id, $userId]);
+    db()->prepare('DELETE FROM rating_comments WHERE concert_id = ?')->execute([$id]);
     tidy_stub($stubId === null ? null : (int) $stubId);
     respond(['status' => 1, 'message' => 'Concert deleted']);
 }

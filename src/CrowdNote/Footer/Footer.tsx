@@ -23,7 +23,10 @@ const GROUPS: { heading: string; links: { id: NavItem; label: string }[] }[] = [
   },
   {
     heading: "People",
-    links: [{ id: "friends", label: "Friends" }],
+    links: [
+      { id: "feed", label: "Feed" },
+      { id: "friends", label: "Friends" },
+    ],
   },
 ];
 

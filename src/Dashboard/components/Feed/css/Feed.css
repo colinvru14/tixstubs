@@ -1,0 +1,366 @@
+/* Feed: one readable column of rating cards, each with its own little conversation. */
+.feed {
+  max-width: 680px;
+  text-align: left;
+}
+
+/* Friends / You */
+.feed-switch {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0 0 24px;
+  padding: 5px;
+  border-radius: 999px;
+}
+
+.feed-switch-button {
+  padding: 9px 22px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #9da3bd;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease, transform 0.35s var(--glass-spring);
+}
+
+.feed-switch-button:hover {
+  color: #ffffff;
+}
+
+.feed-switch-button:active {
+  transform: scale(0.95);
+}
+
+.feed-switch-button.active {
+  color: #ffffff;
+  background: var(--glass-primary);
+  box-shadow: var(--glass-primary-shadow);
+}
+
+.feed-switch-button:focus-visible {
+  outline: 2px solid #728ce9;
+  outline-offset: 2px;
+}
+
+.feed-hint {
+  margin: -8px 0 20px;
+  color: #8f96b8;
+  font-size: 0.9rem;
+}
+
+.feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---- a post ---- */
+.post {
+  padding: 18px 18px 16px;
+  border-radius: 26px;
+  background: linear-gradient(160deg, rgba(40, 44, 84, 0.9), rgba(20, 22, 44, 0.94));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 18px 36px -14px rgba(0, 0, 0, 0.55);
+  animation: post-in 0.4s var(--glass-ease, ease) both;
+}
+
+.post-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.post-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  margin: 0;
+  min-width: 0;
+  color: #9aa0b8;
+  font-size: 0.95rem;
+}
+
+.post-who strong {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.post-who time {
+  color: #7f86a8;
+  font-size: 0.85rem;
+}
+
+.post-who time::before {
+  content: '·';
+  margin-right: 6px;
+}
+
+/* the show: its photo with the name over it */
+.post-show {
+  position: relative;
+  min-height: 200px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #2b3274 0%, #171b43 100%);
+  isolation: isolate;
+}
+
+.post-show.no-cover {
+  min-height: 0;
+}
+
+.post-cover {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.post-cover.loaded {
+  opacity: 1;
+}
+
+.post-show::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(10, 10, 28, 0) 30%, rgba(10, 10, 28, 0.55) 62%, rgba(10, 10, 28, 0.92) 100%);
+}
+
+.post-show.no-cover::after {
+  display: none;
+}
+
+.post-show-text {
+  width: 100%;
+  padding: 18px 20px 16px;
+  min-width: 0;
+}
+
+.post-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.post-tag {
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(10, 12, 30, 0.6);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  color: #e3e7fb;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.post-tag.you {
+  background: rgba(84, 104, 232, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(164, 188, 255, 0.45);
+  color: #ffffff;
+}
+
+.post-artist {
+  margin: 0;
+  color: #ffffff;
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+}
+
+.post-bill {
+  margin: 3px 0 0;
+  color: #dfe4fb;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.post-meta {
+  margin: 6px 0 0;
+  color: #c3c9e4;
+  font-size: 0.88rem;
+}
+
+/* the rating and what they wrote */
+.post-rating {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 16px 2px 0;
+}
+
+.post-stars {
+  font-size: 1.35rem;
+}
+
+.post-score {
+  color: #ffffff;
+  font-size: 1.1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.post-words {
+  color: #9aa0b8;
+  font-size: 0.92rem;
+}
+
+.post-note {
+  margin: 12px 2px 0;
+  padding: 2px 0 2px 14px;
+  border-left: 3px solid rgba(114, 140, 233, 0.6);
+  color: #e2e6f6;
+  font-size: 1rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.post-actions {
+  display: flex;
+  margin: 14px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.post-comment-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-left: -6px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: #b7bdd6;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.post-comment-button:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.post-comment-button:focus-visible {
+  outline: 2px solid #728ce9;
+  outline-offset: 2px;
+}
+
+.post-thread {
+  margin-top: 10px;
+}
+
+/* ---- loading, more, empty ---- */
+.post.skeleton {
+  height: 380px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0.04) 100%);
+  background-size: 200% 100%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  animation: tile-shimmer 1.4s linear infinite;
+}
+
+.feed-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}
+
+.feed-more-button {
+  padding: 11px 22px;
+  border-radius: 999px;
+  color: #c3cdf7;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.feed-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.feed-empty-icon {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  font-size: 1.3rem;
+  color: #c3cdf7;
+  background: var(--glass-raised);
+  box-shadow: var(--glass-raised-shadow);
+}
+
+.feed-empty-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 11px 20px;
+  border-radius: 999px;
+  color: #eef1ff;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+@keyframes post-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .post { animation: none; }
+}
+
+@media (max-width: 768px) {
+  .feed-switch {
+    margin-bottom: 18px;
+  }
+
+  .post {
+    padding: 14px 12px 12px;
+    border-radius: 22px;
+  }
+
+  .post-show {
+    min-height: 170px;
+    border-radius: 14px;
+  }
+
+  .post-show-text {
+    padding: 14px 14px 12px;
+  }
+
+  .post-artist {
+    font-size: 1.35rem;
+  }
+}

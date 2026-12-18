@@ -90,3 +90,24 @@ CREATE TABLE IF NOT EXISTS `friendships` (
   KEY `from_user` (`from_user`, `status`),
   KEY `to_user` (`to_user`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: the feed. concerts.rated_at orders it; rating_comments are friends' replies to a rating.
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE concerts ADD COLUMN rated_at datetime DEFAULT NULL AFTER stub_id',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'concerts' AND COLUMN_NAME = 'rated_at');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+-- Friends talking about someone's rating of a show, in the feed.
+CREATE TABLE IF NOT EXISTS `rating_comments` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `concert_id` int NOT NULL COMMENT 'the rated concert row: its owner and their friends can comment',
+  `user_id` int NOT NULL,
+  `body` varchar(2000) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `concert_id` (`concert_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
