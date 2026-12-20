@@ -21,8 +21,9 @@ export function Fill({ value, missing }: { value: string | number | null; missin
   return <mark className="legal-gap" title="Fill this in, in src/Legal/details.ts">[{missing}]</mark>;
 }
 
-/** The contact address as a mail link, or a gap. */
-export function Contact() {
-  if (!LEGAL.contactEmail) return <Fill value={null} missing="contact email" />;
-  return <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>;
+/** The contact address (with `privacy`, the one for privacy requests) as a mail link, or a gap. */
+export function Contact({ privacy = false }: { privacy?: boolean }) {
+  const email = privacy ? LEGAL.privacyEmail : LEGAL.contactEmail;
+  if (!email) return <Fill value={null} missing={privacy ? 'privacy email' : 'contact email'} />;
+  return <a href={`mailto:${email}`}>{email}</a>;
 }

@@ -4,13 +4,20 @@
  */
 export const LEGAL = {
   /** Shown as the date the documents last changed. Bump it whenever either one changes. */
-  updated: 'December 18, 2026',
+  updated: 'December 20, 2026',
   /** Who runs CrowdNote: a person's name or a company. "We" in both documents means them. */
-  operator: null as string | null,
-  /** Where people write to about their data, deleting their account or the terms. */
-  contactEmail: null as string | null,
+  operator: 'Colin Matti Vrugteman' as string | null,
+  /** Where people write to about the terms, the service or their account. */
+  contactEmail: 'support@colinmatti.com' as string | null,
+  /** Where people write to about their information, including deleting their account. */
+  privacyEmail: 'privacy@colinmatti.com' as string | null,
+  /**
+   * The person in charge of protecting personal information, whom Quebec's privacy law says the
+   * policy must name (by default, whoever runs CrowdNote).
+   */
+  privacyOfficer: 'Colin Matti Vrugteman' as string | null,
   /** Whose laws govern the terms, e.g. "the Province of Ontario and the federal laws of Canada". */
-  governingLaw: null as string | null,
+  governingLaw: 'the Province of Quebec and the federal laws of Canada that apply there' as string | null,
   /** The youngest someone can be to have an account. */
   minimumAge: 13,
 };

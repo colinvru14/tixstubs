@@ -20,7 +20,7 @@ export const PRIVACY: LegalDoc = {
     "No ads, no analytics, no tracking cookies, and we never sell your information.",
     "If you connect Spotify, we only read which artists you play most and follow, to suggest shows. Disconnect any time.",
     "Imported order PDFs are read in your browser. Only each show's name, date, venue and city reach us.",
-    <>Want your account deleted? Email <Contact />.</>,
+    <>Want your account deleted? Email <Contact privacy />.</>,
   ],
   sections: [
     {
@@ -30,6 +30,10 @@ export const PRIVACY: LegalDoc = {
         <>
           <p><strong>Your account.</strong> Your first and last name, username, email address and password. Passwords are
             stored only as a one-way hash, so nobody (us included) can read them.</p>
+          <p><strong>Google or Apple, if you sign in with them.</strong> Your name, your email address and the id Google or
+            Apple gives your account, which is how we recognise you the next time. We don't get your Google or Apple
+            password or anything else from those accounts. If you choose to hide your email from Apple, we get a private
+            address from Apple that forwards to yours.</p>
           <p><strong>Your shows.</strong> The concerts and festivals you add: artist or festival name, date, venue and city,
             the cover image link, and any rating and note you give a show.</p>
           <p><strong>Friends and shared shows.</strong> Who you're friends with, friend requests you send or receive, the
@@ -111,11 +115,13 @@ export const PRIVACY: LegalDoc = {
               you to Ticketmaster's own site, where their privacy policy applies.</li>
             <li><strong>Spotify</strong>, only if you connect it: you log in on Spotify's own site and choose to let
               CrowdNote read your top and followed artists. We never see your Spotify password.</li>
+            <li><strong>Google and Apple</strong>, only if you sign in with them: you log in on their own site, and they
+              tell us who you are (see above). We never see your Google or Apple password.</li>
             <li><strong>setlist.fm</strong> receives an artist and date to find the setlist for a show.</li>
             <li><strong>Images</strong> such as artist photos load directly from where they're hosted (usually Ticketmaster's
               image servers), so those servers see your IP address, as with any image on the web.</li>
           </ul>
-          <p>CrowdNote isn't affiliated with or endorsed by Ticketmaster, StubHub, setlist.fm or Spotify.</p>
+          <p>CrowdNote isn't affiliated with or endorsed by Ticketmaster, StubHub, setlist.fm, Spotify, Google or Apple.</p>
         </>
       ),
     },
@@ -139,9 +145,10 @@ export const PRIVACY: LegalDoc = {
             too. If you unfriend someone, comments you've already left on each other's ratings stay where they are.</p>
           <p>Your Spotify artists are read again every few days while you're connected. When you disconnect Spotify, we
             delete the keys and the artists we read from it straight away. You can also remove CrowdNote's access from
-            your Spotify account settings. Clearing your area in Discover deletes it.</p>
+            your Spotify account settings. Clearing your area in Discover deletes it. If you sign in with Google or Apple, you
+            can remove CrowdNote from your Google or Apple account settings at any time.</p>
           <p>When your account is deleted, we delete your account, shows, ratings, friendships, comments, area and
-            anything from Spotify. Server logs
+            anything from Spotify, along with the link to your Google or Apple sign-in. Server logs
             and backups are kept by our host for a limited time before they're overwritten.</p>
         </>
       ),
@@ -153,9 +160,11 @@ export const PRIVACY: LegalDoc = {
         <>
           <p>In the app you can edit or delete your shows, ratings and notes, delete your comments, remove friends, leave a
             shared show by deleting it from your list, change your Discover area, and connect or disconnect Spotify.</p>
-          <p>To get a copy of your information, correct your account details or delete your account, email <Contact />.
-            Depending on where you live, privacy laws such as Canada's PIPEDA, the EU and UK GDPR or California's CCPA
-            may give you further rights, and you can complain to your local data protection authority. We'll answer
+          <p>To get a copy of your information, correct your account details or delete your account, email <Contact privacy />.
+            Depending on where you live, privacy laws such as Quebec's Act respecting the protection of personal
+            information in the private sector, Canada's PIPEDA, the EU and UK GDPR or California's CCPA may give you
+            further rights, and you can complain to your local data protection authority (in Quebec, the Commission
+            d'accès à l'information). We'll answer
             requests within 30 days.</p>
         </>
       ),
@@ -174,7 +183,7 @@ export const PRIVACY: LegalDoc = {
       title: "Children",
       body: (
         <p>CrowdNote isn't meant for anyone under {LEGAL.minimumAge}, and we don't knowingly collect information from them. If
-          you believe a child has made an account, email <Contact /> and we'll delete it.</p>
+          you believe a child has made an account, email <Contact privacy /> and we'll delete it.</p>
       ),
     },
     {
@@ -189,7 +198,9 @@ export const PRIVACY: LegalDoc = {
       id: "contact",
       title: "Contact",
       body: (
-        <p>Questions about privacy or your information: <Contact />. See also our{" "}
+        <p>Questions about privacy or your information: <Contact privacy />. The person in charge of protecting
+          personal information at CrowdNote is <Fill value={LEGAL.privacyOfficer} missing="privacy officer" />, who can
+          be reached at the same address. See also our{" "}
           <Link to="/terms">Terms and Conditions</Link>.</p>
       ),
     },

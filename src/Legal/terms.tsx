@@ -102,7 +102,7 @@ export const TERMS: LegalDoc = {
       id: "ending",
       title: "Leaving or closing an account",
       body: (
-        <p>You can stop using CrowdNote whenever you like, and ask us to delete your account at <Contact />. We may suspend
+        <p>You can stop using CrowdNote whenever you like, and ask us to delete your account at <Contact privacy />. We may suspend
           or close an account that breaks these terms or puts other people or the service at risk. Where it's reasonable, we'll
           tell you why first.</p>
       ),
