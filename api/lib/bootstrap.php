@@ -205,6 +205,14 @@ function require_user(): int
         respond(['status' => 0, 'message' => 'Not logged in'], 401);
     }
     start_session();
+    if (session_id() !== $_COOKIE[SESSION_NAME]) {
+        // The browser's session is gone (logged out, or replaced a moment ago by a login in a request
+        // running alongside this one). Strict mode just made a new, empty one: drop it and don't send
+        // its cookie, which would overwrite the fresh login cookie in this browser.
+        session_destroy();
+        header_remove('Set-Cookie');
+        respond(['status' => 0, 'message' => 'Not logged in'], 401);
+    }
     $id = $_SESSION['user_id'] ?? null;
     if (!is_int($id)) {
         respond(['status' => 0, 'message' => 'Not logged in'], 401);

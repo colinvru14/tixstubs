@@ -30,9 +30,13 @@ const sent = new Map<string, Promise<Finish | { error: string }>>();
 export function AuthCallback() {
   const { provider = '' } = useParams();
   const navigate = useNavigate();
-  const { refresh } = useAuth();
+  const { auth, refresh } = useAuth();
+  const checking = auth.status === 'loading';
 
   useEffect(() => {
+    // Wait for the app's first "who's logged in?" check. Sent alongside, it would carry the session
+    // cookie that finishing a sign-in replaces, and could undo the new login.
+    if (checking) return;
     const params = new URLSearchParams(window.location.search);
     const code = params.get('code');
     const name = PROVIDER_NAMES[provider as Provider] ?? 'that';
@@ -53,7 +57,7 @@ export function AuthCallback() {
       else if (result.status === 'link') navigate('/login', { replace: true, state: { link: { provider: result.provider, email: result.email } } });
       else navigate('/signup?finish=1', { replace: true, state: { social: { provider: result.provider, profile: result.profile } } });
     });
-  }, [provider, navigate, refresh]);
+  }, [provider, navigate, refresh, checking]);
 
   return (
     <div className="auth-callback" role="status">

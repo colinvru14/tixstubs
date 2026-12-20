@@ -6,10 +6,14 @@ source "$(dirname "$0")/lib.sh"
 ensure_config
 ensure_mysql
 ensure_db >/dev/null
+D=$(mktemp -d); pass=0; fail=0
+# The checks expect no Spotify, Google or Apple app on the main test server (they get mock ones further
+# down), so leave out any real ones set up for trying the app.
+(umask 077; grep -vE '^(spotify|google|apple)_' "$CROWDNOTE_CONFIG" > "$D/test.cnf")
+export CROWDNOTE_CONFIG="$D/test.cnf"
 TEST_PORT=8788
 start_api "$TEST_PORT"
 B="http://127.0.0.1:$TEST_PORT/api"
-D=$(mktemp -d); pass=0; fail=0
 J='Content-Type: application/json'
 req() { # jar method path [body] → prints "BODY CODE"
   local jar=$1 m=$2 p=$3 body=${4:-}
