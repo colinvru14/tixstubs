@@ -1,31 +1,182 @@
-footer {
+/* Site footer: brand and a line about the app, links to each section, back to top; a thin base line below. */
+.site-footer {
+  position: relative;
   width: 100%;
-  text-align: center;
-  background: rgba(15, 15, 35, 0.9);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-top: 1px solid rgba(114, 140, 233, 0.2);
-  padding: 24px 20px;
-  color: #b0b0b0;
-  margin-top: 40px;
+  margin-top: 56px;
+  color: #9aa0b8;
+  /* fades in from the page instead of starting as a hard band */
+  background: linear-gradient(180deg, rgba(10, 10, 26, 0) 0%, rgba(10, 10, 26, 0.55) 40%, rgba(8, 8, 22, 0.85) 100%);
 }
 
-footer h1 {
+/* a hairline that glows in the middle, like light catching the edge of the glass */
+.site-footer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(1336px, calc(100% - 64px));
+  height: 1px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, rgba(114, 140, 233, 0) 0%, rgba(140, 165, 255, 0.45) 50%, rgba(114, 140, 233, 0) 100%);
+}
+
+.footer-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) auto auto;
+  align-items: start;
+  gap: 48px;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 44px 32px 32px;
+}
+
+.footer-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #ffffff;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+}
+
+.footer-logo img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  transition: transform 0.3s ease;
+}
+
+.footer-logo:hover img {
+  transform: rotate(-12deg) scale(1.05);
+}
+
+.footer-brand p {
+  max-width: 340px;
+  margin: 14px 0 0;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.footer-links {
+  display: flex;
+  gap: 56px;
+}
+
+.footer-group h2 {
+  margin: 4px 0 14px;
+  white-space: nowrap;
+  color: #6f7591;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.footer-group ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer-group button,
+.footer-group a {
+  display: inline-block;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: #b7bdd6;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.footer-group button:hover,
+.footer-group a:hover {
+  color: #ffffff;
+}
+
+.footer-group button.active,
+.footer-group a.active {
+  color: #ffffff;
+  text-shadow: 0 1px 8px rgba(150, 175, 255, 0.55);
+}
+
+.footer-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px 10px 15px;
+  border-radius: 999px;
+  color: #c3cdf7;
   font-size: 0.9rem;
-  font-weight: 400;
-  color: #728ce9;
-  opacity: 0.7;
+  font-weight: 600;
+}
+
+.footer-base {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 18px 32px 28px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  color: #6f7591;
+  font-size: 0.82rem;
+}
+
+.footer-logo:focus-visible,
+.footer-group button:focus-visible,
+.footer-group a:focus-visible {
+  outline: 2px solid #728ce9;
+  outline-offset: 3px;
+  border-radius: 6px;
 }
 
 @media (max-width: 768px) {
-  footer {
-    padding: 20px 16px;
-    margin-top: 32px;
+  .site-footer {
+    margin-top: 40px;
   }
 
-  footer h1 {
-    font-size: 0.85rem;
+  .site-footer::before {
+    width: calc(100% - 32px);
+  }
+
+  .footer-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    padding: 32px 20px 24px;
+  }
+
+  .footer-links {
+    flex-wrap: wrap;
+    gap: 28px 40px;
+  }
+
+  .footer-top {
+    justify-self: start;
+  }
+
+  .footer-base {
+    flex-direction: column;
+    gap: 4px;
+    padding: 16px 20px calc(24px + env(safe-area-inset-bottom));
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .footer-logo img {
+    transition: none;
+  }
+}

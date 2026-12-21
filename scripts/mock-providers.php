@@ -1,0 +1,166 @@
+<?php
+/**
+ * Stand-ins for Spotify, Google and Apple, for the API tests and for trying those flows locally without
+ * real apps. Run with PHP's built-in server:
+ *   MOCK_APPLE_PUBLIC_KEY=/path/to/key.pub php -S 127.0.0.1:8789 scripts/mock-providers.php
+ * and point the config at it (see scripts/api-test.sh for the settings).
+ *
+ * Spotify: codes "good" (connects Mock Listener) and "stranger" (an account the Spotify app doesn't let
+ * in: 403). Refresh tokens: "ref-good" works; anything else has been revoked.
+ *
+ * Google and Apple: the sign-in pages say yes straight away, as the person named in the `mock_who`
+ * cookie on this host (set it with /set-who?who=...), "alex" by default. A code is that person and the
+ * nonce, so tests can also make one up: base64url({"who": "...", "nonce": "..."}). The person "dupe" has
+ * the email of an existing account (dupe@example.com), "unverified" an unconfirmed email, "nonce"
+ * gets the wrong nonce back. Apple's token endpoint checks the client secret's ES256 signature.
+ */
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+header('Content-Type: application/json');
+
+function out(int $code, array $data): void
+{
+    http_response_code($code);
+    echo json_encode($data);
+}
+
+function artist(string $name): array
+{
+    $slug = strtolower(preg_replace('/[^a-z0-9]+/i', '', $name));
+    return [
+        'name' => $name,
+        'images' => [['url' => "https://i.example.com/$slug-640.jpg", 'width' => 640], ['url' => "https://i.example.com/$slug-160.jpg", 'width' => 160]],
+        'external_urls' => ['spotify' => "https://open.spotify.com/artist/$slug"],
+    ];
+}
+
+$mockOrigin = 'http://' . $_SERVER['HTTP_HOST'];
+$b64 = fn (string $s) => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
+$unb64 = fn (string $s) => base64_decode(strtr($s, '-_', '+/'));
+
+if ($path === '/set-who') {
+    setcookie('mock_who', $_GET['who'] ?? 'alex', ['path' => '/']);
+    out(200, ['who' => $_GET['who'] ?? 'alex']);
+    return;
+}
+
+// Google and Apple sign-in pages
+if ($path === '/google/auth' || $path === '/apple/auth') {
+    $who = $_COOKIE['mock_who'] ?? 'alex';
+    $code = $b64(json_encode(['who' => $who, 'nonce' => $_GET['nonce'] ?? '']));
+    $back = $_GET['redirect_uri'] ?? '';
+    if ($path === '/google/auth') {
+        header('Location: ' . $back . '?' . http_build_query(['code' => $code, 'state' => $_GET['state'] ?? '']), true, 302);
+        return;
+    }
+    // Apple answers with a form that posts itself, and gives the name (first time only, in real life)
+    header('Content-Type: text/html');
+    $user = json_encode(['name' => ['firstName' => 'Sam', 'lastName' => 'Lee'], 'email' => "$who@privaterelay.example.com"]);
+    $field = fn ($n, $v) => '<input type="hidden" name="' . $n . '" value="' . htmlspecialchars($v) . '">';
+    echo '<form method="post" action="' . htmlspecialchars($back) . '">' . $field('code', $code) . $field('state', $_GET['state'] ?? '')
+        . $field('user', $user) . '</form><script>document.forms[0].submit()</script>';
+    return;
+}
+
+if ($path === '/google/token' || $path === '/apple/token') {
+    $apple = $path === '/apple/token';
+    $issuer = $mockOrigin . ($apple ? '/apple' : '/google');
+    $clientId = $apple ? 'com.example.crowdnote' : 'google-test-client';
+    if (($_POST['client_id'] ?? '') !== $clientId) {
+        out(401, ['error' => 'invalid_client']);
+        return;
+    }
+    if ($apple) {
+        // the client secret: an ES256 JWT from the team, for this Services ID, signed with the key
+        $parts = explode('.', $_POST['client_secret'] ?? '');
+        $claims = count($parts) === 3 ? json_decode($unb64($parts[1]), true) : null;
+        $sig = count($parts) === 3 ? $unb64($parts[2]) : '';
+        $ok = is_array($claims) && strlen($sig) === 64 && ($claims['iss'] ?? '') === 'TEAMID1234' && ($claims['sub'] ?? '') === $clientId
+            && ($claims['aud'] ?? '') === $issuer && ($claims['exp'] ?? 0) > time();
+        if ($ok) {
+            $int = function (string $n) { $n = ltrim($n, "\0"); if (ord($n[0] ?? "\0") & 0x80) { $n = "\0" . $n; } return "\x02" . chr(strlen($n)) . $n; };
+            $seq = $int(substr($sig, 0, 32)) . $int(substr($sig, 32));
+            $der = "\x30" . chr(strlen($seq)) . $seq;
+            $ok = openssl_verify("$parts[0].$parts[1]", $der, (string) file_get_contents(getenv('MOCK_APPLE_PUBLIC_KEY')), OPENSSL_ALGO_SHA256) === 1;
+        }
+        if (!$ok) {
+            out(400, ['error' => 'invalid_client']);
+            return;
+        }
+    } elseif (($_POST['client_secret'] ?? '') !== 'google-test-secret') {
+        out(401, ['error' => 'invalid_client']);
+        return;
+    }
+    $code = json_decode((string) $unb64($_POST['code'] ?? ''), true);
+    if (!is_array($code) || ($code['who'] ?? '') === 'bad') {
+        out(400, ['error' => 'invalid_grant']);
+        return;
+    }
+    $who = (string) $code['who'];
+    $claims = [
+        'iss' => $issuer, 'aud' => $clientId, 'sub' => ($apple ? 'apple-' : 'google-') . $who,
+        'exp' => time() + 600, 'iat' => time(),
+        'nonce' => $who === 'nonce' ? 'not-the-one' : $code['nonce'],
+        'email' => $who === 'dupe' ? 'Dupe@Example.com' : ($apple ? "$who@privaterelay.example.com" : "$who@example.com"),
+        'email_verified' => $who === 'unverified' ? false : ($apple ? 'true' : true),
+    ];
+    if (!$apple) {
+        $claims += ['given_name' => ucfirst($who), 'family_name' => 'Tester'];
+    }
+    $jwt = $b64('{"alg":"RS256"}') . '.' . $b64(json_encode($claims)) . '.' . $b64('not-checked');
+    out(200, ['access_token' => 'x', 'id_token' => $jwt, 'token_type' => 'Bearer', 'expires_in' => 3600]);
+    return;
+}
+
+// the consent page: says yes straight away and sends the browser back, as Spotify does
+if ($path === '/authorize') {
+    $back = $_GET['redirect_uri'] ?? '';
+    $sep = str_contains($back, '?') ? '&' : '?';
+    header('Location: ' . $back . $sep . http_build_query(['code' => 'good', 'state' => $_GET['state'] ?? '']), true, 302);
+    return;
+}
+
+if ($path === '/api/token') {
+    if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'Basic ' . base64_encode('test-client:test-secret')) {
+        out(400, ['error' => 'invalid_client']);
+        return;
+    }
+    $grant = $_POST['grant_type'] ?? '';
+    if ($grant === 'authorization_code' && in_array($_POST['code'] ?? '', ['good', 'stranger'], true)) {
+        $who = $_POST['code'];
+        out(200, ['access_token' => "tok-$who", 'refresh_token' => "ref-$who", 'expires_in' => 3600, 'token_type' => 'Bearer']);
+    } elseif ($grant === 'refresh_token' && ($_POST['refresh_token'] ?? '') === 'ref-good') {
+        out(200, ['access_token' => 'tok-good', 'expires_in' => 3600, 'token_type' => 'Bearer']);
+    } else {
+        out(400, ['error' => 'invalid_grant']);
+    }
+    return;
+}
+
+$token = preg_replace('/^Bearer\s+/', '', $_SERVER['HTTP_AUTHORIZATION'] ?? '');
+if ($token === 'tok-stranger') {
+    out(403, ['error' => ['status' => 403, 'message' => 'Check settings on developer.spotify.com/dashboard, the user may not be registered.']]);
+    return;
+}
+if ($token !== 'tok-good') {
+    out(401, ['error' => ['status' => 401, 'message' => 'The access token expired']]);
+    return;
+}
+
+$top = [
+    'short_term' => ['Arkells', 'The Beaches', 'Metric', 'A Band Ticketmaster Has Never Heard Of'],
+    'medium_term' => ['Muse', 'Arkells', 'Royal Blood'],
+    'long_term' => ['Coldplay', 'Muse'],
+];
+switch ($path) {
+    case '/v1/me':
+        out(200, ['id' => 'mocklistener', 'display_name' => 'Mock Listener']);
+        break;
+    case '/v1/me/top/artists':
+        out(200, ['items' => array_map('artist', $top[$_GET['time_range'] ?? 'medium_term'] ?? [])]);
+        break;
+    case '/v1/me/following':
+        out(200, ['artists' => ['items' => array_map('artist', ['Mother Mother', 'Arkells'])]]);
+        break;
+    default:
+        out(404, ['error' => ['status' => 404, 'message' => 'Not found']]);
+}

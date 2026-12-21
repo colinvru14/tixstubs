@@ -1,44 +1,31 @@
-import { useState } from "react";
 import './css/AddConcert.css';
 import { EventType, ConcertForm, FestivalForm } from "./components";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faMusic, faCalendarDays } from "@fortawesome/free-solid-svg-icons";
+import { ImportOrders } from "./components/ImportOrders";
+import { NavItem } from "../../../CrowdNote";
+import { daysFromToday } from "../EventTile";
 
-export function AddConcert() {
-  const [isHidden, setIsHidden] = useState<boolean>(false);
-  const [formType, setFormType] = useState<EventType>(EventType.Concert);
-  
-  const handleVisibility = (type: EventType) => {
-    setIsHidden(!isHidden);
-    setFormType(type);
-  }
+interface Props {
+  type: EventType;
+  onCancel: () => void;
+  /** Something was added: go to the list it belongs in. */
+  onDone: (list: NavItem) => void;
+  /** Switch to another kind of add screen (e.g. from a concert to importing a whole history). */
+  onSwitch: (type: EventType) => void;
+}
 
+/** The add-a-concert / add-a-festival / import screen, opened from the Add event button. */
+export function AddConcert({ type, onCancel, onDone, onSwitch }: Props) {
   return (
-    <>
-      {!isHidden && (
-        <div className="add-concert-container">
-          <h1 className="page-title">Create New Event</h1>
-          <p className="page-subtitle">Choose the type of event you'd like to add</p>
-          <div className="event-type-cards">
-            <div className="event-card concert-card" onClick={() => handleVisibility(EventType.Concert)}>
-              <div className="card-icon">
-                <FontAwesomeIcon icon={faMusic} size="3x" />
-              </div>
-              <h2>Add A Concert</h2>
-              <p>Add a concert you attended</p>
-            </div>
-            <div className="event-card festival-card" onClick={() => handleVisibility(EventType.Festival)}>
-              <div className="card-icon">
-                <FontAwesomeIcon icon={faCalendarDays} size="3x" />
-              </div>
-              <h2>Add A Festival</h2>
-              <p>Add a festival and pick the acts you saw</p>
-            </div>
-          </div>
-        </div>
+    <div className="add-event">
+      {type === EventType.Concert && (
+        <ConcertForm
+          onCancel={onCancel}
+          onImportHistory={() => onSwitch(EventType.Import)}
+          onDone={(date) => onDone((daysFromToday(date) ?? -1) >= 0 ? 'upcoming' : 'home')}
+        />
       )}
-
-      {isHidden && (formType === EventType.Concert ? <ConcertForm /> : <FestivalForm />)}
-    </>
+      {type === EventType.Festival && <FestivalForm onCancel={onCancel} onDone={() => onDone('festivals')} />}
+      {type === EventType.Import && <ImportOrders />}
+    </div>
   );
 }

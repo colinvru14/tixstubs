@@ -2,18 +2,27 @@ import './App.css';
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Login } from './Login';
 import { Dashboard } from './Dashboard';
+import { SpotifyCallback } from './Dashboard/components';
 import { Signup } from './Signup';
+import { LegalPage } from './Legal';
+import { AuthCallback } from './SignIn';
+import { AuthProvider, GuestOnly, RequireAuth } from './auth';
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
-        <Route path="*" element={<Dashboard />} />
-      </Routes>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
+          <Route path="/signup" element={<GuestOnly><Signup /></GuestOnly>} />
+          <Route path="/auth/:provider" element={<AuthCallback />} />
+          <Route path="/terms" element={<LegalPage doc="terms" />} />
+          <Route path="/privacy" element={<LegalPage doc="privacy" />} />
+          <Route path="/spotify/callback" element={<RequireAuth><SpotifyCallback /></RequireAuth>} />
+          <Route path="*" element={<RequireAuth><Dashboard /></RequireAuth>} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
 

@@ -1,0 +1,181 @@
+/* "Went with": the people on a shared stub, and adding friends. */
+.went-with-hint {
+  margin: 0 0 12px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #8f96b8;
+}
+
+.people-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 12px;
+  padding: 6px;
+  list-style: none;
+  border-radius: 20px;
+  background: var(--glass-raised);
+  box-shadow: var(--glass-raised-shadow);
+}
+
+.person {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 10px;
+  border-radius: 14px;
+}
+
+.person + .person {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.person.invited .avatar-bubble {
+  opacity: 0.5;
+  filter: saturate(0.4);
+}
+
+.person-rating {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+
+.person-rating-words {
+  font-size: 0.84rem;
+  color: #b9c3f0;
+}
+
+.person-note {
+  margin-top: 4px;
+  padding: 8px 12px;
+  border-radius: 4px 12px 12px 12px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: #d5dbf7;
+  background: rgba(6, 7, 16, 0.32);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  quotes: none;
+}
+
+.person-cancel {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: #8f96b8;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.person-cancel:hover,
+.person-cancel:focus-visible {
+  outline: none;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.add-friend {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 0.92rem;
+}
+
+.friend-search-bar {
+  display: flex;
+  gap: 10px;
+}
+
+.friend-search-bar .glass-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.friend-search-done {
+  flex: none;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.friend-results {
+  margin: 10px 0 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 18px;
+  background: var(--glass-raised);
+  box-shadow: var(--glass-raised-shadow);
+  animation: friend-results-in 0.25s var(--glass-ease, ease) both;
+}
+
+@keyframes friend-results-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.friend-results li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 12px;
+}
+
+.friend-results li + li {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.friend-results .friend-none {
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  color: #8f96b8;
+}
+
+.friend-invite {
+  flex: none;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.86rem;
+}
+
+.friend-message {
+  margin: 10px 2px 0;
+  font-size: 0.88rem;
+  color: #ff9a9a;
+}
+
+.friend-message.ok {
+  color: #9be2b4;
+}
+
+.people-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.people-loading span {
+  height: 52px;
+  border-radius: 16px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.04) 100%);
+  background-size: 200% 100%;
+  animation: tile-shimmer 1.4s ease-in-out infinite;
+}
+
+.friend-results .friend-request-row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 10px 12px;
+}

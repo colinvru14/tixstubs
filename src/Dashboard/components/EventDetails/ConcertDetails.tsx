@@ -1,211 +1,197 @@
-import { useEffect, useState } from "react";
-import { api } from "../../../api";
-import { Concert } from "../Home";
-import './css/EventDetails.css'
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faUserPlus } from "@fortawesome/free-solid-svg-icons";
+import { useEffect, useRef, useState } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faCalendarDays, faCamera, faCheck, faLocationDot, faStar } from '@fortawesome/free-solid-svg-icons';
+import { api } from '../../../api';
+import { Concert } from '../Home';
+import { daysFromToday } from '../EventTile';
+import { StarInput, ratingWords } from '../StarRating';
+import { Fact, SheetEmpty, SheetHero, SheetSection, longDate, splitVenue } from './EventSheet';
+import { Comments, WentWith, useStub } from './StubPanels';
+import { SetlistSection } from './Setlist';
+import { useEditEvent } from './editEvent';
+import './css/EventDetails.css';
 
 interface Props {
-  eventId: number;
+  concert: Concert;
+  /** Called with the concert after a change saved here (the rating), so the list can update. */
+  onChange?: (concert: Concert) => void;
+  /** Called once the concert is deleted. */
+  onDeleted?: () => void;
 }
 
-interface Song {
-  name: string;
-  tape: boolean;
-  cover: any;
-  info: string;
-}
+export function ConcertDetails({ concert, onChange, onDeleted }: Props) {
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const edit = useEditEvent();
+  const { stub, reload: reloadStub, failed: stubFailed } = useStub(concert.id);
 
-export function ConcertDetails({ eventId }: Props) {
-  /**
-   * Variables
-   */
-  const [concert, setConcert] = useState<Concert>();
-  const [setlist, setSetlist] = useState<Song[] | undefined>([]);
-  const [isEditing, setIsEditing] = useState<boolean>(false);
-  const [artist, setArtist] = useState<string>();
-  const [date, setDate] = useState<string>();
-  const [location, setLocation] = useState<string>();
-  const [coverImg, setCoverImg] = useState<string>();
+  const upcoming = (daysFromToday(concert.date) ?? -1) >= 0;
+  const [venue, city] = splitVenue(concert.location);
 
-  /**
-   * UseEffect Hooks
-   */
-  useEffect(() => {
-    getConcerts();
-    setArtist(concert?.artist);
-    console.log("artist", artist);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (concert) {
-      fetchSetlist();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [concert]);
-
-  /**
-   * getConcerts()
-   * Used to get the concert details from the given id
-   */
-  const getConcerts = () => {
+  const remove = () => {
+    setBusy(true);
     api
-      .get<Concert>('concert/', { params: { id: eventId } })
-      .then((response) => {
-        setConcert(response.data);
-      })
+      .delete('concert/', { params: { id: concert.id } })
+      .then(() => onDeleted?.())
       .catch((error) => {
         console.error(error);
-      });
-  };
-
-  const dateTime = new Date(concert?.date ?? '');
-  const formattedDate = dateTime.toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC'
-  });
-
-  /**
-   * fetchSetlist()
-   * Gets the setlist for this concert from setlist.fm, through our API (which holds the API key)
-   */
-  const fetchSetlist = async () => {
-    await api.get<{ songs: Song[] }>('setlist/', { params: { artist: concert?.artist, date: concert?.date } })
-      .then(response => {
-        setSetlist(response.data.songs);
-      })
-      .catch(error => {
-        console.error(error);
-        setSetlist(undefined)
-      });
-  };
-
-  /**
-   * deleteConcert()
-   * deletes the given concert
-   * @param event 
-   */
-  const deleteConcert = (event: any) => {
-    event.preventDefault();
-
-    api
-      .delete('concert/', { params: { id: eventId } })
-      .then(() => {
-        window.location.reload();
-      })
-      .catch((error) => {
-        console.error(error);
+        setBusy(false);
         alert("Couldn't delete this concert. Please try again.");
       });
-  }
+  };
 
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const fieldName = event.target.name;
-    const fieldValue = event.target.value;
+  return (
+    <div className="event-sheet">
+      <SheetHero
+        title={concert.artist}
+        sharedWith={concert.shared_with}
+        coverImg={concert.cover_img}
+        date={concert.date}
+        kicker={upcoming ? 'Upcoming show' : 'Concert'}
+        rating={concert.rating}
+      />
 
-    switch(fieldName){
-      case "artist":
-        setArtist(fieldValue);
-        break;
-      case "date":
-        setDate(fieldValue);
-        break;
-      case "location":
-        setLocation(fieldValue);
-        break;
-      case "cover_img":
-        setCoverImg(fieldValue);
-        break;
-    }
-  }
+      <div className="sheet-body">
+        <div className="sheet-facts">
+          <Fact icon={<FontAwesomeIcon icon={faCalendarDays} />} label="Date" value={longDate(concert.date)} />
+          <Fact icon={<FontAwesomeIcon icon={faLocationDot} />} label="Venue" value={venue} detail={city} />
+        </div>
 
-  const handleSubmit = (event: any) => {
-    event.preventDefault();
+        {upcoming ? (
+          <SheetSection title="Your rating">
+            <SheetEmpty icon={<FontAwesomeIcon icon={faStar} />}>You can rate it after the show.</SheetEmpty>
+          </SheetSection>
+        ) : (
+          <RatingCard concert={concert} onChange={onChange} />
+        )}
 
-    const inputs = {
-      artist: artist ?? concert?.artist,
-      date: date ?? concert?.date,
-      location: location ?? concert?.location,
-      cover_img: coverImg ?? concert?.cover_img,
-    }
+        <WentWith concert={concert} stub={stub} failed={stubFailed} reload={reloadStub} upcoming={upcoming} />
 
-    api.post('concert/', inputs, { params: { id: eventId } })
-      .then(() => {
-        window.location.reload();
+        <SetlistSection artist={concert.artist} date={concert.date} />
+
+        <SheetSection title="Photos & videos">
+          <SheetEmpty icon={<FontAwesomeIcon icon={faCamera} />}>
+            {stub?.stub_id ? 'Soon you’ll be able to share photos and videos here with everyone on this stub.' : 'Photos and videos are coming soon.'}
+          </SheetEmpty>
+        </SheetSection>
+
+        <Comments concertId={concert.id} stub={stub} reload={reloadStub} />
+      </div>
+
+      <footer className={`sheet-actions${confirmingDelete ? ' confirming' : ''}`}>
+        {confirmingDelete ? (
+          <>
+            <span className="sheet-confirm">Delete this concert?</span>
+            <button type="button" className="glass" onClick={() => setConfirmingDelete(false)} disabled={busy}>Cancel</button>
+            <button type="button" className="glass glass-danger" onClick={remove} disabled={busy}>
+              {busy ? 'Deleting…' : 'Delete'}
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="glass glass-danger sheet-delete" onClick={() => setConfirmingDelete(true)}>Delete</button>
+            {edit && (
+              <button type="button" className="glass glass-primary" onClick={() => edit({ kind: 'concert', concert })}>Edit</button>
+            )}
+          </>
+        )}
+      </footer>
+    </div>
+  );
+}
+
+type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+
+/**
+ * Rate the show: stars save as soon as you pick them; the note saves with its button (or
+ * Cmd/Ctrl+Enter), and also goes along whenever the stars change.
+ */
+function RatingCard({ concert, onChange }: { concert: Concert; onChange?: (concert: Concert) => void }) {
+  const [rating, setRating] = useState<number | null>(concert.rating);
+  const [note, setNote] = useState(concert.rating_note ?? '');
+  const [state, setState] = useState<SaveState>('idle');
+  const timer = useRef<number>();
+  const latest = useRef(0); // only the newest save's answer counts
+  const noteChanged = rating !== null && note.trim() !== (concert.rating_note ?? '');
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const save = (nextRating: number | null, nextNote: string) => {
+    const request = ++latest.current;
+    setState('saving');
+    api
+      .post<{ rating: number | null; note: string }>('rating/', { rating: nextRating, note: nextNote }, { params: { id: concert.id } })
+      .then(({ data }) => {
+        if (request !== latest.current) return;
+        setState('saved');
+        onChange?.({ ...concert, rating: data.rating, rating_note: data.note });
       })
       .catch((error) => {
         console.error(error);
-        alert(error.response?.data?.message ?? "Couldn't save your changes. Please try again.");
+        if (request === latest.current) setState('error');
       });
   };
 
-  /**
-   * concertDetails()
-   * Displays info or form based on whether editing mode is enabled
-   */
-  const concertDetails = (() => {
-    return isEditing ? (
-      <form onSubmit={handleSubmit}>
-        <label>Artist Name:</label>
-        <input type="text" name="artist" defaultValue={concert?.artist} onChange={handleChange}/><br />
-        
-        <label>Concert Date:</label>
-        <input type="date" name="date" defaultValue={concert?.date} onChange={handleChange}/><br />
+  // a short wait, so sliding or arrowing across the stars saves once at the end
+  const pick = (value: number) => {
+    setRating(value);
+    setState('saving');
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => save(value, note), 350);
+  };
 
-        <label>Concert Location:</label>
-        <input type="text" name="location" defaultValue={concert?.location} onChange={handleChange}/><br />
-
-        <label>Cover Image:</label>
-        <input type="url" name="cover_img" defaultValue={concert?.cover_img} onChange={handleChange}/><br />
-
-        <input type="submit" value="Save Changes" className="btn edit-btn" />
-        <button className="btn discard-btn" onClick={() => setIsEditing(false)}>Discard Changes</button>
-
-      </form>
-    ) : (
-      <>
-        <h1>{concert?.artist} <FontAwesomeIcon icon={faUserPlus} className="add-people"/></h1>
-        <h2>{formattedDate}</h2>
-        <h2>{concert?.location}</h2>
-      </>
-    )
-  })();
+  const clear = () => {
+    window.clearTimeout(timer.current);
+    setRating(null);
+    setNote('');
+    save(null, '');
+  };
 
   return (
-    <div className="event-details">
-      <div className="header">
-        <div className="image-container">
-          <img
-            src={concert?.cover_img}
-            alt="cover"
-            className="cover-image"
-          />
+    <SheetSection title="Your rating">
+      <div className="rating-card">
+        <div className="rating-top">
+          <StarInput value={rating} onChange={pick} />
+          <div className="rating-readout" aria-live="polite">
+            {rating === null ? (
+              <span className="rating-hint">Tap a star · left half for ½</span>
+            ) : (
+              <>
+                <span className="rating-number">{rating}</span>
+                <span className="rating-words">{ratingWords(rating)}</span>
+              </>
+            )}
+          </div>
+        </div>
+        <textarea
+          className="rating-note glass-input"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && noteChanged) save(rating, note);
+          }}
+          placeholder={rating === null ? 'Pick your stars first, then add a note' : 'What made it? The opener, the crowd, that encore…'}
+          disabled={rating === null}
+          maxLength={1000}
+          rows={3}
+          aria-label="A note about your rating"
+        />
+        <div className="rating-foot">
+          <span className={`rating-status ${state}`} role="status">
+            {state === 'saving' && 'Saving…'}
+            {state === 'saved' && !noteChanged && <><FontAwesomeIcon icon={faCheck} /> Saved</>}
+            {state === 'error' && "Couldn't save. Try again."}
+          </span>
+          {rating !== null && (
+            <button type="button" className="rating-clear" onClick={clear}>Remove rating</button>
+          )}
+          {noteChanged && (
+            <button type="button" className="glass glass-primary rating-save" onClick={() => save(rating, note)}>
+              Save note
+            </button>
+          )}
         </div>
       </div>
-      <div className="details">
-        {concertDetails}
-        <br />
-        <h3>Setlist</h3>
-        {(setlist?.length ?? 0) > 0 ? 
-          <ol>
-            {
-              setlist?.map((song) => <li>{song.name} {song.info ? <span style={{color: '#ABABAB'}}>({song.info})</span> : null}</li>)
-            }
-          </ol> 
-          : 
-          <p>No setlist added yet...</p>
-        }
-        <br />
-        <h3>Photos</h3>
-        <br />
-        <h3>People you went with</h3>
-        <br /><br />
-        <input type="submit" value="Delete" className="btn delete-btn" onClick={deleteConcert} />
-        {!isEditing && <button className="btn edit-btn" onClick={() => setIsEditing(!isEditing)}>Edit</button>}
-      </div>
-    </div>
+    </SheetSection>
   );
 }

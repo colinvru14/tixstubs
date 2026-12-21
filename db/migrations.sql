@@ -1,0 +1,186 @@
+-- Brings an existing CrowdNote database up to date with db/schema.sql. Safe to re-run: each step
+-- checks first and does nothing if it's already applied. Runs on every `npm run dev` (dev database)
+-- and on every deploy before the new code is uploaded (production, see .github/workflows/deploy.yml).
+-- MySQL has no "ADD COLUMN IF NOT EXISTS", hence the information_schema check.
+
+-- 2026-12: concerts.shared_with, the other headliners of a shared bill.
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE concerts ADD COLUMN shared_with varchar(500) NOT NULL DEFAULT \'\' AFTER artist',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'concerts' AND COLUMN_NAME = 'shared_with');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+-- 2026-12: concerts.rating (0-5 in half stars, NULL = not rated) and concerts.rating_note.
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE concerts ADD COLUMN rating decimal(2,1) DEFAULT NULL AFTER cover_img',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'concerts' AND COLUMN_NAME = 'rating');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE concerts ADD COLUMN rating_note varchar(1000) NOT NULL DEFAULT \'\' AFTER rating',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'concerts' AND COLUMN_NAME = 'rating_note');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+-- 2026-12: shared stubs. concerts.stub_id links the copies of friends who went together.
+-- A concert shared by friends who went together. The people on it are the concert rows pointing here
+-- (each keeps their own copy, with their own rating); comments (and later photos) belong to the stub.
+CREATE TABLE IF NOT EXISTS `stubs` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `created_by` int NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Someone on a stub adding a friend: the friend accepts (and gets the concert) or declines.
+CREATE TABLE IF NOT EXISTS `stub_invites` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `stub_id` int NOT NULL,
+  `concert_id` int NOT NULL COMMENT 'the inviter''s concert, copied for the friend on accepting',
+  `from_user` int NOT NULL,
+  `to_user` int NOT NULL,
+  `status` enum('pending','accepted','declined','cancelled') NOT NULL DEFAULT 'pending',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `responded_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `to_user` (`to_user`, `status`),
+  KEY `stub_id` (`stub_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `stub_comments` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `stub_id` int NOT NULL,
+  `user_id` int NOT NULL,
+  `body` varchar(2000) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `stub_id` (`stub_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE concerts ADD COLUMN stub_id int DEFAULT NULL AFTER rating_note, ADD KEY stub_id (stub_id)',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'concerts' AND COLUMN_NAME = 'stub_id');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+-- 2026-12: friends.
+-- Friends: a request from one person to another; accepted means they're friends (either direction).
+-- Only friends can find each other in search and add each other to shows.
+CREATE TABLE IF NOT EXISTS `friendships` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `from_user` int NOT NULL,
+  `to_user` int NOT NULL,
+  `status` enum('pending','accepted','declined','cancelled','removed') NOT NULL DEFAULT 'pending',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `responded_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `from_user` (`from_user`, `status`),
+  KEY `to_user` (`to_user`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: the feed. concerts.rated_at orders it; rating_comments are friends' replies to a rating.
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE concerts ADD COLUMN rated_at datetime DEFAULT NULL AFTER stub_id',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'concerts' AND COLUMN_NAME = 'rated_at');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+-- Friends talking about someone's rating of a show, in the feed.
+CREATE TABLE IF NOT EXISTS `rating_comments` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `concert_id` int NOT NULL COMMENT 'the rated concert row: its owner and their friends can comment',
+  `user_id` int NOT NULL,
+  `body` varchar(2000) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `concert_id` (`concert_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: Discover, shows near you picked for your taste.
+-- Where you go to shows. Rounded to about a kilometre: the city, not the house.
+CREATE TABLE IF NOT EXISTS `user_areas` (
+  `user_id` int NOT NULL,
+  `label` varchar(120) NOT NULL COMMENT 'e.g. "Toronto, ON"',
+  `lat` decimal(5,2) NOT NULL,
+  `lng` decimal(6,2) NOT NULL,
+  `radius_km` smallint NOT NULL DEFAULT 50,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A connected Spotify account. Only read access to top and followed artists is asked for.
+CREATE TABLE IF NOT EXISTS `spotify_links` (
+  `user_id` int NOT NULL,
+  `spotify_id` varchar(64) NOT NULL,
+  `display_name` varchar(200) NOT NULL DEFAULT '',
+  `access_token` varchar(1000) NOT NULL DEFAULT '',
+  `refresh_token` varchar(1000) NOT NULL DEFAULT '',
+  `expires_at` datetime DEFAULT NULL COMMENT 'UTC, when access_token runs out',
+  `connected_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `synced_at` datetime DEFAULT NULL COMMENT 'UTC, when spotify_artists was last read from Spotify',
+  `broken` tinyint NOT NULL DEFAULT 0 COMMENT '1 once Spotify stops accepting the tokens: connect again',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The artists someone listens to on Spotify, as last read; weight says how much.
+CREATE TABLE IF NOT EXISTS `spotify_artists` (
+  `user_id` int NOT NULL,
+  `artist_key` varchar(200) NOT NULL COMMENT 'artist_key(name): "The Beatles" and "beatles" are the same',
+  `name` varchar(300) NOT NULL,
+  `weight` float NOT NULL,
+  `top_rank` smallint DEFAULT NULL COMMENT 'best place in their top artists (1 = most played); NULL if only followed',
+  `follows` tinyint NOT NULL DEFAULT 0,
+  `image` varchar(500) NOT NULL DEFAULT '',
+  `url` varchar(300) NOT NULL DEFAULT '' COMMENT 'the artist on Spotify',
+  PRIMARY KEY (`user_id`, `artist_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Artist name -> Ticketmaster artist and genre, so each name is looked up once a month at most.
+CREATE TABLE IF NOT EXISTS `tm_artists` (
+  `artist_key` varchar(200) NOT NULL,
+  `tm_id` varchar(40) DEFAULT NULL COMMENT 'NULL: Ticketmaster has no artist by that name',
+  `name` varchar(300) NOT NULL DEFAULT '',
+  `genre_id` varchar(40) NOT NULL DEFAULT '',
+  `genre` varchar(100) NOT NULL DEFAULT '',
+  `subgenre_id` varchar(40) NOT NULL DEFAULT '',
+  `subgenre` varchar(100) NOT NULL DEFAULT '',
+  `checked_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`artist_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Someone's Discover page as last worked out (it takes several Ticketmaster searches), kept for hours.
+CREATE TABLE IF NOT EXISTS `discover_cache` (
+  `user_id` int NOT NULL,
+  `built_at` datetime NOT NULL COMMENT 'UTC',
+  `payload` mediumtext NOT NULL,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: signing in with Google or Apple. One row per way someone can sign in besides a password.
+CREATE TABLE IF NOT EXISTS `user_identities` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
+  `provider` enum('google','apple') NOT NULL,
+  `subject` varchar(255) NOT NULL COMMENT 'the provider''s own id for the person (the ID token''s sub)',
+  `email` varchar(100) NOT NULL DEFAULT '' COMMENT 'as the provider gave it (Apple''s may be a private relay address)',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `provider_subject` (`provider`, `subject`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

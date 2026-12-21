@@ -1,90 +1,93 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import './css/Home.css';
-import { api } from '../../../api';
 import { Concert } from '.';
-import { ConcertDetails } from '../EventDetails';
+import { ConcertDetails, EventModal } from '../EventDetails';
+import { EventTile, TileGrid, TileGridSkeleton, daysFromToday, invalidateList, useEventList } from '../EventTile';
 
 interface Props {
   upcoming: boolean;
-  fname: string;
+  /** Open this concert's pop-up straight away (coming back from editing it). */
+  openId?: number | null;
 }
 
-export function Home(props: Props) {
-  const [concerts, setConcerts] = useState<Concert[]>([]);
-  const [selectedCard, setSelectedCard] = useState<number | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-
-  useEffect(() => {
-    getConcerts();
-  }, []);
-
-  const getConcerts = () => {
-    api.get<Concert[]>('concerts/')
-      .then((response) => {
-        setConcerts(response.data);
-      })
-      .catch((error) => {
-        console.error(error);
-      });
-  };
+export function Home({ upcoming, openId = null }: Props) {
+  const { items: concerts, setItems: setConcerts, error } = useEventList<Concert>('concerts/', (c) => c.cover_img);
+  const [selectedCard, setSelectedCard] = useState<number | null>(openId);
+  const [isModalOpen, setIsModalOpen] = useState(openId !== null);
 
   const handleCardClick = (id: number) => {
     setSelectedCard(id);
     setIsModalOpen(true);
   };
 
+  // e.g. a new rating: the tile behind the pop-up updates straight away
+  const updateConcert = (changed: Concert) =>
+    setConcerts((list) => list.map((c) => (c.id === changed.id ? changed : c)));
+
   const closeModal = () => {
     setIsModalOpen(false);
   };
 
-  const renderCards = () => {
-    const today = new Date();
-
-    return concerts.map((concert) => {
-      const dateTime = new Date(concert.date);
-      const formattedDate = dateTime.toLocaleDateString('en-US', {
-        month: 'long',
-        day: 'numeric',
-        year: 'numeric',
-        timeZone: 'UTC'
-      });
-
-      const isUpcoming = props.upcoming ? dateTime >= today : dateTime < today;
-
-      return isUpcoming ? (
-        <div
-          className={`card ${selectedCard === concert.id ? 'selected' : ''}`}
-          style={{ backgroundImage: `url(${concert.cover_img})` }}
-          key={concert.id}
-          onClick={() => handleCardClick(concert.id)}
-        >
-          <div className='card-content'>
-            <h1>{concert.artist}</h1>
-            <h4>
-              <time dateTime={concert.date}>{formattedDate}</time>
-            </h4>
-            <h4>{concert.location}</h4>
-          </div>
-        </div>
-      ) : null;
-    });
+  const removeConcert = (id: number) => {
+    setIsModalOpen(false);
+    setConcerts((list) => list.filter((c) => c.id !== id));
+    invalidateList('concerts/');
   };
+
+  // Upcoming: today onwards, soonest first. Past: most recent first.
+  const shown = (concerts ?? [])
+    .filter((c) => {
+      const days = daysFromToday(c.date) ?? -1;
+      return upcoming ? days >= 0 : days < 0;
+    })
+    .sort((a, b) => (upcoming ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)));
+
+  const selected = concerts?.find((c) => c.id === selectedCard);
+
+  if (error) {
+    return <div className="empty-state"><strong>Couldn't load your shows</strong>Check your connection and refresh the page.</div>;
+  }
+  if (concerts === null) {
+    return <TileGridSkeleton />;
+  }
 
   return (
     <>
       <section>
-        <h1 id="greeting">Welcome back, {props.fname}</h1>
-        {renderCards()}
-      </section>
-      {isModalOpen && (
-        <div className="modal" onClick={closeModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <span className="modal-close" onClick={closeModal}>
-              &times;
-            </span>
-            <ConcertDetails eventId={selectedCard ?? 0} />
-          </div>
+        <div className="section-head">
+          <h2>{upcoming ? 'Upcoming shows' : 'Past shows'}</h2>
+          <span className="count">{shown.length}</span>
         </div>
+        {shown.length === 0 ? (
+          <div className="empty-state">
+            <strong>{upcoming ? 'No upcoming shows yet' : 'No shows yet'}</strong>
+            {upcoming
+              ? 'Got tickets? Use Add event to add the concert.'
+              : 'Use Add event to add a concert you\u2019ve been to.'}
+          </div>
+        ) : (
+          <TileGrid>
+            {shown.map((concert) => (
+              <EventTile
+                key={concert.id}
+                title={concert.artist}
+                sharedWith={concert.shared_with}
+                location={concert.location}
+                coverImg={concert.cover_img}
+                start={concert.date}
+                rating={concert.rating}
+                friends={concert.friends}
+                selected={selectedCard === concert.id && isModalOpen}
+                onClick={() => handleCardClick(concert.id)}
+              />
+            ))}
+          </TileGrid>
+        )}
+      </section>
+      {isModalOpen && selected && (
+        <EventModal label={selected.artist} onClose={closeModal}>
+          <ConcertDetails concert={selected} onChange={updateConcert} onDeleted={() => removeConcert(selected.id)} />
+        </EventModal>
       )}
     </>
   );

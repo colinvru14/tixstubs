@@ -1,133 +1,330 @@
-.container {
-    width: 100%;
-    padding: 16px 20px;
-    box-sizing: border-box;
-    display: flex;
-    justify-content: center;
-    position: sticky;
-    top: 0;
-    z-index: 1000;
+/* Top bar: brand on the left, pill tab switcher in the middle, account on the right. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 20px 32px;
+  box-sizing: border-box;
 }
 
-.navbar {
-    width: auto;
-    max-width: 90%;
-    margin: 0 auto;
-    background: rgba(30, 30, 50, 0.98);
-    padding: 12px 32px;
-    border-radius: 50px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(114, 140, 233, 0.1);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+/* a soft fade behind the sticky bar so tiles scrolling under it don't clash */
+.topbar::before {
+  content: '';
+  position: absolute;
+  /* out to the edges of the window (the bar itself is at most 1400px wide) */
+  inset: 0 calc(50% - 50vw);
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(15, 15, 35, 0.92) 0%, rgba(15, 15, 35, 0.6) 70%, rgba(15, 15, 35, 0) 100%);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  -webkit-mask: linear-gradient(180deg, #000 60%, transparent);
+  mask: linear-gradient(180deg, #000 60%, transparent);
+  pointer-events: none;
 }
 
-.container ul {
-    color: #e0e0e0;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 0;
-    margin: 0;
-    list-style: none;
-    gap: 8px;
-    flex-wrap: wrap;
+.brand {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #ffffff;
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  cursor: pointer;
 }
 
-.container li {
-    padding: 10px 20px;
-    font-size: 0.95rem;
-    font-weight: 600;
-    transition: all 0.3s ease;
-    display: flex;
-    align-items: center;
-    border-radius: 10px;
-    cursor: pointer;
-    color: #b0b0b0;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+.brand img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  transition: transform 0.3s ease;
 }
 
-.container li:hover {
-    background: rgba(114, 140, 233, 0.15);
-    color: #728ce9;
-    transform: translateY(-2px);
+.brand:hover img {
+  transform: rotate(-12deg) scale(1.05);
 }
 
-.container img {
-    width: 40px;
-    height: 40px;
-    object-fit: contain;
-    margin-right: 16px;
-    cursor: pointer;
-    transition: transform 0.3s ease;
+/* The tab switcher: a sunken groove (.glass-track) with one glass bubble that slides to the active tab. */
+.tabs {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
 }
 
-.container img:hover {
-    transform: scale(1.1);
+.tab-bubble {
+  position: absolute;
+  z-index: 0;
+  top: 5px;
+  bottom: 5px;
+  left: var(--bubble-left, 5px);
+  right: var(--bubble-right, 5px);
+  border-radius: 999px;
+  background: var(--glass-primary);
+  box-shadow: var(--glass-primary-shadow);
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: center;
 }
 
-.container li:has(svg) {
-    background: linear-gradient(135deg, #728ce9 0%, #5a6fd8 100%);
-    color: #ffffff;
-    padding: 10px 16px;
-    box-shadow: 0 4px 12px rgba(114, 140, 233, 0.3);
+/*
+ * The edge moving towards the new tab darts ahead; the other lets go a beat later and catches up,
+ * so the bubble stretches across like a drop. Neither edge overshoots (that would push it out of the
+ * groove on long moves); the wobble as it lands is the squash in Navbar.tsx.
+ */
+.tabs.bubble-ready .tab-bubble {
+  transition: left 0.5s var(--glass-ease), right 0.5s var(--glass-ease), opacity 0.2s ease;
 }
 
-.container li:has(svg):hover {
-    background: linear-gradient(135deg, #5a6fd8 0%, #4a5fc8 100%);
-    transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(114, 140, 233, 0.4);
+.tabs.bubble-ready[data-dir="right"] .tab-bubble {
+  transition: right 0.38s cubic-bezier(0.16, 1, 0.3, 1), left 0.62s cubic-bezier(0.65, 0, 0.25, 1) 0.06s, opacity 0.2s ease;
 }
 
-.container li.active {
-    background: rgba(114, 140, 233, 0.2);
-    color: #728ce9;
-    border: 1px solid rgba(114, 140, 233, 0.3);
+.tabs.bubble-ready[data-dir="left"] .tab-bubble {
+  transition: left 0.38s cubic-bezier(0.16, 1, 0.3, 1), right 0.62s cubic-bezier(0.65, 0, 0.25, 1) 0.06s, opacity 0.2s ease;
 }
 
-.container li.active:has(svg) {
-    background: linear-gradient(135deg, #728ce9 0%, #5a6fd8 100%);
-    border: none;
-    box-shadow: 0 4px 12px rgba(114, 140, 233, 0.4);
+.tab {
+  position: relative;
+  z-index: 1;
+  padding: 10px 24px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #9da3bd;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.3s ease, text-shadow 0.3s ease, transform 0.35s var(--glass-spring);
+}
+
+.tab:hover {
+  color: #ffffff;
+}
+
+.tab:active {
+  transform: scale(0.95);
+}
+
+.tab.active {
+  color: #ffffff;
+  text-shadow: 0 1px 8px rgba(150, 175, 255, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabs.bubble-ready .tab-bubble,
+  .tabs.bubble-ready[data-dir] .tab-bubble {
+    transition: none;
+  }
+}
+
+.tab:focus-visible,
+.brand:focus-visible {
+  outline: 2px solid #728ce9;
+  outline-offset: 3px;
+}
+
+/* ---- account ---- */
+.topbar-end {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.account {
+  position: relative;
+}
+
+/* Friends: a glass pill with a count bubble that pops in when something new arrives */
+.friends-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  font-weight: 650;
+  color: #dfe5ff;
+}
+
+.friends-button.active {
+  background: var(--glass-primary);
+  box-shadow: var(--glass-primary-shadow);
+  color: #ffffff;
+}
+
+.friends-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #ffffff;
+  background: linear-gradient(180deg, #ff7a8a, #e5405a);
+  box-shadow: 0 0 0 2px rgba(15, 15, 35, 0.95), 0 4px 10px rgba(229, 64, 90, 0.45);
+  animation: friends-badge-pop 0.5s var(--glass-spring) both;
+}
+
+@keyframes friends-badge-pop {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+
+/* .glass bubble; the initials glow faintly */
+.avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #dfe5ff;
+  text-shadow: 0 0 10px rgba(150, 175, 255, 0.5);
+}
+
+/* Popup menus (account menu and the Add event menu) */
+.menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 1100;
+  min-width: 220px;
+  padding: 8px;
+  border-radius: 18px;
+  background: rgba(26, 26, 46, 0.96);
+  border: 1px solid rgba(114, 140, 233, 0.2);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  animation: menuIn 0.18s ease;
+  text-align: left;
+}
+
+@keyframes menuIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.account-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.account-who strong {
+  color: #ffffff;
+  font-size: 0.95rem;
+}
+
+.account-who span {
+  color: #8a8fa8;
+  font-size: 0.85rem;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: #e0e0e0;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+/* the item under the pointer rises as a glass bubble */
+.menu-item {
+  transition: background 0.2s ease, box-shadow 0.25s var(--glass-ease), transform 0.35s var(--glass-spring);
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  outline: none;
+  background: var(--glass-raised-hover);
+  box-shadow: var(--glass-raised-shadow);
+}
+
+.menu-item:active {
+  transform: scale(0.97);
+  box-shadow: var(--glass-pressed-shadow);
 }
 
 @media (max-width: 768px) {
-    .container {
-        padding: 12px 16px;
-    }
+  .topbar {
+    grid-template-columns: 1fr auto;
+    padding: 14px 16px;
+    row-gap: 12px;
+  }
 
-    .navbar {
-        max-width: 95%;
-        padding: 10px 20px;
-        border-radius: 40px;
-    }
+  .tabs {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+  }
 
-    .container ul {
-        gap: 4px;
-    }
+  .tab {
+    padding: 9px 15px;
+    font-size: 0.9rem;
+  }
 
-    .container li {
-        padding: 8px 12px;
-        font-size: 0.85rem;
-    }
+  .friends-button {
+    width: 46px;
+    padding: 0;
+    justify-content: center;
+  }
 
-    .container img {
-        width: 32px;
-        height: 32px;
-        margin-right: 8px;
-    }
+  .friends-label {
+    display: none;
+  }
 }
 
+/* five tabs on a phone: the bar spans the screen and the tabs share it */
 @media (max-width: 480px) {
-    .container li {
-        padding: 6px 10px;
-        font-size: 0.75rem;
-    }
+  .tabs {
+    justify-self: stretch;
+  }
 
-    .container img {
-        width: 28px;
-        height: 28px;
-        margin-right: 4px;
-    }
+  .tab {
+    flex: 1 1 auto;
+    padding: 9px 4px;
+    font-size: 0.84rem;
+  }
 }
-

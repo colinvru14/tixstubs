@@ -1,0 +1,215 @@
+.import-orders {
+  width: 100%;
+  max-width: 900px;
+  padding: 0 0 40px;
+  box-sizing: border-box;
+  color: #e0e0e0;
+}
+
+.import-orders button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.import-orders-link {
+  background: none;
+  border: none;
+  color: #a9b9f5;
+  font-size: 0.95rem;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.import-orders-select button {
+  padding: 7px 15px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+}
+
+.import-orders-start {
+  padding: 30px 34px;
+}
+
+.import-orders-start ol {
+  margin: 0 0 28px;
+  padding-left: 1.3em;
+  line-height: 1.7;
+}
+
+.import-orders-start ul {
+  margin: 4px 0 8px;
+  padding-left: 1.2em;
+  color: #c8d2f8;
+}
+
+.import-orders kbd {
+  font-family: inherit;
+  font-size: 0.85em;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--glass-raised);
+  box-shadow: var(--glass-raised-shadow);
+}
+
+.import-orders-file input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.import-orders-file span,
+.import-orders-primary {
+  display: inline-block;
+  min-width: 150px;
+  padding: 15px 28px;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.import-orders-file input:focus-visible + span {
+  outline: 3px solid #a9b9f5;
+  outline-offset: 2px;
+}
+
+.import-orders-link {
+  display: block;
+  margin-top: 24px;
+}
+
+.import-orders-paste textarea {
+  margin: 12px 0;
+  font-size: 0.95rem;
+}
+
+.import-orders-fineprint {
+  margin: 28px 0 0;
+  font-size: 0.85rem;
+  color: #8b93a7;
+}
+
+.import-orders-error {
+  margin: 14px 0 0;
+  color: #f59a9a;
+}
+
+.import-orders-status,
+.import-orders-summary {
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+.import-orders-select {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 16px;
+  color: #8b93a7;
+}
+
+.import-orders-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.import-orders-list label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--glass-sunken);
+  box-shadow: var(--glass-sunken-shadow);
+  cursor: pointer;
+  opacity: 0.62;
+  transition: opacity 0.2s ease, box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.import-orders-list li.checked label {
+  opacity: 1;
+  background: var(--glass-raised);
+  box-shadow: var(--glass-raised-shadow);
+}
+
+.import-orders-thumb {
+  flex: none;
+  width: 72px;
+  height: 48px;
+  border-radius: 8px;
+  background: rgba(114, 140, 233, 0.15) center / cover no-repeat;
+}
+
+.import-orders-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.import-orders-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import-orders-meta {
+  font-size: 0.85rem;
+  color: #a0a8bd;
+}
+
+.import-orders-badge {
+  align-self: flex-start;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(114, 140, 233, 0.18);
+  color: #c8d2f8;
+}
+
+.import-orders-badge.sport,
+.import-orders-badge.other {
+  background: rgba(160, 168, 189, 0.15);
+  color: #a0a8bd;
+}
+
+.import-orders-badge.dup {
+  background: rgba(245, 211, 138, 0.15);
+  color: #f5d38a;
+}
+
+.import-orders-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 18px 0;
+  background: linear-gradient(180deg, rgba(15, 15, 35, 0) 0%, rgba(15, 15, 35, 0.95) 40%);
+}
+
+.import-orders-done p {
+  font-size: 1.1rem;
+}
+
+@media (max-width: 768px) {
+  .import-orders-start {
+    padding: 24px 20px;
+  }
+
+  .import-orders-thumb {
+    width: 56px;
+    height: 40px;
+  }
+
+  .import-orders-name {
+    white-space: normal;
+  }
+}

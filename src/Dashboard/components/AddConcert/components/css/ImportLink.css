@@ -1,0 +1,101 @@
+/* "Got a Ticketmaster link?": a raised glass panel at the top of the concert form. */
+.import-link {
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--glass-raised);
+  box-shadow: var(--glass-raised-shadow);
+}
+
+.import-link-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.import-link-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #ffffff;
+  background: var(--glass-primary);
+  box-shadow: var(--glass-primary-shadow);
+}
+
+.import-link-head h2 {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #eef1ff;
+}
+
+.import-link-head p {
+  margin: 2px 0 0;
+  font-size: 0.86rem;
+  color: #8f96b8;
+}
+
+.import-link-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.import-link-row .glass-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.import-link-row button {
+  flex: none;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+}
+
+.import-link-note {
+  margin: 10px 2px 0;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: #c8d2f8;
+}
+
+.import-link-note.check {
+  color: #f5d38a;
+}
+
+.import-link-note.error {
+  color: #ffb3b3;
+}
+
+.import-link-history {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #a9b9f5;
+  cursor: pointer;
+  text-align: left;
+}
+
+.import-link-history svg {
+  font-size: 0.8em;
+  transition: transform 0.3s var(--glass-spring);
+}
+
+.import-link-history:hover {
+  color: #dfe5ff;
+}
+
+.import-link-history:hover svg {
+  transform: translateX(3px);
+}

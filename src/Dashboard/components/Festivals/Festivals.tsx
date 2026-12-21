@@ -1,31 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import './css/Festivals.css';
-import { api } from '../../../api';
 import { Festival } from '.';
-import { FestivalDetails } from '../EventDetails';
+import { EventModal, FestivalDetails } from '../EventDetails';
+import { EventTile, TileGrid, TileGridSkeleton, invalidateList, useEventList } from '../EventTile';
 
-interface Props {
-  fname: string;
-}
-
-export function Festivals({ fname }: Props) {
-  const [festivals, setFestivals] = useState<Festival[]>([]);
-  const [selectedCard, setSelectedCard] = useState<number | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-
-  useEffect(() => {
-    getFestivals();
-  }, []);
-
-  const getFestivals = () => {
-    api.get<Festival[]>('festivals/')
-      .then((response) => {
-        setFestivals(response.data);
-      })
-      .catch((error) => {
-        console.error(error);
-      });
-  };
+/** openId: open this festival's pop-up straight away (coming back from editing it). */
+export function Festivals({ openId = null }: { openId?: number | null }) {
+  const { items: festivals, setItems: setFestivals, error } = useEventList<Festival>('festivals/', (f) => f.cover_img);
+  const [selectedCard, setSelectedCard] = useState<number | null>(openId);
+  const [isModalOpen, setIsModalOpen] = useState(openId !== null);
 
   const handleCardClick = (id: number) => {
     setSelectedCard(id);
@@ -36,52 +19,57 @@ export function Festivals({ fname }: Props) {
     setIsModalOpen(false);
   };
 
-  const renderCards = () => {
-    return festivals.map((festival) => {
-      const startDateTime = new Date(festival.start_date);
-      const formattedStartDate = startDateTime.toLocaleDateString('en-US', {
-        month: 'long',
-        day: 'numeric',
-        year: 'numeric',
-        timeZone: 'UTC'
-      });
-
-      const endDateTime = new Date(festival.end_date);
-      const formattedEndDate = endDateTime.toLocaleDateString('en-US', {
-        month: 'long',
-        day: 'numeric',
-        year: 'numeric',
-        timeZone: 'UTC'
-      });
-  
-      return (
-        <div onClick={() => handleCardClick(festival.id)} className="card" style={{ backgroundImage: `url(${festival.cover_img})` }} key={festival.id}>
-          <h1>{festival.festival}</h1>
-          <h4>
-            <time>{formattedStartDate} - {formattedEndDate}</time>
-          </h4>
-          <h4>{festival.location}</h4>
-        </div>
-      );
-    });
+  const removeFestival = (id: number) => {
+    setIsModalOpen(false);
+    setFestivals((list) => list.filter((f) => f.id !== id));
+    invalidateList('festivals/');
   };
-  
+
+  if (error) {
+    return <div className="empty-state"><strong>Couldn't load your festivals</strong>Check your connection and refresh the page.</div>;
+  }
+  if (festivals === null) {
+    return <TileGridSkeleton />;
+  }
+
+  const selected = festivals.find((f) => f.id === selectedCard);
+
+  // Most recent / furthest ahead first
+  const shown = [...festivals].sort((a, b) => b.start_date.localeCompare(a.start_date));
 
   return (
     <>
       <section>
-        <h1 id="greeting">Welcome back, {fname}</h1>
-        {renderCards()}
-      </section>
-      {isModalOpen && (
-        <div className="modal">
-          <div className="modal-content">
-            <span className="modal-close" onClick={closeModal}>
-              &times;
-            </span>
-            <FestivalDetails eventId={selectedCard ?? 0} />
-          </div>
+        <div className="section-head">
+          <h2>Festivals</h2>
+          <span className="count">{shown.length}</span>
         </div>
+        {shown.length === 0 ? (
+          <div className="empty-state">
+            <strong>No festivals yet</strong>
+            Use Add event to add a festival.
+          </div>
+        ) : (
+          <TileGrid>
+            {shown.map((festival) => (
+              <EventTile
+                key={festival.id}
+                title={festival.festival}
+                location={festival.location}
+                coverImg={festival.cover_img}
+                start={festival.start_date}
+                end={festival.end_date}
+                selected={selectedCard === festival.id && isModalOpen}
+                onClick={() => handleCardClick(festival.id)}
+              />
+            ))}
+          </TileGrid>
+        )}
+      </section>
+      {isModalOpen && selected && (
+        <EventModal label={selected.festival} onClose={closeModal}>
+          <FestivalDetails festival={selected} onDeleted={() => removeFestival(selected.id)} />
+        </EventModal>
       )}
     </>
   );

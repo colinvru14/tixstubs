@@ -12,6 +12,6 @@ if [ "${1:-}" = "--reset" ]; then reset_db; else ensure_db; fi
 port_free 3000 || die "Port 3000 is already in use. Is another dev server running? (lsof -nP -iTCP:3000)"
 start_api "$API_PORT"
 say "API:  http://127.0.0.1:$API_PORT/api/  (PHP log: .dev/api.log, database: $DB_NAME)"
-say "App:  http://localhost:3000   demo login: demouser / demo-password"
+say "App:  http://localhost:3000   demo logins: demouser and demofriend, password demo-password"
 cd "$ROOT"
 PORT=3000 "$ROOT/node_modules/.bin/react-scripts" start

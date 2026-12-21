@@ -18,6 +18,8 @@
  *   session_dir=/home/<account>/.crowdnote-sessions
  *   setlistfm_key=...
  *   ticketmaster_key=...
+ *   spotify_client_id=...       (optional: Connect Spotify, see lib/spotify.php)
+ *   spotify_client_secret=...
  */
 
 declare(strict_types=1);
@@ -138,6 +140,19 @@ function method(string ...$allowed): string
  */
 function json_body(): array
 {
+    $data = json_body_raw();
+    $clean = [];
+    foreach ($data as $key => $value) {
+        if (is_string($value) || is_int($value) || is_float($value)) {
+            $clean[$key] = trim((string) $value);
+        }
+    }
+    return $clean;
+}
+
+/** Reads a JSON request body as decoded (nested arrays kept). Same content-type rule as json_body(). */
+function json_body_raw(): array
+{
     $type = $_SERVER['CONTENT_TYPE'] ?? '';
     if (stripos($type, 'application/json') !== 0) {
         respond(['status' => -1, 'message' => 'Expected a JSON request body'], 415);
@@ -146,13 +161,7 @@ function json_body(): array
     if (!is_array($data)) {
         respond(['status' => -1, 'message' => 'Invalid JSON'], 400);
     }
-    $clean = [];
-    foreach ($data as $key => $value) {
-        if (is_string($value) || is_int($value) || is_float($value)) {
-            $clean[$key] = trim((string) $value);
-        }
-    }
-    return $clean;
+    return $data;
 }
 
 function start_session(): void
@@ -196,6 +205,14 @@ function require_user(): int
         respond(['status' => 0, 'message' => 'Not logged in'], 401);
     }
     start_session();
+    if (session_id() !== $_COOKIE[SESSION_NAME]) {
+        // The browser's session is gone (logged out, or replaced a moment ago by a login in a request
+        // running alongside this one). Strict mode just made a new, empty one: drop it and don't send
+        // its cookie, which would overwrite the fresh login cookie in this browser.
+        session_destroy();
+        header_remove('Set-Cookie');
+        respond(['status' => 0, 'message' => 'Not logged in'], 401);
+    }
     $id = $_SESSION['user_id'] ?? null;
     if (!is_int($id)) {
         respond(['status' => 0, 'message' => 'Not logged in'], 401);
@@ -244,4 +261,23 @@ function fetch_json(string $url, array $headers = []): ?array
     }
     $data = json_decode((string) $body, true);
     return is_array($data) ? $data : null;
+}
+
+/**
+ * This site's address as the browser sees it. In development the React dev server forwards API calls
+ * from 127.0.0.1:3000 and says so in X-Forwarded-Host; that header is only believed from this machine.
+ */
+function site_origin(): string
+{
+    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    $https = ($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off';
+    $local = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
+    if ($local && !empty($_SERVER['HTTP_X_FORWARDED_HOST'])) {
+        $host = trim(explode(',', $_SERVER['HTTP_X_FORWARDED_HOST'])[0]);
+        $https = ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? 'http') === 'https';
+    }
+    if (!preg_match('/^[a-z0-9.\-\[\]:]+$/i', $host)) {
+        $host = 'localhost';
+    }
+    return ($https ? 'https' : 'http') . '://' . $host;
 }

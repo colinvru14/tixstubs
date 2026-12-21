@@ -1,15 +1,19 @@
 #!/bin/bash
 # End-to-end checks for the CrowdNote API against the local dev database: `npm run test:api`.
 # Starts its own PHP server on port 8788 (so it works whether or not `npm run dev` is running).
-# Test accounts it creates are random (tester12345 etc.); `npm run dev:reset-db` clears them.
+# Its two test accounts (tester12345, other12345) and everything they made are deleted when it finishes.
 source "$(dirname "$0")/lib.sh"
 ensure_config
 ensure_mysql
 ensure_db >/dev/null
+D=$(mktemp -d); pass=0; fail=0
+# The checks expect no Spotify, Google or Apple app on the main test server (they get mock ones further
+# down), so leave out any real ones set up for trying the app.
+(umask 077; grep -vE '^(spotify|google|apple)_' "$CROWDNOTE_CONFIG" > "$D/test.cnf")
+export CROWDNOTE_CONFIG="$D/test.cnf"
 TEST_PORT=8788
 start_api "$TEST_PORT"
 B="http://127.0.0.1:$TEST_PORT/api"
-D=$(mktemp -d); pass=0; fail=0
 J='Content-Type: application/json'
 req() { # jar method path [body] → prints "BODY CODE"
   local jar=$1 m=$2 p=$3 body=${4:-}
@@ -20,7 +24,28 @@ check() { # name expected-substring actual
   if [[ "$3" == *"$2"* ]]; then pass=$((pass+1)); echo "ok   $1"; else fail=$((fail+1)); echo "FAIL $1 -> $3"; fi
 }
 t() { local n=$1 e=$2; shift 2; local r; r=$(req "$@"); check "$n" "$e" "$r"; }
-U=tester$RANDOM; V=other$RANDOM
+U=tester$RANDOM; V=other$RANDOM; W=tester$RANDOM$RANDOM
+# also clears accounts left by earlier runs that were stopped part way
+delete_test_accounts() {
+  local test_users="SELECT id FROM users WHERE username REGEXP '^(tester|other)[0-9]+\$'"
+  mysql_cli "$DB_NAME" -e "
+    DELETE FROM stub_comments WHERE user_id IN ($test_users);
+    DELETE FROM rating_comments WHERE user_id IN ($test_users) OR concert_id IN (SELECT id FROM concerts WHERE user_id IN ($test_users));
+    DELETE FROM stub_invites WHERE from_user IN ($test_users) OR to_user IN ($test_users);
+    DELETE FROM friendships WHERE from_user IN ($test_users) OR to_user IN ($test_users);
+    DELETE FROM concerts WHERE user_id IN ($test_users);
+    DELETE FROM festivals WHERE user_id IN ($test_users);
+    DELETE FROM spotify_artists WHERE user_id IN ($test_users);
+    DELETE FROM user_identities WHERE user_id IN ($test_users);
+    DELETE FROM spotify_links WHERE user_id IN ($test_users);
+    DELETE FROM user_areas WHERE user_id IN ($test_users);
+    DELETE FROM discover_cache WHERE user_id IN ($test_users);
+    DELETE FROM users WHERE id IN (SELECT id FROM ($test_users) AS t);
+    DELETE s FROM stubs s LEFT JOIN concerts c ON c.stub_id = s.id WHERE c.id IS NULL;
+    DELETE m FROM stub_comments m LEFT JOIN stubs s ON s.id = m.stub_id WHERE s.id IS NULL;
+    DELETE i FROM stub_invites i LEFT JOIN stubs s ON s.id = i.stub_id WHERE s.id IS NULL;
+    DELETE r FROM rating_comments r LEFT JOIN concerts c ON c.id = r.concert_id WHERE c.id IS NULL;"
+}
 t "me logged out = 401"        ' 401' a GET me/
 t "signup validation"           'Password must be at least 8' a POST signup/ "{\"username\":\"$U\",\"password\":\"short\",\"fname\":\"Te\",\"lname\":\"St\",\"email\":\"t@example.com\"}"
 t "signup ok"                   '"status":1' a POST signup/ "{\"username\":\"$U\",\"password\":\"p@ss word!\",\"fname\":\"Anne-Marie\",\"lname\":\"O'Neil\",\"email\":\"t@example.com\"}"
@@ -35,18 +60,215 @@ t "concert list (emoji kept)"   'Muse \ud83c\udfb8' a GET concerts/
 t "concert get"                 '"location":"Rogers Centre, Toronto"' a GET "concert/?id=$CID"
 t "concert update"              'Concert updated' a POST "concert/?id=$CID" '{"artist":"Muse","date":"2024-02-04","location":"Toronto","cover_img":""}'
 t "concert updated value"       '"date":"2024-02-04"' a GET "concert/?id=$CID"
+t "shared bill save"            'Concert updated' a POST "concert/?id=$CID" '{"artist":"Muse","shared_with":"Royal Blood & Nova Twins","date":"2024-02-04","location":"Toronto"}'
+t "shared bill shown"           '"artist":"Muse","shared_with":"Royal Blood & Nova Twins"' a GET "concert/?id=$CID"
+t "update without it"           'Concert updated' a POST "concert/?id=$CID" '{"artist":"Muse","date":"2024-02-04","location":"Toronto"}'
+t "shared bill kept"            '"shared_with":"Royal Blood & Nova Twins"' a GET "concert/?id=$CID"
+t "shared bill in list"         '"shared_with":"Royal Blood & Nova Twins"' a GET concerts/
+t "unrated by default"          '"rating":null,"rating_note":""' a GET "concert/?id=$CID"
+t "rating save"                 '"rating":4.5' a POST "rating/?id=$CID" '{"rating":4.5,"note":"  Knights of Cydonia closer!  "}'
+t "rating shown"                '"rating":4.5,"rating_note":"Knights of Cydonia closer!"' a GET "concert/?id=$CID"
+t "rating in list"              '"rating":4.5' a GET concerts/
+t "zero stars allowed"          '"rating":0' a POST "rating/?id=$CID" '{"rating":0,"note":""}'
+t "rating not half step"        'half stars' a POST "rating/?id=$CID" '{"rating":3.7}'
+t "rating too high"             'half stars' a POST "rating/?id=$CID" '{"rating":5.5}'
+t "rating as text rejected"     'half stars' a POST "rating/?id=$CID" '{"rating":"4"}'
+t "note needs a rating"         'Pick a rating' a POST "rating/?id=$CID" '{"rating":null,"note":"hi"}'
+t "note too long"               'at most 1000' a POST "rating/?id=$CID" "{\"rating\":3,\"note\":\"$(printf 'a%.0s' {1..1001})\"}"
+t "rating 5"                    '"rating":5' a POST "rating/?id=$CID" '{"rating":5,"note":"Best show"}'
+t "edit keeps rating"           'Concert updated' a POST "concert/?id=$CID" '{"artist":"Muse","shared_with":"Royal Blood & Nova Twins","date":"2024-02-04","location":"Toronto"}'
+t "rating survives edit"        '"rating":5,"rating_note":"Best show"' a GET "concert/?id=$CID"
+t "rating GET not allowed"      ' 405' a GET "rating/?id=$CID"
+R=$(req a POST concerts/ '{"artist":"Rated On Add","date":"2023-05-01","rating":3.5,"rating_note":"Good opener"}')
+check "create with rating"          ' 201' "$R"; RID=$(echo "$R" | sed -E 's/.*"id":([0-9]+).*/\1/')
+t "rating saved on create"      '"rating":3.5,"rating_note":"Good opener"' a GET "concert/?id=$RID"
+t "create bad rating"           'half stars' a POST concerts/ '{"artist":"X","date":"2023-05-01","rating":7}'
+t "create note without rating"  'Pick a rating' a POST concerts/ '{"artist":"X","date":"2023-05-01","rating_note":"hm"}'
+t "create zero stars"           ' 201' a POST concerts/ '{"artist":"Zero Stars","date":"2023-05-01","rating":0}'
+t "create unrated"              ' 201' a POST concerts/ '{"artist":"No Rating","date":"2023-05-01"}'
+t "delete rated one"            'Concert deleted' a DELETE "concert/?id=$RID"
+t "shared bill too long"        'at most 500' a POST concerts/ "{\"artist\":\"X\",\"date\":\"2024-01-01\",\"shared_with\":\"$(printf 'a%.0s' {1..501})\"}"
 t "festival create"             ' 201' a POST festivals/ '{"festival":"Osheaga","start_date":"2024-08-02","end_date":"2024-08-04","location":"Montreal"}'
 t "festival bad range"          'End date must be' a POST festivals/ '{"festival":"X","start_date":"2024-08-05","end_date":"2024-08-04"}'
 FID=$(req a GET festivals/ | sed -E 's/.*"id":([0-9]+).*/\1/')
 t "festival get"                '"festival":"Osheaga"' a GET "festival/?id=$FID"
+t "festival update"             'Festival updated' a POST "festival/?id=$FID" '{"festival":"Osheaga 2024","start_date":"2024-08-02","end_date":"2024-08-05","location":"Parc Jean-Drapeau, Montreal","cover_img":""}'
+t "festival updated"            '"festival":"Osheaga 2024","start_date":"2024-08-02","end_date":"2024-08-05","location":"Parc Jean-Drapeau, Montreal"' a GET "festival/?id=$FID"
+t "festival update bad range"   'End date must be' a POST "festival/?id=$FID" '{"festival":"X","start_date":"2024-08-05","end_date":"2024-08-04"}'
+t "festival update bad photo"   'http(s) link' a POST "festival/?id=$FID" '{"festival":"X","start_date":"2024-08-05","end_date":"2024-08-05","cover_img":"javascript:alert(1)"}'
 # second user must not see or touch the first user's data
 t "user 2 signup"               '"status":1' b POST signup/ "{\"username\":\"$V\",\"password\":\"password-two\",\"fname\":\"Bob\",\"lname\":\"B\",\"email\":\"b@example.com\"}"
 t "user 2 list empty"           '[] 200' b GET concerts/
 t "user 2 can't read"           ' 404' b GET "concert/?id=$CID"
 t "user 2 can't update"         ' 404' b POST "concert/?id=$CID" '{"artist":"Hacked","date":"2024-01-01"}'
+t "user 2 can't rate"           ' 404' b POST "rating/?id=$CID" '{"rating":0.5}'
 t "user 2 can't delete"         ' 404' b DELETE "concert/?id=$CID"
 t "user 2 can't read festival"  ' 404' b GET "festival/?id=$FID"
+t "user 2 can't edit festival"  ' 404' b POST "festival/?id=$FID" '{"festival":"Hacked","start_date":"2024-01-01","end_date":"2024-01-01"}'
+t "user 2 can't delete festival" ' 404' b DELETE "festival/?id=$FID"
+t "festival delete"             'Festival deleted' a DELETE "festival/?id=$FID"
+t "festival gone"               ' 404' a GET "festival/?id=$FID"
+# shared stubs: user 1 adds user 2 to a concert
+R=$(req a POST concerts/ '{"artist":"Arkells","date":"2024-06-15","location":"Budweiser Stage, Toronto","rating":4}'); SID=$(echo "$R" | sed -E 's/.*"id":([0-9]+).*/\1/')
+t "stub: alone at first"        '"stub_id":null,"members":[{"me":true' a GET "stub/?id=$SID"
+# friends: search and invites only work between friends
+t "friends: none yet"           '{"friends":[],"incoming":[],"outgoing":[]} 200' a GET friends/
+t "friends: can't invite"       'only add friends' a POST "stub-invite/?id=$SID" "{\"username\":\"$V\"}"
+t "friends: unknown username"   "no one with that username" a POST friends/ '{"username":"nobody-here-xyz"}'
+t "friends: partial username"   "no one with that username" a POST friends/ "{\"username\":\"${V:0:5}\"}"
+t "friends: yourself"           "That's you" a POST friends/ "{\"username\":\"$U\"}"
+t "friends: request"            ' 201' a POST friends/ "{\"username\":\"@$V\"}"
+t "friends: request twice"      'already asked' a POST friends/ "{\"username\":\"$V\"}"
+t "friends: sent shows"         "\"outgoing\":[{\"id\"" a GET friends/
+t "friends: still can't invite" 'only add friends' a POST "stub-invite/?id=$SID" "{\"username\":\"$V\"}"
+t "friends: they see it"        "\"incoming\":[{\"id\"" b GET friends/
+FRQ=$(req b GET friends/ | grep -o '"incoming":\[{"id":[0-9]*' | grep -o '[0-9]*$')
+t "friends: sender can't accept" ' 404' a POST "friend-request/?id=$FRQ" '{"action":"accept"}'
+t "friends: decline"            'Request declined' b POST "friend-request/?id=$FRQ" '{"action":"decline"}'
+t "friends: declined gone"      '{"friends":[],"incoming":[],"outgoing":[]} 200' a GET friends/
+t "friends: ask again"          ' 201' a POST friends/ "{\"username\":\"$V\"}"
+FRQ=$(req a GET friends/ | grep -o '"outgoing":\[{"id":[0-9]*' | grep -o '[0-9]*$')
+t "friends: they can't cancel"  ' 404' b DELETE "friend-request/?id=$FRQ"
+t "friends: cancel"             'Request cancelled' a DELETE "friend-request/?id=$FRQ"
+t "friends: they ask"           ' 201' b POST friends/ "{\"username\":\"$U\"}"
+t "friends: asking back accepts" 'are now friends' a POST friends/ "{\"username\":\"$V\"}"
+t "friends: listed"             "\"friends\":[{\"username\":\"$V\"" a GET friends/
+t "friends: listed for them"    "\"friends\":[{\"username\":\"$U\"" b GET friends/
+t "friends: already friends"    'already friends' a POST friends/ "{\"username\":\"$V\"}"
+t "stub: invite nobody"         "no one with that username" a POST "stub-invite/?id=$SID" '{"username":"nobody-here-xyz"}'
+t "stub: invite yourself"       "already on this stub" a POST "stub-invite/?id=$SID" "{\"username\":\"$U\"}"
+t "stub: invite friend"         ' 201' a POST "stub-invite/?id=$SID" "{\"username\":\"@$V\"}"
+t "stub: invite twice"          'already been invited' a POST "stub-invite/?id=$SID" "{\"username\":\"$V\"}"
+t "stub: shows invited"         "\"invited\":[{\"id\"" a GET "stub/?id=$SID"
+t "stub: no comments alone"     '"comments":[]' a GET "stub/?id=$SID"
+t "stub: friend can't read it"  ' 404' b GET "stub/?id=$SID"
+t "stub: friend can't comment"  ' 404' b POST "comments/?id=$SID" '{"body":"hi"}'
+t "invites: friend sees it"     '"concert":{"artist":"Arkells"' b GET invites/
+t "invites: has it? no"         '"have_it":false' b GET invites/
+t "invites: not for user 1"     '[] 200' a GET invites/
+IID=$(req b GET invites/ | sed -E 's/^\[\{"id":([0-9]+).*/\1/')
+t "invites: user 1 can't answer" ' 404' a POST "invites/?id=$IID" '{"action":"accept"}'
+t "invites: bad action"         'accept or decline' b POST "invites/?id=$IID" '{"action":"maybe"}'
+t "invites: accept"             '"linked":false' b POST "invites/?id=$IID" '{"action":"accept"}'
+t "invites: gone after"         '[] 200' b GET invites/
+t "invites: answer twice"       ' 404' b POST "invites/?id=$IID" '{"action":"decline"}'
+FCID=$(req b GET concerts/ | grep -o '"id":[0-9]*,"artist":"Arkells"' | sed -E 's/"id":([0-9]+).*/\1/')
+t "stub: friend got a copy"     '"artist":"Arkells","shared_with":"","date":"2024-06-15"' b GET "concert/?id=$FCID"
+t "stub: friend unrated"        '"rating":null' b GET "concert/?id=$FCID"
+t "stub: friends on the tile"   "\"friends\":[{\"username\":\"$V\"" a GET "concert/?id=$SID"
+t "stub: and in the list"       "\"friends\":[{\"username\":\"$U\"" b GET concerts/
+t "stub: friend rates it"       '"rating":2.5' b POST "rating/?id=$FCID" '{"rating":2.5,"note":"too loud"}'
+t "stub: see friend's rating"   '"rating":2.5,"rating_note":"too loud"' a GET "stub/?id=$SID"
+t "comments: post"              ' 201' a POST "comments/?id=$SID" '{"body":"  What a night  "}'
+t "comments: empty"             'needs some text' b POST "comments/?id=$FCID" '{"body":"   "}'
+t "comments: too long"          'needs some text' b POST "comments/?id=$FCID" "{\"body\":\"$(printf 'a%.0s' {1..2001})\"}"
+t "comments: friend replies"    ' 201' b POST "comments/?id=$FCID" '{"body":"Agreed!"}'
+t "comments: both see them"     '"body":"What a night"' b GET "stub/?id=$FCID"
+t "comments: in order, mine"    '"body":"Agreed!","created_at":' a GET "stub/?id=$SID"
+CMID=$(req a GET "stub/?id=$SID" | grep -o '"comments":\[{"id":[0-9]*' | grep -o '[0-9]*$')
+t "comments: can't delete others" ' 404' b DELETE "comments/?id=$CMID"
+t "comments: delete mine"       'Comment deleted' a DELETE "comments/?id=$CMID"
+RID2=$(req a POST concerts/ '{"artist":"Solo Show","date":"2024-01-05"}' | sed -E 's/.*"id":([0-9]+).*/\1/')
+t "comments: unshared concert"  'Add the friends you went with first' a POST "comments/?id=$RID2" '{"body":"x"}'
+# inviting someone who already has the show links their copy
+LC=$(req b POST concerts/ '{"artist":"metric","date":"2024-07-01","location":"Massey Hall"}' | sed -E 's/.*"id":([0-9]+).*/\1/')
+MC=$(req a POST concerts/ '{"artist":"Metric","date":"2024-07-01","location":"Massey Hall, Toronto"}' | sed -E 's/.*"id":([0-9]+).*/\1/')
+t "invite: friend has it"       ' 201' a POST "stub-invite/?id=$MC" "{\"username\":\"$V\"}"
+t "invites: has it? yes"        '"have_it":true' b GET invites/
+IID2=$(req b GET invites/ | sed -E 's/^\[\{"id":([0-9]+).*/\1/')
+t "invites: accept links"       '"linked":true' b POST "invites/?id=$IID2" '{"action":"accept"}'
+check "invites: no duplicate"   '1' "$(req b GET concerts/ | grep -oi '"artist":"metric"' | wc -l | tr -d ' ')"
+t "invite: linked copy kept"    '"artist":"metric"' b GET "concert/?id=$LC"
+t "invite: linked on stub"      "\"friends\":[{\"username\":\"$U\"" b GET "concert/?id=$LC"
+# decline, cancel
+t "invite again after accept"   "already on this stub" a POST "stub-invite/?id=$MC" "{\"username\":\"$V\"}"
+NC=$(req a POST concerts/ '{"artist":"Muse","date":"2025-02-02"}' | sed -E 's/.*"id":([0-9]+).*/\1/')
+R=$(req a POST "stub-invite/?id=$NC" "{\"username\":\"$V\"}"); NIID=$(echo "$R" | sed -E 's/.*"id":([0-9]+).*/\1/')
+t "invite: friend can't cancel" ' 404' b DELETE "stub-invite/?id=$NIID"
+t "invite: cancel"              'Invite cancelled' a DELETE "stub-invite/?id=$NIID"
+t "invites: cancelled gone"     '[] 200' b GET invites/
+t "invite: re-invite"           ' 201' a POST "stub-invite/?id=$NC" "{\"username\":\"$V\"}"
+NIID=$(req b GET invites/ | sed -E 's/^\[\{"id":([0-9]+).*/\1/')
+t "invites: decline"            'Invite declined' b POST "invites/?id=$NIID" '{"action":"decline"}'
+t "invites: declined gone"      '[] 200' b GET invites/
+# unfriending takes back unanswered invites to shows, and search stops finding them
+UC=$(req a POST concerts/ '{"artist":"Unfriend Test","date":"2024-03-03"}' | sed -E 's/.*"id":([0-9]+).*/\1/')
+t "unfriend: invite first"      ' 201' a POST "stub-invite/?id=$UC" "{\"username\":\"$V\"}"
+t "unfriend: not a friend"      ' 404' a DELETE "friends/?username=nobody-here-xyz"
+t "unfriend"                    'Friend removed' b DELETE "friends/?username=$U"
+t "unfriend: invite gone"       '[] 200' b GET invites/
+t "unfriend: can't invite"      'only add friends' a POST "stub-invite/?id=$UC" "{\"username\":\"$V\"}"
+t "unfriend: shared show stays" "\"friends\":[{\"username\":\"$U\"" b GET "concert/?id=$FCID"
+t "befriend again"              ' 201' a POST friends/ "{\"username\":\"$V\"}"
+t "befriend again: accept"      'now friends' b POST friends/ "{\"username\":\"$U\"}"
+# feed: friends' rated shows, newest rating first, and comments on a rating
+newid() { sed -E 's/.*"id":([0-9]+).*/\1/'; }
+FEA=$(req b POST concerts/ '{"artist":"Feed Band","date":"2022-01-01","rating":3.5,"rating_note":"So loud"}' | newid)
+FUN=$(req b POST concerts/ '{"artist":"Feed Unrated","date":"2022-01-02"}' | newid)
+t "feed: newest rating first"   "{\"posts\":[{\"id\":$FEA,\"artist\":\"Feed Band\"" a GET feed/
+t "feed: rating and note"       '"rating":3.5,"rating_note":"So loud","rated_at":"20' a GET feed/
+t "feed: who rated it"          "\"by\":{\"username\":\"$V\",\"fname\":\"Bob\",\"lname\":\"B\",\"me\":false}" a GET feed/
+check "feed: unrated left out"  '0' "$(req a GET feed/ | grep -c 'Feed Unrated')"
+check "feed: not your own"      '0' "$(req a GET feed/ | grep -c '"me":true')"
+t "feed: yours"                 "\"by\":{\"username\":\"$U\"" a GET "feed/?who=me"
+check "feed: yours only"        '0' "$(req a GET 'feed/?who=me' | grep -c "\"username\":\"$V\",\"fname\":\"Bob\",\"lname\":\"B\",\"me\"")"
+t "feed: shared show rated"     'Rating saved' b POST "rating/?id=$FCID" '{"rating":4.5,"note":"Encore!"}'
+t "feed: you were there"        "\"id\":$FCID,\"artist\":\"Arkells\"" a GET feed/
+check "feed: flagged"           '"you_were_there":true' "$(req a GET feed/ | grep -o "\"id\":$FCID,.*" | head -c 600)"
+t "feed: comment"               ' 201' a POST "rating-comments/?id=$FEA" '{"body":"Wish I was there"}'
+t "feed: count in feed"         '"comment_count":1' a GET feed/
+check "feed: no comments in feed" '0' "$(req a GET feed/ | grep -c 'Wish I was there')"
+t "post: with its comments"     "{\"post\":{\"id\":$FEA,\"artist\":\"Feed Band\"" a GET "feed/?id=$FEA"
+t "post: the conversation"      '"comments":[{"id":' a GET "feed/?id=$FEA"
+t "post: owner sees it"         '"body":"Wish I was there","created_at"' b GET "feed/?id=$FEA"
+t "post: yours flagged"         '"me":true' b GET "feed/?id=$FEA"
+t "post: unrated"               ' 404' a GET "feed/?id=$FUN"
+t "post: bad id"                ' 400' a GET "feed/?id=abc"
+t "feed: owner sees it"         '"mine":false,"can_delete":true' b GET "rating-comments/?id=$FEA"
+t "feed: commenter can delete"  '"mine":true,"can_delete":true' a GET "rating-comments/?id=$FEA"
+t "feed: empty comment"         ' 422' a POST "rating-comments/?id=$FEA" '{"body":"   "}'
+t "feed: unrated can't"         ' 404' a POST "rating-comments/?id=$FUN" '{"body":"hi"}'
+t "feed: stranger signup"       '"status":1' c POST signup/ "{\"username\":\"$W\",\"password\":\"password-three\",\"fname\":\"Cy\",\"lname\":\"C\",\"email\":\"c@example.com\"}"
+t "feed: stranger sees nothing" '{"posts":[],"next":null} 200' c GET feed/
+t "feed: stranger can't read"   ' 404' c GET "rating-comments/?id=$FEA"
+t "post: stranger can't open"   ' 404' c GET "feed/?id=$FEA"
+t "feed: stranger can't post"   ' 404' c POST "rating-comments/?id=$FEA" '{"body":"hi"}'
+RC=$(req a GET "rating-comments/?id=$FEA" | grep -o '"comments":\[{"id":[0-9]*' | grep -o '[0-9]*$')
+t "feed: stranger can't delete" ' 404' c DELETE "rating-comments/?id=$RC"
+t "feed: owner deletes"         '"comments":[]' b DELETE "rating-comments/?id=$RC"
+t "feed: own comment again"     ' 201' a POST "rating-comments/?id=$FEA" '{"body":"Second try"}'
+RC=$(req a GET "rating-comments/?id=$FEA" | grep -o '"comments":\[{"id":[0-9]*' | grep -o '[0-9]*$')
+t "feed: commenter deletes"     '"comments":[]' a DELETE "rating-comments/?id=$RC"
+ratedat() { mysql_cli "$DB_NAME" -N -e "SELECT rated_at FROM concerts WHERE id = $1"; }
+mysql_cli "$DB_NAME" -e "UPDATE concerts SET rated_at = rated_at - INTERVAL 1 DAY WHERE id = $FEA"
+BEFORE=$(ratedat "$FEA")
+req b POST "rating/?id=$FEA" '{"rating":3.5,"note":"So loud"}' >/dev/null
+check "feed: same rating keeps place" "$BEFORE" "$(ratedat "$FEA")"
+req b POST "rating/?id=$FEA" '{"rating":4,"note":"So loud"}' >/dev/null
+check "feed: new rating moves up"     '1' "$(mysql_cli "$DB_NAME" -N -e "SELECT rated_at > '$BEFORE' FROM concerts WHERE id = $FEA")"
+for i in $(seq 1 21); do req b POST concerts/ "{\"artist\":\"Page $i\",\"date\":\"2021-01-01\",\"rating\":3}" >/dev/null; done
+NEXT=$(req a GET feed/ | grep -o '"next":"[^"]*"' | cut -d'"' -f4)
+check "feed: pages of 20"       '20' "$(req a GET feed/ | grep -o '"by":' | wc -l | tr -d ' ')"
+check "feed: next page cursor"  '|' "$NEXT"
+t "feed: next page"             '"artist":"Page 1"' a GET "feed/?before=$(echo "$NEXT" | sed 's/ /%20/; s/|/%7C/')"
+check "feed: no repeats"        '0' "$( { req a GET feed/; req a GET "feed/?before=$(echo "$NEXT" | sed 's/ /%20/; s/|/%7C/')"; } | grep -o '"id":[0-9]*,"artist"' | sort | uniq -d | wc -l | tr -d ' ')"
+t "feed: bad cursor"            ' 422' a GET "feed/?before=nope"
+req a POST "rating-comments/?id=$FEA" '{"body":"Going away"}' >/dev/null
+t "feed: cleared rating hidden" 'Rating cleared' b POST "rating/?id=$FEA" '{"rating":null}'
+check "feed: gone from feed"    '0' "$(req a GET feed/ | grep -c 'Feed Band')"
+t "feed: delete rated show"     'Concert deleted' b DELETE "concert/?id=$FEA"
+check "feed: its comments gone" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM rating_comments WHERE concert_id = $FEA")"
+t "feed: needs login"           ' 401' z GET feed/
+# leaving: deleting your copy takes you off; the last one off clears the comments
+t "leave: friend deletes"       'Concert deleted' b DELETE "concert/?id=$FCID"
+t "leave: friend gone"          '"friends":[]' a GET "concert/?id=$SID"
+t "leave: comments stay"        '"body":"Agreed!"' a GET "stub/?id=$SID"
+t "leave: last one"             'Concert deleted' a DELETE "concert/?id=$SID"
+check "leave: comments removed"  '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM stub_comments c LEFT JOIN concerts k ON k.stub_id = c.stub_id WHERE k.id IS NULL")"
 t "user 1 data intact"          '"artist":"Muse"' a GET "concert/?id=$CID"
+t "user 1 rating intact"        '"rating":5,' a GET "concert/?id=$CID"
+t "rating clear"                'Rating cleared' a POST "rating/?id=$CID" '{"rating":null}'
+t "rating cleared"              '"rating":null,"rating_note":""' a GET "concert/?id=$CID"
 t "logout"                      'Logged out' a POST logout/
 t "me after logout = 401"       ' 401' a GET me/
 t "data needs login"            ' 401' a GET concerts/
@@ -56,6 +278,175 @@ t "login ok"                    '"fname":"Anne-Marie"' a POST login/ "{\"usernam
 t "setlist lookup"              '"songs":' a GET "setlist/?artist=Muse&date=2023-02-25"
 t "setlist bad date"            ' 400' a GET "setlist/?artist=Muse&date=25-02-2023"
 t "artist image"                '"url":' a GET "artist-image/?artist=Muse"
+t "import: not a link"            ' 422' a POST import-link/ '{"text":"Muse at the Rogers Centre"}'
+t "import: other site"            'Ticketmaster event link' a POST import-link/ '{"text":"https://www.google.com/event/ABC123"}'
+t "import: needs login"           ' 401' z POST import-link/ '{"text":"https://www.ticketmaster.com/muse-new-york-new-york-02-25-2023/event/3B005D6AA1A2B5E7"}'
+t "import: US link date (M-D-Y)"  '"date":"2023-02-25"' a POST import-link/ '{"text":"https://www.ticketmaster.com/muse-new-york-new-york-02-25-2023/event/3B005D6AA1A2B5E7"}'
+t "import: UK link date (D-M-Y)"  '"date":"2027-06-16"' a POST import-link/ '{"text":"https://www.ticketmaster.co.uk/shania-twain-the-places-ill-go-scarborough-16-06-2027/event/35006536D1E99CB6"}'
+t "import: link inside share text" '"match":"link"' a POST import-link/ '{"text":"Check out Taylor Swift on Ticketmaster! https://www.ticketmaster.ca/taylor-swift-the-eras-tour-toronto-ontario-11-14-2024/event/10006063C8A84A1D?irgwc=1."}'
+if grep -Eq '^ticketmaster_key=.+' "$CROWDNOTE_CONFIG"; then # these need the Ticketmaster API
+  t "artist image: real artist, not a tribute" '"url":"https:\/\/s1.ticketm.net\/dam\/a\/' a GET "artist-image/?artist=Coldplay"
+  t "artist image: \"the\" and case ignored"  '"url":"https:' a GET "artist-image/?artist=the%20tragically%20hip"
+  t "artist image: none rather than wrong"  '{"url":null}' a GET "artist-image/?artist=Zzqxv%20Nonexistent%20Band"
+  t "import: past show artist"    '"artist":"Taylor Swift","date":"2024-11-14","location":"Toronto, Ontario"' a POST import-link/ '{"text":"https://www.ticketmaster.ca/taylor-swift-the-eras-tour-toronto-ontario-11-14-2024/event/10006063C8A84A1D"}'
+  req a POST concerts/ '{"artist":"Muse","date":"2023-02-25"}' >/dev/null
+  t "import: already added"       '"duplicate":true' a POST import-link/ '{"text":"https://www.ticketmaster.com/muse-new-york-new-york-02-25-2023/event/3B005D6AA1A2B5E7"}'
+fi
+t "orders: needs login"            ' 401' z POST import-orders/ '{"events":[{"title":"MUSE","date":"2023-03-15","venue":"Centre Bell"}]}'
+t "orders: empty list"             ' 422' a POST import-orders/ '{"events":[]}'
+t "orders: bad date"               ' 422' a POST import-orders/ '{"events":[{"title":"MUSE","date":"2023-15-03","venue":"Centre Bell"}]}'
+t "orders: too many"               'between 1 and 10' a POST import-orders/ "{\"events\":[$(printf '{"title":"X","date":"2023-01-01"},%.0s' {1..10}){\"title\":\"X\",\"date\":\"2023-01-01\"}]}"
+t "orders: sport detected"         '"kind":"sport"' a POST import-orders/ '{"events":[{"title":"OTTAWA SENATORS VS. SAN JOSE SHARKS","date":"2022-12-03","venue":"Canadian Tire Centre"}]}'
+t "orders: festival pass days"     '"end_date":"2026-08-02"' a POST import-orders/ '{"events":[{"title":"OSHEAGA 2026 - 3-JOURS","date":"2026-07-31","venue":"Parc Jean Drapeau"}]}'
+if grep -Eq '^ticketmaster_key=.+' "$CROWDNOTE_CONFIG"; then
+  t "orders: concert + city"       '"kind":"concert","name":"Muse","date":"2023-03-15","end_date":"2023-03-15","location":"Centre Bell, Montreal"' a POST import-orders/ '{"events":[{"title":"MUSE: WILL OF THE PEOPLE TOUR","date":"2023-03-15","venue":"Centre Bell"}]}'
+  MLOG='{"events":[{"title":"MEGADETH AND LAMB OF GOD","date":"2022-05-17","venue":"Place Bell"}]}'
+  t "orders: co-headliner 1 of 2"  '"name":"Megadeth","date":"2022-05-17"' a POST import-orders/ "$MLOG"
+  t "orders: co-headliner 2 of 2"  '"shared_with":["Megadeth"]' a POST import-orders/ "$MLOG"
+  t "orders: X presents Y, 3 acts" '"name":"Bush"' a POST import-orders/ '{"events":[{"title":"KROCK PRESENTS ALICE IN CHAINS X BREAKING BENJAMIN + BUSH","date":"2022-08-13","venue":""}]}'
+  t "orders: 3 acts shared_with"   '"shared_with":["Breaking Benjamin","Bush"]' a POST import-orders/ '{"events":[{"title":"KROCK PRESENTS ALICE IN CHAINS X BREAKING BENJAMIN + BUSH","date":"2022-08-13","venue":""}]}'
+  t "orders: band with + not split" '"shared_with":[]' a POST import-orders/ '{"events":[{"title":"FLORENCE + THE MACHINE: DANCE FEVER TOUR","date":"2022-09-13","venue":""}]}'
+  STUB='{"events":[{"title":"Osheaga Music and Arts Festival with Twenty One Pilots, Tate McRae, Lorde and many more - 3 Day Pass (July 31 - August 2, 2026)","date":"2026-07-31","venue":"Parc Jean-Drapeau","city":"Montreal"}]}'
+  t "orders: StubHub festival"     '"kind":"festival","name":"OSHEAGA 2026","date":"2026-07-31","end_date":"2026-08-02","location":"Parc Jean-Drapeau, Montreal"' a POST import-orders/ "$STUB"
+  t "orders: StubHub city kept"    '"location":"MTELUS, Montreal"' a POST import-orders/ '{"events":[{"title":"Blue October","date":"2026-11-01","venue":"MTELUS","city":"Montreal"}]}'
+  req a POST festivals/ '{"festival":"Osheaga 2026","start_date":"2026-07-31","end_date":"2026-08-02","location":"Montreal"}' >/dev/null
+  t "orders: festival dup by name" '"duplicate":true' a POST import-orders/ "$STUB"
+  t "orders: already added"        '"duplicate":true' a POST import-orders/ '{"events":[{"title":"MUSE","date":"2023-02-25","venue":""}]}'
+fi
+# Spotify, Google and Apple, against scripts/mock-providers.php (a second API server whose config points at it)
+SPOTIFY_MOCK=8789; SPOTIFY_API=8790; M="http://127.0.0.1:$SPOTIFY_MOCK"
+openssl ecparam -name prime256v1 -genkey -noout -out "$D/apple.p8" 2>/dev/null
+openssl ec -in "$D/apple.p8" -pubout -out "$D/apple.pub" 2>/dev/null
+MOCK_APPLE_PUBLIC_KEY="$D/apple.pub" "$PHP" -S "127.0.0.1:$SPOTIFY_MOCK" "$ROOT/scripts/mock-providers.php" >> "$ROOT/.dev/api.log" 2>&1 & BG_PIDS+=($!)
+SPOTIFY_CONFIG="$D/spotify.cnf"
+{ cat "$CROWDNOTE_CONFIG"; printf '\n[crowdnote]\nspotify_client_id=test-client\nspotify_client_secret=test-secret\nspotify_accounts_url=%s\nspotify_api_url=%s/v1\n' "$M" "$M"
+  printf 'google_client_id=google-test-client\ngoogle_client_secret=google-test-secret\ngoogle_auth_url=%s/google/auth\ngoogle_token_url=%s/google/token\ngoogle_issuer=%s/google\n' "$M" "$M" "$M"
+  printf 'apple_client_id=com.example.crowdnote\napple_team_id=TEAMID1234\napple_key_id=KEY123\napple_private_key_file=%s\napple_auth_url=%s/apple/auth\napple_token_url=%s/apple/token\napple_issuer=%s/apple\n' "$D/apple.p8" "$M" "$M" "$M"; } > "$SPOTIFY_CONFIG"
+MAIN_CONFIG="$CROWDNOTE_CONFIG"; export CROWDNOTE_CONFIG="$SPOTIFY_CONFIG"; start_api "$SPOTIFY_API"; export CROWDNOTE_CONFIG="$MAIN_CONFIG"
+MAIN_B="$B"; B="http://127.0.0.1:$SPOTIFY_API/api"
+spotify_state() { req a POST spotify/connect/ '{}' | sed -E 's/.*state=([0-9a-f]+).*/\1/'; }
+t "spotify: not connected"          '"available":true,"connected":false' a GET spotify/
+t "spotify: logged out"             ' 401' z POST spotify/connect/ '{}'
+check "spotify: connect link"       'response_type=code' "$(req a POST spotify/connect/ '{}')"
+check "spotify: asks read-only"     'scope=user-top-read+user-follow-read' "$(req a POST spotify/connect/ '{}')"
+check "spotify: back to the app"    'redirect_uri=http%3A%2F%2F127.0.0.1%3A'"$SPOTIFY_API"'%2Fspotify%2Fcallback' "$(req a POST spotify/connect/ '{}')"
+spotify_state >/dev/null
+t "spotify: wrong state"            '"error":"expired"' a POST spotify/callback/ '{"code":"good","state":"0123abcd"}'
+ST=$(spotify_state)
+t "spotify: state used once"        '"error":"expired"' a POST spotify/callback/ '{"code":"good","state":"nope"}'
+t "spotify: ...really once"         '"error":"expired"' a POST spotify/callback/ "{\"code\":\"good\",\"state\":\"$ST\"}"
+ST=$(spotify_state)
+t "spotify: account not let in"     '"error":"not_allowed"' a POST spotify/callback/ "{\"code\":\"stranger\",\"state\":\"$ST\"}"
+t "spotify: still not connected"    '"connected":false' a GET spotify/
+ST=$(spotify_state)
+t "spotify: bad code"               '"error":"failed"' a POST spotify/callback/ "{\"code\":\"made-up\",\"state\":\"$ST\"}"
+ST=$(spotify_state)
+R=$(req a POST spotify/callback/ "{\"code\":\"good\",\"state\":\"$ST\"}")
+check "spotify: connected"          '"connected":true,"name":"Mock Listener"' "$R"
+check "spotify: most played first"  '"artists":[{"name":"Arkells"' "$R"
+check "spotify: follows kept"       '"name":"Mother Mother","image":"https:\/\/i.example.com\/mothermother-160.jpg","url":"https:\/\/open.spotify.com\/artist\/mothermother","top_rank":null,"follows":true' "$R"
+check "spotify: other user unaffected" '"connected":false' "$(req b GET spotify/)"
+t "spotify: sync again"             '"connected":true' a POST spotify/ '{}'
+t "spotify: sync needs JSON"        ' 415' a POST spotify/
+mysql_cli "$DB_NAME" -e "UPDATE spotify_links SET expires_at = '2000-01-01', access_token = 'old' WHERE user_id = (SELECT id FROM users WHERE username = '$U')"
+t "spotify: token refreshed"        '"connected":true' a POST spotify/ '{}'
+check "spotify: new token kept"     'tok-good' "$(mysql_cli "$DB_NAME" -N -e "SELECT access_token FROM spotify_links WHERE user_id = (SELECT id FROM users WHERE username = '$U')")"
+mysql_cli "$DB_NAME" -e "UPDATE spotify_links SET expires_at = '2000-01-01', refresh_token = 'ref-revoked' WHERE user_id = (SELECT id FROM users WHERE username = '$U')"
+t "spotify: revoked = 502"          ' 502' a POST spotify/ '{}'
+t "spotify: says reconnect"         '"broken":true' a GET spotify/
+ST=$(spotify_state)
+t "spotify: reconnect"              '"broken":false' a POST spotify/callback/ "{\"code\":\"good\",\"state\":\"$ST\"}"
+t "spotify: disconnect"             '"connected":false' a DELETE spotify/
+check "spotify: artists deleted"    '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM spotify_artists WHERE user_id = (SELECT id FROM users WHERE username = '$U')")"
+check "spotify: tokens deleted"     '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM spotify_links WHERE user_id = (SELECT id FROM users WHERE username = '$U')")"
+
+# Signing in with Google and Apple
+code_for() { printf '{"who":"%s","nonce":"%s"}' "$1" "$2" | base64 | tr '+/' '-_' | tr -d '=\n'; }
+start() { # jar provider → sets ST (state) and NC (nonce)
+  local r; r=$(req "$1" POST auth/start/ "{\"provider\":\"$2\"}"); LAST_START="$r"
+  ST=$(echo "$r" | sed -E 's/.*[?&]state=([0-9a-f]+).*/\1/'); NC=$(echo "$r" | sed -E 's/.*[?&]nonce=([0-9a-f]+).*/\1/'); }
+finish() { req "$1" POST auth/finish/ "{\"provider\":\"$2\",\"code\":\"$3\",\"state\":\"$ST\"${4:-}}"; }
+t "auth: both offered"              '"google":true,"apple":true' g GET auth/providers/
+t "auth: unknown provider"          ' 400' g POST auth/start/ '{"provider":"myspace"}'
+start g google
+check "auth: google asks"           'scope=openid+email+profile' "$LAST_START"
+check "auth: google comes back"     'redirect_uri=http%3A%2F%2F127.0.0.1%3A'"$SPOTIFY_API"'%2Fauth%2Fgoogle' "$LAST_START"
+t "auth: wrong state"               '"error":"expired"' g POST auth/finish/ "{\"provider\":\"google\",\"code\":\"$(code_for alex "$NC")\",\"state\":\"beef\"}"
+t "auth: right state works"         '"status":"new"' g POST auth/finish/ "{\"provider\":\"google\",\"code\":\"$(code_for alex "$NC")\",\"state\":\"$ST\"}"
+t "auth: state used once"           '"error":"expired"' g POST auth/finish/ "{\"provider\":\"google\",\"code\":\"$(code_for alex "$NC")\",\"state\":\"$ST\"}"
+start g google; check "auth: bad code"        '"error":"failed"' "$(finish g google "$(code_for bad "$NC")")"
+start g google; check "auth: wrong nonce"     '"error":"failed"' "$(finish g google "$(code_for nonce "$NC")")"
+start g apple;  check "auth: wrong provider"  '"error":"expired"' "$(finish g google "$(code_for alex "$NC")")"
+FAN=fan$RANDOM; GU=tester$RANDOM$RANDOM
+start g google; R=$(finish g google "$(code_for "$FAN" "$NC")")
+check "auth: new person"            '"status":"new","provider":"google","profile":{"fname":"Fan'"${FAN#fan}"'","lname":"Tester","email":"'"$FAN"'@example.com","username":"' "$R"
+t "auth: not signed in yet"         ' 401' g GET me/
+t "auth: finish form"               '"email":"'"$FAN"'@example.com"' g GET auth/complete/
+t "auth: username checked"          'Username must be 6 to 20' g POST auth/complete/ '{"username":"no","fname":"Fan","lname":"Tester"}'
+t "auth: username taken"            'That username is taken' g POST auth/complete/ "{\"username\":\"$U\",\"fname\":\"Fan\",\"lname\":\"Tester\"}"
+t "auth: account made"              '"status":1' g POST auth/complete/ "{\"username\":\"$GU\",\"fname\":\"Fan\",\"lname\":\"Tester\"}"
+t "auth: signed in"                 "\"username\":\"$GU\"" g GET me/
+t "auth: nothing left to finish"    ' 404' g GET auth/complete/
+t "auth: no password to guess"      '"status":0' z POST login/ "{\"username\":\"$GU\",\"password\":\"\"}"
+req g POST logout/ >/dev/null
+start g google; t "auth: back again = signed in" '"status":"in"' g POST auth/finish/ "{\"provider\":\"google\",\"code\":\"$(code_for "$FAN" "$NC")\",\"state\":\"$ST\"}"
+t "auth: same account"              "\"username\":\"$GU\"" g GET me/
+req g POST logout/ >/dev/null
+# Apple posts a form to the API, which passes it on to the app's page
+start h apple
+check "auth: apple asks"            'response_mode=form_post' "$LAST_START"
+check "auth: apple returns to API"  'redirect_uri=http%3A%2F%2F127.0.0.1%3A'"$SPOTIFY_API"'%2Fapi%2Fauth%2Fapple%2Freturn%2F' "$LAST_START"
+AC=$(code_for "apple$FAN" "$NC")
+check "auth: apple form passed on"  "Location: http://127.0.0.1:$SPOTIFY_API/auth/apple?code=$AC&state=$ST&fname=Sam&lname=Lee" \
+  "$(curl -s -D - -o /dev/null --data-urlencode "code=$AC" --data-urlencode "state=$ST" --data-urlencode 'user={"name":{"firstName":"Sam","lastName":"Lee"}}' "$B/auth/apple/return/" | tr -d '\r')"
+check "auth: apple key accepted"    '"status":"new","provider":"apple","profile":{"fname":"Sam","lname":"Lee","email":"apple'"$FAN"'@privaterelay.example.com"' "$(finish h apple "$AC" ',"fname":"Sam","lname":"Lee"')"
+AU=tester$RANDOM$RANDOM
+t "auth: apple account made"        '"status":1' h POST auth/complete/ "{\"username\":\"$AU\",\"fname\":\"Sam\",\"lname\":\"Lee\"}"
+req h POST logout/ >/dev/null
+# an email that already has a password account: the password connects it, the email alone doesn't
+DU=tester$RANDOM$RANDOM
+req y POST signup/ "{\"username\":\"$DU\",\"password\":\"dupe-pass-1\",\"fname\":\"Dee\",\"lname\":\"Upe\",\"email\":\"dupe@example.com\"}" >/dev/null; req y POST logout/ >/dev/null
+start k google; check "auth: other account's login" '"status":"link","provider":"google","email":"Dupe@Example.com"' "$(finish k google "$(code_for dupe "$NC")")"
+t "auth: not connected to another"  '"connected":null' k POST login/ "{\"username\":\"$U\",\"password\":\"p@ss word!\"}"
+req k POST logout/ >/dev/null
+start y google; check "auth: email has an account" '"status":"link"' "$(finish y google "$(code_for dupe "$NC")")"
+t "auth: not signed in by email"    ' 401' y GET me/
+t "auth: password connects it"      '"connected":"google"' y POST login/ "{\"username\":\"$DU\",\"password\":\"dupe-pass-1\"}"
+req y POST logout/ >/dev/null
+start y google; t "auth: then Google signs in" '"status":"in"' y POST auth/finish/ "{\"provider\":\"google\",\"code\":\"$(code_for dupe "$NC")\",\"state\":\"$ST\"}"
+t "auth: into that account"         "\"username\":\"$DU\"" y GET me/
+req y POST logout/ >/dev/null
+req y POST signup/ "{\"username\":\"tester$RANDOM$RANDOM\",\"password\":\"unver-pass-1\",\"fname\":\"Un\",\"lname\":\"Ver\",\"email\":\"unverified@example.com\"}" >/dev/null; req y POST logout/ >/dev/null
+start y google; check "auth: unconfirmed email never links" '"status":"new"' "$(finish y google "$(code_for unverified "$NC")")"
+B="$MAIN_B"
+t "spotify: off without an app"     '"available":false' a GET spotify/
+t "spotify: connect needs an app"   ' 503' a POST spotify/connect/ '{}'
+t "auth: none set up here"          '"google":false,"apple":false' g GET auth/providers/
+t "auth: start needs setup"         ' 503' g POST auth/start/ '{"provider":"google"}'
+
+# Discover
+t "discover: no area yet"           '"area":null' a GET discover/
+t "discover: area suggestions"      '"suggestions":["Toronto"]' a GET discover/area/
+t "discover: radius must be listed" 'Pick one of 25, 50, 100, 200 km' a POST discover/area/ '{"city":"Toronto","radius_km":30}'
+t "discover: area needs something"  ' 422' a POST discover/area/ '{}'
+t "discover: bad spot"              "doesn't look right" a POST discover/area/ '{"lat":"north","lng":12}'
+t "discover: area is yours"         '"area":null' b GET discover/area/
+if grep -Eq '^ticketmaster_key=.+' "$CROWDNOTE_CONFIG"; then
+  t "discover: city found"          '"label":"Toronto, ON"' a POST discover/area/ '{"city":"toronto","radius_km":100}'
+  t "discover: unknown city"        "couldn't find Qwzxplorvile" a POST discover/area/ '{"city":"Qwzxplorvile"}'
+  t "discover: area kept"           '"label":"Toronto, ON"' a GET discover/area/
+  t "discover: only the radius"     '"radius_km":200' a POST discover/area/ '{"radius_km":200}'
+  check "discover: rounded spot"    '"lat":45.5,"lng":-73.57' "$(req a POST discover/area/ '{"lat":45.50171,"lng":-73.56729,"radius_km":50}')"
+  R=$(req a POST discover/area/ '{"city":"Toronto","radius_km":100}')
+  R=$(req a GET discover/)
+  check "discover: page"            '"ready":true' "$R"
+  check "discover: from your shows" '"taste":{"artists":[{"name":"Muse"' "$R"
+  check "discover: has suggestions" '"sound":[{"id":"' "$R"
+  check "discover: kept for later"  '1' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM discover_cache WHERE user_id = (SELECT id FROM users WHERE username = '$U')")"
+  t "discover: area forgotten"      '"area":null' a DELETE discover/area/
+  check "discover: page dropped"    '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM discover_cache WHERE user_id = (SELECT id FROM users WHERE username = '$U')")"
+fi
+
 t "concert delete"              'Concert deleted' a DELETE "concert/?id=$CID"
 t "deleted is gone"             ' 404' a GET "concert/?id=$CID"
 t "wrong method = 405"          ' 405' a PUT "concert/?id=$CID"
@@ -63,5 +454,7 @@ t "bad id = 400"                ' 400' a GET "concert/?id=abc"
 check "api/lib is blocked"         ' 403' "$(curl -s -o /dev/null -w ' %{http_code}' "$B/lib/bootstrap.php")"
 check "unknown endpoint = 404"      ' 404' "$(curl -s -o /dev/null -w ' %{http_code}' "$B/nope/")"
 t "demo account can log in"         '"fname":"Demo"' c POST login/ '{"username":"demouser","password":"demo-password"}'
+delete_test_accounts
+check "test accounts removed"    '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM users WHERE username REGEXP '^(tester|other)[0-9]+\$'")"
 echo; echo "PASSED $pass  FAILED $fail"; rm -rf "$D"
 [ "$fail" = 0 ]
