@@ -35,7 +35,7 @@ function user_by_username(string $username): ?array
     if ($username === '') {
         return null;
     }
-    $stmt = db()->prepare('SELECT id, username, fname, lname FROM users WHERE username = ?');
+    $stmt = db()->prepare('SELECT id, username, fname, lname, photo FROM users WHERE username = ?');
     $stmt->execute([$username]);
     return $stmt->fetch() ?: null;
 }

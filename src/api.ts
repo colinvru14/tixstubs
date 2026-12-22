@@ -12,6 +12,8 @@ export interface CurrentUser {
   username: string;
   fname: string;
   lname: string;
+  /** Profile photo file name, or empty. */
+  photo: string;
 }
 
 /**

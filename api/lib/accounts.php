@@ -10,6 +10,17 @@ function account_errors(string $username, string $fname, string $lname): array
     } elseif (!preg_match('/^[a-zA-Z0-9]{6,20}$/', $username)) {
         $errors[] = 'Username must be 6 to 20 letters or numbers.';
     }
+    $errors = array_merge($errors, name_errors($fname, $lname));
+    if (!$errors && username_taken($username)) {
+        $errors[] = 'That username is taken.';
+    }
+    return $errors;
+}
+
+/** Problems with a first and last name. */
+function name_errors(string $fname, string $lname): array
+{
+    $errors = [];
     foreach (['First name' => $fname, 'Last name' => $lname] as $label => $name) {
         if ($name === '') {
             $errors[] = "$label is required.";
@@ -17,10 +28,22 @@ function account_errors(string $username, string $fname, string $lname): array
             $errors[] = "$label must be letters only (spaces, hyphens and apostrophes are fine), up to 30.";
         }
     }
-    if (!$errors && username_taken($username)) {
-        $errors[] = 'That username is taken.';
-    }
     return $errors;
+}
+
+/** Problems with a new password (signing up, or changing it). bcrypt only uses the first 72 bytes. */
+function password_errors(string $password): array
+{
+    if ($password === '') {
+        return ['Password is required.'];
+    }
+    if (strlen($password) < 8) {
+        return ['Password must be at least 8 characters.'];
+    }
+    if (strlen($password) > 72) {
+        return ['Password must be at most 72 characters.'];
+    }
+    return [];
 }
 
 function username_taken(string $username): bool

@@ -1,11 +1,12 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowRightFromBracket, faUserGroup } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRightFromBracket, faUserGear, faUserGroup } from "@fortawesome/free-solid-svg-icons";
 import "./css/Navbar.css";
 import logo from './../../images/logo_transparent.png';
 import { NavItem } from "..";
 import { useDismiss } from "../useDismiss";
 import { CurrentUser } from "../../api";
+import { photoUrl } from "../../Dashboard/components/People";
 
 interface NavbarProps {
   currentNav: NavItem;
@@ -62,13 +63,13 @@ export function Navbar({ currentNav, onNavItemClick, user, onLogout, waitingCoun
           <span className="friends-label">Friends</span>
           {waitingCount > 0 && <span className="friends-badge" key={waitingCount}>{waitingCount > 9 ? "9+" : waitingCount}</span>}
         </button>
-        <AccountMenu user={user} onLogout={onLogout} />
+        <AccountMenu user={user} onLogout={onLogout} onAccount={() => onNavItemClick("account")} active={currentNav === "account"} />
       </div>
     </header>
   );
 }
 
-function AccountMenu({ user, onLogout }: { user: CurrentUser; onLogout: () => void }) {
+function AccountMenu({ user, onLogout, onAccount, active }: { user: CurrentUser; onLogout: () => void; onAccount: () => void; active: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -78,13 +79,13 @@ function AccountMenu({ user, onLogout }: { user: CurrentUser; onLogout: () => vo
   return (
     <div className="account" ref={ref}>
       <button
-        className="avatar glass"
+        className={`avatar glass${user.photo ? " has-photo" : ""}${active ? " active" : ""}`}
         onClick={() => setOpen(!open)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Account"
       >
-        {initials}
+        {user.photo ? <img src={photoUrl(user.photo)} alt="" draggable={false} /> : initials}
       </button>
       {open && (
         <div className="menu account-menu" role="menu">
@@ -92,6 +93,10 @@ function AccountMenu({ user, onLogout }: { user: CurrentUser; onLogout: () => vo
             <strong>{user.fname} {user.lname}</strong>
             <span>@{user.username}</span>
           </div>
+          <button className="menu-item" role="menuitem" onClick={() => { setOpen(false); onAccount(); }}>
+            <FontAwesomeIcon icon={faUserGear} />
+            Account
+          </button>
           <button className="menu-item" role="menuitem" onClick={onLogout}>
             <FontAwesomeIcon icon={faArrowRightFromBracket} />
             Log out

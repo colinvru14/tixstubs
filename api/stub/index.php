@@ -12,7 +12,7 @@ $concert = my_concert(query_id(), $userId);
 $stubId = $concert['stub_id'] === null ? null : (int) $concert['stub_id'];
 
 if ($stubId === null) {
-    $stmt = db()->prepare('SELECT id AS user_id, username, fname, lname FROM users WHERE id = ?');
+    $stmt = db()->prepare('SELECT id AS user_id, username, fname, lname, photo FROM users WHERE id = ?');
     $stmt->execute([$userId]);
     $me = $stmt->fetch();
     $me['rating'] = $concert['rating'] === null ? null : (float) $concert['rating'];
@@ -23,7 +23,7 @@ if ($stubId === null) {
 } else {
     $members = stub_members($stubId);
     $stmt = db()->prepare(
-        "SELECT i.id, i.from_user, u.username, u.fname, u.lname
+        "SELECT i.id, i.from_user, u.username, u.fname, u.lname, u.photo
            FROM stub_invites i JOIN users u ON u.id = i.to_user
           WHERE i.stub_id = ? AND i.status = 'pending' ORDER BY i.id"
     );
@@ -31,7 +31,7 @@ if ($stubId === null) {
     $invited = array_map(fn ($i) => ['id' => (int) $i['id'], 'mine' => (int) $i['from_user'] === $userId] + person($i), $stmt->fetchAll());
 
     $stmt = db()->prepare(
-        'SELECT c.id, c.user_id, c.body, c.created_at, u.username, u.fname, u.lname
+        'SELECT c.id, c.user_id, c.body, c.created_at, u.username, u.fname, u.lname, u.photo
            FROM stub_comments c JOIN users u ON u.id = c.user_id
           WHERE c.stub_id = ? ORDER BY c.created_at, c.id'
     );

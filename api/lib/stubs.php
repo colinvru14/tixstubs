@@ -20,7 +20,7 @@ function my_concert(int $concertId, int $userId): array
 function stub_members(int $stubId): array
 {
     $stmt = db()->prepare(
-        'SELECT u.id AS user_id, u.username, u.fname, u.lname, c.rating, c.rating_note
+        'SELECT u.id AS user_id, u.username, u.fname, u.lname, u.photo, c.rating, c.rating_note
            FROM concerts c JOIN users u ON u.id = c.user_id
           WHERE c.stub_id = ? ORDER BY c.id'
     );
@@ -65,7 +65,7 @@ function utc_iso(string $value): string
 /** Public bits of a person, for lists. */
 function person(array $row): array
 {
-    return ['username' => $row['username'], 'fname' => $row['fname'], 'lname' => $row['lname']];
+    return ['username' => $row['username'], 'fname' => $row['fname'], 'lname' => $row['lname'], 'photo' => (string) ($row['photo'] ?? '')];
 }
 
 /**
@@ -78,7 +78,7 @@ function with_friends(array $concerts, int $userId): array
     if ($stubIds) {
         $marks = implode(',', array_fill(0, count($stubIds), '?'));
         $stmt = db()->prepare(
-            "SELECT c.stub_id, u.username, u.fname, u.lname
+            "SELECT c.stub_id, u.username, u.fname, u.lname, u.photo
                FROM concerts c JOIN users u ON u.id = c.user_id
               WHERE c.stub_id IN ($marks) AND c.user_id <> ? ORDER BY c.id"
         );
@@ -93,7 +93,7 @@ function with_friends(array $concerts, int $userId): array
     }, $concerts);
 }
 
-/** When the last person leaves a stub, its comments and open invites go too. */
+/** When the last person leaves a stub, its comments, photos, videos and open invites go too. */
 function tidy_stub(?int $stubId): void
 {
     if (!$stubId) {
@@ -105,6 +105,7 @@ function tidy_stub(?int $stubId): void
         return;
     }
     db()->prepare('DELETE FROM stub_comments WHERE stub_id = ?')->execute([$stubId]);
+    media_delete_where('stub_id = ?', [$stubId]); // lib/media.php: load it wherever a stub can empty
     db()->prepare("UPDATE stub_invites SET status = 'cancelled', responded_at = NOW() WHERE stub_id = ? AND status = 'pending'")->execute([$stubId]);
     db()->prepare('DELETE FROM stubs WHERE id = ?')->execute([$stubId]);
 }

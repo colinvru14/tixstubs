@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCalendarDays, faCamera, faCheck, faLocationDot, faStar } from '@fortawesome/free-solid-svg-icons';
+import { faCalendarDays, faCheck, faLocationDot, faStar } from '@fortawesome/free-solid-svg-icons';
 import { api } from '../../../api';
 import { Concert } from '../Home';
 import { daysFromToday } from '../EventTile';
@@ -8,6 +8,7 @@ import { StarInput, ratingWords } from '../StarRating';
 import { Fact, SheetEmpty, SheetHero, SheetSection, longDate, splitVenue } from './EventSheet';
 import { Comments, WentWith, useStub } from './StubPanels';
 import { SetlistSection } from './Setlist';
+import { MediaSection } from './Media';
 import { useEditEvent } from './editEvent';
 import './css/EventDetails.css';
 
@@ -69,11 +70,7 @@ export function ConcertDetails({ concert, onChange, onDeleted }: Props) {
 
         <SetlistSection artist={concert.artist} date={concert.date} />
 
-        <SheetSection title="Photos & videos">
-          <SheetEmpty icon={<FontAwesomeIcon icon={faCamera} />}>
-            {stub?.stub_id ? 'Soon you’ll be able to share photos and videos here with everyone on this stub.' : 'Photos and videos are coming soon.'}
-          </SheetEmpty>
-        </SheetSection>
+        <MediaSection concertId={concert.id} onShared={reloadStub} />
 
         <Comments concertId={concert.id} stub={stub} reload={reloadStub} />
       </div>

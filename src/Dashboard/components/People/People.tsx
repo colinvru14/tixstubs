@@ -4,7 +4,12 @@ export interface Person {
   username: string;
   fname: string;
   lname: string;
+  /** Their profile photo's file name, or empty (initials instead). */
+  photo?: string;
 }
+
+/** Where a profile photo is served from (only to people who are logged in). */
+export const photoUrl = (photo: string) => `/api/avatar/?f=${encodeURIComponent(photo)}`;
 
 export const fullName = (p: Person) => `${p.fname} ${p.lname}`.trim() || p.username;
 
@@ -15,17 +20,17 @@ function hue(username: string): number {
   return h;
 }
 
-/** A round glass bubble with someone's initials. */
+/** A round glass bubble with someone's profile photo, or their initials. */
 export function Avatar({ person, size = 36, className = '' }: { person: Person; size?: number; className?: string }) {
   const initials = `${person.fname[0] ?? ''}${person.lname[0] ?? ''}`.toUpperCase() || person.username[0]?.toUpperCase();
   return (
     <span
-      className={`avatar-bubble ${className}`}
+      className={`avatar-bubble${person.photo ? ' has-photo' : ''} ${className}`}
       style={{ width: size, height: size, fontSize: size * 0.38, '--hue': hue(person.username) } as React.CSSProperties}
       title={fullName(person)}
       aria-hidden="true"
     >
-      {initials}
+      {person.photo ? <img src={photoUrl(person.photo)} alt="" loading="lazy" decoding="async" draggable={false} /> : initials}
     </span>
   );
 }

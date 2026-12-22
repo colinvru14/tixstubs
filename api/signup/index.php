@@ -13,14 +13,8 @@ $email = $in['email'] ?? '';
 
 $errors = account_errors($username, $fname, $lname);
 
-// Passwords are hashed, so any characters are fine. bcrypt only uses the first 72 bytes.
-if ($password === '') {
-    $errors[] = 'Password is required.';
-} elseif (strlen($password) < 8) {
-    $errors[] = 'Password must be at least 8 characters.';
-} elseif (strlen($password) > 72) {
-    $errors[] = 'Password must be at most 72 characters.';
-}
+// Passwords are hashed, so any characters are fine.
+$errors = array_merge($errors, password_errors($password));
 
 if ($email === '') {
     $errors[] = 'Email is required.';

@@ -1,2 +1,2 @@
-export { Avatar, AvatarStack, fullName, namesList, timeAgo } from './People';
+export { Avatar, AvatarStack, fullName, namesList, photoUrl, timeAgo } from './People';
 export type { Person } from './People';
