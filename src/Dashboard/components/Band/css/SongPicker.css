@@ -1,0 +1,109 @@
+/* The favourite song: a label, a combo box, and its list dropping over what's below. */
+.song-picker {
+  margin-top: 14px;
+}
+
+.song-picker-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: #b7bdd6;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.song-picker-label svg {
+  color: #6f76a0;
+  transition: color 0.25s ease, transform 0.4s var(--glass-spring);
+}
+
+.song-picker.picked .song-picker-label svg {
+  color: #ff8fa8;
+  transform: scale(1.15);
+}
+
+.song-picker-box {
+  position: relative;
+}
+
+.song-picker-box input {
+  padding-right: 44px;
+  font-size: 0.95rem;
+}
+
+.song-picker-clear {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: #8f96b8;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.song-picker-clear:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.song-picker-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #1b1e3d;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 22px 44px -10px rgba(0, 0, 0, 0.75);
+}
+
+.song-picker-note {
+  margin: 0;
+  padding: 12px 16px 6px;
+  color: #8f96b8;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.song-picker-note:only-child {
+  padding-bottom: 12px;
+}
+
+.song-picker-list ul {
+  max-height: 232px;
+  margin: 0;
+  padding: 0 6px 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.song-picker-list li {
+  padding: 10px;
+  border-radius: 12px;
+  color: #e2e6f6;
+  font-size: 0.94rem;
+  cursor: pointer;
+}
+
+.song-picker-list li:hover,
+.song-picker-list li.active {
+  background: rgba(114, 140, 233, 0.22);
+}
+
+.song-picker-list li.chosen {
+  color: #ffb3c4;
+  font-weight: 650;
+}

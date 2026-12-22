@@ -388,25 +388,28 @@ button.media-tile:focus-visible {
   }
 }
 
-.media-skip {
-  align-self: flex-start;
-  padding: 2px 8px;
-  border: none;
-  border-radius: 999px;
-  font: inherit;
-  font-size: 0.66rem;
-  font-weight: 600;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.18);
-  cursor: pointer;
-}
-
-.media-skip:hover {
-  background: rgba(255, 255, 255, 0.3);
-}
-
 /* keep the icon clear of the progress text */
 .media-upload .media-no-thumb {
   place-items: start center;
   padding-top: 18px;
+}
+
+.media-cancel {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  color: #fff;
+  background: rgba(10, 12, 30, 0.6);
+  cursor: pointer;
+}
+
+.media-cancel:hover {
+  background: rgba(10, 12, 30, 0.85);
 }

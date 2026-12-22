@@ -86,7 +86,7 @@ export function Home({ upcoming, openId = null }: Props) {
       </section>
       {isModalOpen && selected && (
         <EventModal label={selected.artist} onClose={closeModal}>
-          <ConcertDetails concert={selected} onChange={updateConcert} onDeleted={() => removeConcert(selected.id)} />
+          <ConcertDetails concert={selected} onChange={updateConcert} onDeleted={() => removeConcert(selected.id)} onLeave={closeModal} />
         </EventModal>
       )}
     </>

@@ -572,3 +572,39 @@
   border-radius: 999px;
   font-size: 0.88rem;
 }
+
+/* to the band's page */
+.sheet-band-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 12px 0 0; /* the same gap as between the cards above; the section below brings its own */
+  padding: 13px 18px;
+  border-radius: 18px;
+  color: #dfe5ff;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.sheet-band-link span {
+  flex: 1;
+  min-width: 0;
+}
+
+.setlist li.favourite .setlist-song {
+  color: #ffd3dd;
+}
+
+.setlist li.favourite svg {
+  margin-left: 8px;
+  color: #ff8fa8;
+  font-size: 0.8em;
+}
+
+.rating-public {
+  margin: 10px 0 0;
+  color: #8f96b8;
+  font-size: 0.8rem;
+}

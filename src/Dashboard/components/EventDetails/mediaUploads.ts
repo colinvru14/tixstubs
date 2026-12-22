@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../../api';
 import { Person } from '../People';
-import { canCompress, compressVideo } from './compressVideo';
 
 export interface MediaItem {
   id: number;
   kind: 'photo' | 'video';
-  status: 'uploading' | 'ready' | 'failed';
+  status: 'uploading' | 'processing' | 'ready' | 'failed';
   file: string;
   thumb: string;
   width: number;
   height: number;
   duration: number | null;
+  progress: number | null; // 0 to 1, for a video the server is still making smaller
   created_at: string;
   mine: boolean;
   by: Person;
@@ -33,9 +33,7 @@ export interface Upload {
   preview: string | null; // an object URL, for photos
   sent: number;
   total: number;
-  state: 'waiting' | 'compressing' | 'sending' | 'processing' | 'failed';
-  shrunk: number; // how far compressing has got, 0 to 1
-  secondsLeft: number | null; // a guess, once compressing has been going a little while
+  state: 'waiting' | 'sending' | 'processing' | 'failed';
   error: string | null;
 }
 
@@ -53,11 +51,6 @@ const listeners = new Set<() => void>();
 const doneListeners = new Set<(concertId: number, item: MediaItem) => void>();
 let running = false;
 const files = new Map<string, File>();
-const limits = new Map<string, MediaLimits>();
-const stops = new Map<string, AbortController>();
-
-/** Stops compressing a video and sends it as it is. */
-export const sendOriginal = (key: string) => stops.get(key)?.abort();
 
 function set(key: string, change: Partial<Upload>) {
   uploads = uploads.map((u) => (u.key === key ? { ...u, ...change } : u));
@@ -69,7 +62,6 @@ function remove(key: string) {
   if (gone?.preview) URL.revokeObjectURL(gone.preview);
   uploads = uploads.filter((u) => u.key !== key);
   files.delete(key);
-  limits.delete(key);
   listeners.forEach((l) => l());
 }
 
@@ -111,11 +103,10 @@ export async function addUploads(concertId: number, chosen: File[], limit: Media
     let error: string | null = null;
     if (kind === 'photo' && !file.type.startsWith('image/') && file.type !== '') error = 'That isn’t a photo or video.';
     else if (kind === 'photo' && file.size > limit.photo_bytes) error = 'Photos can be up to 30 MB.';
-    // a big video may fit once it's compressed, so that's checked after
-    else if (kind === 'video' && file.size > limit.video_bytes && !canCompress()) error = 'Videos can be up to 1 GB.';
     else if (kind === 'video') {
       const seconds = await videoSeconds(file);
-      if (seconds !== null && seconds > limit.video_seconds + 2) error = 'Videos can be up to 3 minutes long. Trim it and try again.';
+      if (seconds !== null && seconds > limit.video_seconds + 2) error = 'Videos can be up to 2 minutes long. Trim it and try again.';
+      else if (file.size > limit.video_bytes) error = 'Videos can be up to 500 MB. Trim it and try again.';
     }
     uploads = [
       ...uploads,
@@ -127,15 +118,12 @@ export async function addUploads(concertId: number, chosen: File[], limit: Media
         preview: kind === 'photo' && !error ? URL.createObjectURL(file) : null,
         sent: 0,
         total: file.size,
-        shrunk: 0,
-        secondsLeft: null,
         state: error ? 'failed' : 'waiting',
         error,
       },
     ];
     if (!error) {
       files.set(key, file);
-      limits.set(key, limit);
     }
     listeners.forEach((l) => l());
   }
@@ -149,40 +137,15 @@ async function run() {
     for (;;) {
       const next = uploads.find((u) => u.state === 'waiting');
       if (!next) break;
-      await send(next, files.get(next.key)!, limits.get(next.key)!);
+      await send(next, files.get(next.key)!);
     }
   } finally {
     running = false;
   }
 }
 
-async function send(upload: Upload, original: File, limit: MediaLimits) {
-  let file = original;
+async function send(upload: Upload, file: File) {
   try {
-    if (upload.kind === 'video') {
-      set(upload.key, { state: 'compressing', shrunk: 0, secondsLeft: null });
-      const stop = new AbortController();
-      stops.set(upload.key, stop);
-      let began = 0;
-      file =
-        (await compressVideo(
-          original,
-          (shrunk) => {
-            const now = performance.now();
-            if (shrunk === 0 || !began) began = now; // the clock starts again if it has to retry
-            const elapsed = (now - began) / 1000;
-            const secondsLeft = shrunk > 0.03 && elapsed > 4 ? (elapsed / shrunk) * (1 - shrunk) : null;
-            set(upload.key, { shrunk, secondsLeft });
-          },
-          stop.signal,
-        ).finally(() => stops.delete(upload.key))) ?? original;
-      if (file.size > limit.video_bytes) {
-        set(upload.key, { state: 'failed', error: 'Videos can be up to 1 GB.' });
-        files.delete(upload.key);
-        return;
-      }
-      set(upload.key, { total: file.size });
-    }
     set(upload.key, { state: 'sending' });
     const { data } = await api.post<{ id: number; chunk: number }>('stub-media/', { kind: upload.kind, size: file.size }, { params: { id: upload.concertId } });
     let offset = 0;

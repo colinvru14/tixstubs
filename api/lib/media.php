@@ -7,24 +7,27 @@
  * which checks the file and makes what's served:
  *   - photos are read with GD, turned upright (EXIF orientation), scaled to MEDIA_PHOTO_SIDE and saved
  *     again as WebP, with a smaller thumbnail. Saving again drops EXIF data such as the location.
- *   - videos are checked with ffprobe (a real video, at most MEDIA_VIDEO_SECONDS long) and copied into
- *     a fresh MP4 with ffmpeg, without re-encoding (SiteGround's ffmpeg has no H.264 encoder): the
- *     metadata (location, device) is dropped and the index moved to the front so playback starts
- *     straight away. ffmpeg also takes a frame for the thumbnail. Without ffmpeg (a dev machine), an
- *     MP4/MOV/WebM is kept as it came, without a thumbnail.
+ *   - videos are checked with ffprobe (a real video, at most MEDIA_VIDEO_SECONDS long). Ones that are
+ *     already small are copied into a fresh MP4 without re-encoding; the rest are made smaller in the
+ *     background (media-queue.php), with status 'processing' until then. Either way the metadata
+ *     (location, device) is dropped and the index is at the front, so playback starts straight away.
+ *     ffmpeg also takes a frame for the thumbnail. Without ffmpeg (a dev machine), an MP4/MOV/WebM is
+ *     kept as it came, without a thumbnail.
  * Files live in upload_dir/media (outside the website folder) and are served by api/media/ to the
  * people on the stub, with Range support so videos can seek.
  *
  * Config ([crowdnote] group): upload_dir (required), ffmpeg_path and ffprobe_path (optional; looked
- * for in the usual folders otherwise). ffmpeg runs with one thread: on SiteGround's shared servers
+ * for in the usual folders otherwise),
+ * php_path (optional: the command-line PHP). ffmpeg runs with one thread: on SiteGround's shared servers
  * it can't start its worker threads, and the JPEG encoder then fails to open.
  */
+require_once __DIR__ . '/media-queue.php';
 // uses person(), utc_iso() and utc_now() from stubs.php, which every media endpoint loads
 
 const MEDIA_CHUNK = 4 * 1024 * 1024;
 const MEDIA_PHOTO_MAX = 30 * 1024 * 1024;
-const MEDIA_VIDEO_MAX = 1024 * 1024 * 1024;
-const MEDIA_VIDEO_SECONDS = 180;
+const MEDIA_VIDEO_MAX = 500 * 1024 * 1024;
+const MEDIA_VIDEO_SECONDS = 120;
 const MEDIA_PHOTO_SIDE = 2560;
 const MEDIA_THUMB_SIDE = 640;
 const MEDIA_PER_STUB = 500;
@@ -101,19 +104,20 @@ function media_item(array $row, int $userId): array
         'width' => (int) $row['width'],
         'height' => (int) $row['height'],
         'duration' => $row['duration'] === null ? null : (float) $row['duration'],
+        'progress' => $row['status'] === 'processing' ? media_progress((int) $row['id']) : null,
         'created_at' => utc_iso($row['created_at']),
         'mine' => (int) $row['user_id'] === $userId,
         'by' => person($row),
     ];
 }
 
-/** What's on a stub: everything that's ready, plus your own uploads still on their way (or failed). */
+/** What's on a stub: everything that's ready or being made smaller, plus your own uploads still on their way (or failed). */
 function stub_media_list(int $stubId, int $userId): array
 {
     $stmt = db()->prepare(
         "SELECT m.*, u.username, u.fname, u.lname, u.photo
            FROM stub_media m JOIN users u ON u.id = m.user_id
-          WHERE m.stub_id = ? AND (m.status = 'ready' OR m.user_id = ?)
+          WHERE m.stub_id = ? AND (m.status IN ('ready', 'processing') OR m.user_id = ?)
           ORDER BY m.created_at, m.id"
     );
     $stmt->execute([$stubId, $userId]);
@@ -128,7 +132,7 @@ function media_start(int $stubId, int $userId, string $kind, int $size): int
     }
     $max = $kind === 'photo' ? MEDIA_PHOTO_MAX : MEDIA_VIDEO_MAX;
     if ($size <= 0 || $size > $max) {
-        respond(['status' => 0, 'message' => $kind === 'photo' ? 'Photos can be up to 30 MB.' : 'Videos can be up to 1 GB.'], 413);
+        respond(['status' => 0, 'message' => $kind === 'photo' ? 'Photos can be up to 30 MB.' : 'Videos can be up to 500 MB.'], 413);
     }
     media_tidy();
     $stmt = db()->prepare("SELECT COUNT(*) FROM stub_media WHERE stub_id = ? AND status <> 'failed'");
@@ -185,7 +189,7 @@ function media_append(array $row, int $offset): int
     return $now;
 }
 
-/** Turns a complete upload into what's served. Returns the updated row; on a bad file, marks it failed and answers 422. */
+/** Turns a complete upload into what's served, or queues it to be made smaller. Returns the updated row; on a bad file, marks it failed and answers 422. */
 function media_finish(array $row): array
 {
     $id = (int) $row['id'];
@@ -196,6 +200,11 @@ function media_finish(array $row): array
     @set_time_limit(300);
     try {
         $done = $row['kind'] === 'photo' ? media_make_photo($part) : media_make_video($part);
+        $later = is_array($done) && !empty($done['later']);
+        if ($later && !rename($part, media_src($id))) {
+            @unlink(media_dir() . '/' . $done['thumb']);
+            $done = 'That video couldn’t be saved. Please try again.';
+        }
     } finally {
         @unlink($part);
     }
@@ -203,11 +212,14 @@ function media_finish(array $row): array
         db()->prepare("UPDATE stub_media SET status = 'failed' WHERE id = ?")->execute([$id]);
         respond(['status' => 0, 'message' => $done], 422);
     }
+    $status = $later ? 'processing' : 'ready';
     db()->prepare(
-        "UPDATE stub_media SET status = 'ready', file = ?, thumb = ?, width = ?, height = ?, duration = ?, size = ?, ready_at = ? WHERE id = ?"
-    )->execute([$done['file'], $done['thumb'], $done['width'], $done['height'], $done['duration'], $done['bytes'], utc_now(), $id]);
-    $row = array_merge($row, $done, ['status' => 'ready']);
-    return $row;
+        "UPDATE stub_media SET status = ?, file = ?, thumb = ?, width = ?, height = ?, duration = ?, size = ?, ready_at = ? WHERE id = ?"
+    )->execute([$status, $done['file'], $done['thumb'], $done['width'], $done['height'], $done['duration'], $done['bytes'], $later ? null : utc_now(), $id]);
+    if ($later) {
+        media_wake();
+    }
+    return array_merge($row, $done, ['status' => $status]);
 }
 
 function media_name(string $ext): string
@@ -316,35 +328,32 @@ function media_make_video(string $path): array|string
         return ['file' => $file, 'thumb' => '', 'width' => 0, 'height' => 0, 'duration' => null, 'bytes' => filesize("$dir/$file")];
     }
 
-    exec(escapeshellarg($ffprobe) . ' -v error -print_format json -show_format -show_streams ' . escapeshellarg($path) . ' 2>/dev/null', $lines, $code);
-    $probe = $code === 0 ? json_decode(implode("\n", $lines), true) : null;
-    $video = null;
-    foreach ($probe['streams'] ?? [] as $stream) {
-        if (($stream['codec_type'] ?? '') === 'video' && empty($stream['disposition']['attached_pic'])) {
-            $video = $stream;
-            break;
-        }
-    }
-    if (!$video) {
+    $probe = media_probe($path);
+    if (!$probe) {
         return 'That file isn’t a video we can use.';
     }
+    $video = $probe['video'];
     $duration = (float) ($probe['format']['duration'] ?? $video['duration'] ?? 0);
     if ($duration <= 0) {
         return 'That video couldn’t be read.';
     }
     if ($duration > MEDIA_VIDEO_SECONDS + 2) {
-        return 'Videos can be up to 3 minutes long. Trim it and try again.';
+        return 'Videos can be up to 2 minutes long. Trim it and try again.';
     }
+    [$width, $height] = media_shown_size($video);
+    $facts = ['width' => $width, 'height' => $height, 'duration' => round($duration, 2)];
+
+    if (!media_small_enough($probe, $duration, filesize($path)) && media_can_encode()) {
+        $thumb = media_make_thumb($path, $duration);
+        if ($thumb === '') {
+            return 'That video couldn’t be read. Try exporting it as H.264 MP4.'; // not even one frame
+        }
+        return $facts + ['file' => '', 'thumb' => $thumb, 'bytes' => filesize($path), 'later' => true];
+    }
+
     $codec = (string) ($video['codec_name'] ?? '');
     if (!in_array($codec, ['h264', 'hevc', 'vp8', 'vp9', 'av1'], true)) {
         return 'That video’s format won’t play in browsers. Try exporting it as H.264 MP4.';
-    }
-    $width = (int) ($video['width'] ?? 0);
-    $height = (int) ($video['height'] ?? 0);
-    foreach ($video['side_data_list'] ?? [] as $side) {
-        if (isset($side['rotation']) && abs((int) $side['rotation']) % 180 === 90) {
-            [$width, $height] = [$height, $width];
-        }
     }
 
     // copy the streams into a clean MP4 (or WebM for VP8 in WebM, which MP4 can't hold)
@@ -369,20 +378,25 @@ function media_make_video(string $path): array|string
     }
     @chmod("$dir/$file", 0600);
 
-    // the thumbnail: a frame a little way in, scaled, saved as WebP
+    return $facts + ['file' => $file, 'thumb' => media_make_thumb("$dir/$file", $duration), 'bytes' => filesize("$dir/$file")];
+}
+
+/** A video's thumbnail: a frame a little way in, scaled, saved as WebP. Returns its name, or '' if there isn't one. */
+function media_make_thumb(string $path, float $duration): string
+{
+    $dir = media_dir();
     $thumb = '';
     $jpg = "$dir/tmp/" . bin2hex(random_bytes(8)) . '.jpg';
     $at = sprintf('%.2f', min(1.0, $duration / 2));
     $scale = "scale='if(gt(iw,ih),min(" . MEDIA_THUMB_SIDE . ",iw),-2)':'if(gt(iw,ih),-2,min(" . MEDIA_THUMB_SIDE . ",ih))'";
-    exec(implode(' ', array_map('escapeshellarg', [$ffmpeg, '-nostdin', '-v', 'error', '-threads', '1', '-y', '-ss', $at, '-i', "$dir/$file", '-frames:v', '1', '-threads', '1', '-vf', $scale, '-q:v', '3', $jpg])) . ' 2>&1', $out2, $code2);
-    if ($code2 === 0 && is_file($jpg) && ($img = @imagecreatefromjpeg($jpg))) {
+    exec(implode(' ', array_map('escapeshellarg', [media_tool('ffmpeg'), '-nostdin', '-v', 'error', '-threads', '1', '-y', '-ss', $at, '-i', $path, '-frames:v', '1', '-threads', '1', '-vf', $scale, '-q:v', '3', $jpg])) . ' 2>&1', $out, $code);
+    if ($code === 0 && is_file($jpg) && ($img = @imagecreatefromjpeg($jpg))) {
         $thumb = media_name('webp');
         media_save_scaled($img, MEDIA_THUMB_SIDE, "$dir/$thumb", 76);
         imagedestroy($img);
     }
     @unlink($jpg);
-
-    return ['file' => $file, 'thumb' => $thumb, 'width' => $width, 'height' => $height, 'duration' => round($duration, 2), 'bytes' => filesize("$dir/$file")];
+    return $thumb;
 }
 
 /** Deletes media rows and their files. */
@@ -403,6 +417,7 @@ function media_delete_where(string $where, array $args): void
         }
         if ($dir) {
             @unlink("$dir/tmp/{$r['id']}.part");
+            media_clear_work((int) $r['id']);
         }
     }
     $ids = array_map(fn ($r) => (int) $r['id'], $rows);
@@ -415,6 +430,14 @@ function media_tidy(): void
     $day = gmdate('Y-m-d H:i:s', time() - 86400);
     $week = gmdate('Y-m-d H:i:s', time() - 7 * 86400);
     media_delete_where("(status = 'uploading' AND created_at < ?) OR (status = 'failed' AND created_at < ?)", [$day, $week]);
+    // waiting to be made smaller, but the original has gone (so no worker will ever take it)
+    $stmt = db()->prepare("SELECT id FROM stub_media WHERE status = 'processing' AND created_at < ?");
+    $stmt->execute([$day]);
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
+        if (!is_file(media_src((int) $id))) {
+            db()->prepare("UPDATE stub_media SET status = 'failed' WHERE id = ?")->execute([$id]);
+        }
+    }
 }
 
 /** Sends a file, with Range support (video seeking needs it). */

@@ -3,7 +3,8 @@
  * Fills the LOCAL development database with a demo account and sample concerts and festivals,
  * with dates relative to today so both the Home and Upcoming tabs have something to show, and a
  * second account, a friend (already friends with the demo account), for trying shared stubs: the
- * friend has invited the demo account onto one of its past shows, rated it and left a comment.
+ * friend has invited the demo account onto one of its past shows, rated it and left a comment. A third,
+ * nobody's friend, has rated some of the same bands, for the feed's Everyone tab and band pages.
  * Run by `npm run dev` (it only adds an account that isn't there yet) and by `npm run dev:reset-db`.
  * Refuses to run against any database whose name doesn't end in _dev.
  */
@@ -18,6 +19,7 @@ const DEMO_USERNAME = 'demouser';
 const DEMO_PASSWORD = 'demo-password';
 const FRIEND_USERNAME = 'demofriend';
 const FRIEND_PASSWORD = 'demo-password';
+const STRANGER_USERNAME = 'demostranger';
 
 $dbName = (string) config('client', 'database');
 if (!getenv('CROWDNOTE_CONFIG') || !str_ends_with($dbName, '_dev')) {
@@ -45,6 +47,9 @@ if ($userIdOf(DEMO_USERNAME) === null) {
 }
 if ($userIdOf(FRIEND_USERNAME) === null) {
     seed_friend($pdo, $userIdOf(DEMO_USERNAME), $day, $photo);
+}
+if ($userIdOf(STRANGER_USERNAME) === null) {
+    seed_stranger($pdo, $day, $photo);
 }
 // friends, unless they've ever had a friendship (so unfriending them while testing sticks)
 $demoId = $userIdOf(DEMO_USERNAME);
@@ -86,6 +91,24 @@ foreach ($festivals as [$name, $start, $end, $location]) {
 }
 
 echo "Demo login: " . DEMO_USERNAME . " / " . DEMO_PASSWORD . "\n";
+}
+
+/** Someone the demo account doesn't know, who has rated some of the bands it has seen. */
+function seed_stranger(PDO $pdo, callable $day, callable $photo): void
+{
+    $pdo->prepare('INSERT INTO users (fname, lname, username, password, email) VALUES (?, ?, ?, ?, ?)')
+        ->execute(['Robin', 'Okafor', STRANGER_USERNAME, password_hash(DEMO_PASSWORD, PASSWORD_DEFAULT), 'stranger@example.com']);
+    $id = (int) $pdo->lastInsertId();
+    echo "Adding sample ratings from '" . STRANGER_USERNAME . "' (not a friend):\n";
+    $insert = $pdo->prepare('INSERT INTO concerts (artist, date, location, cover_img, rating, rating_note, favourite_song, rated_at, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    foreach ([
+        ['Metric', -30, 'MTELUS, Montreal', 4.5, 'Tight from the first note. They played nearly all of Fantasies.', 'Help I\'m Alive', 2],
+        ['Metric', -410, 'Commodore Ballroom, Vancouver', 3.5, 'Great band, muddy sound at the back.', 'Black Sheep', 300],
+        ['Arkells', -95, 'FirstOntario Centre, Hamilton', 5, 'Hometown show. Nobody sat down once.', 'Leather Jacket', 26],
+        ['Coldplay', -600, 'BC Place, Vancouver', 4, 'The wristbands really are that good.', 'Fix You', 900],
+    ] as [$artist, $offset, $location, $rating, $note, $song, $hoursAgo]) {
+        $insert->execute([$artist, $day($offset), $location, $photo($artist), $rating, $note, $song, gmdate('Y-m-d H:i:s', time() - $hoursAgo * 3600), $id]);
+    }
 }
 
 /**

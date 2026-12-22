@@ -33,7 +33,7 @@ if ($method === 'DELETE') {
     thread((int) $comment['concert_id'], (int) $comment['owner'], $userId);
 }
 
-$rating = visible_rating($id, $userId);
+$rating = open_rating($id, $userId);
 if (!$rating) {
     respond(['status' => 0, 'message' => 'That rating isn’t there any more.'], 404);
 }

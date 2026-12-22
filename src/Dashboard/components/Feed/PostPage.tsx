@@ -31,13 +31,15 @@ interface PostPageProps {
   /** Put the cursor in the comment box straight away. */
   compose: boolean;
   onBack: () => void;
+  /** What Back goes back to. */
+  backLabel: string;
 }
 
 /**
- * One rating and the whole conversation about it. Refreshed every 20 seconds while the page is
+ * One rating and, if it's yours or a friend's, the whole conversation about it. Refreshed every 20 seconds while the page is
  * visible, so a back-and-forth keeps up.
  */
-export function PostPage({ postId, compose, onBack }: PostPageProps) {
+export function PostPage({ postId, compose, onBack, backLabel }: PostPageProps) {
   const [data, setData] = useState<PostData | null>(null);
   const [missing, setMissing] = useState(false);
   const wide = useWide();
@@ -79,14 +81,14 @@ export function PostPage({ postId, compose, onBack }: PostPageProps) {
   return (
     <div className={`post-page${wide ? ' wide' : ''}`}>
       <button className="back-link glass post-back" onClick={onBack}>
-        <FontAwesomeIcon icon={faArrowLeft} /> Feed
+        <FontAwesomeIcon icon={faArrowLeft} /> {backLabel}
       </button>
 
       {missing ? (
         <div className="empty-state feed-empty">
           <span className="feed-empty-icon" aria-hidden="true"><FontAwesomeIcon icon={faCommentSlash} /></span>
           <strong>This post isn’t here any more</strong>
-          The rating may have been cleared or the show deleted, or you’re no longer friends.
+          The rating may have been cleared, or the show deleted.
         </div>
       ) : !data ? (
         <div className="post-layout">
@@ -98,9 +100,10 @@ export function PostPage({ postId, compose, onBack }: PostPageProps) {
           <PostCard post={data.post}>
             {!wide && (
               <div className="post-setlist">
-                <SetlistSection artist={data.post.artist} date={data.post.date} preview={8} />
+                <SetlistSection artist={data.post.artist} date={data.post.date} favourite={data.post.favourite_song} preview={8} />
               </div>
             )}
+            {data.post.can_comment ? (
             <section className="post-conversation" aria-labelledby="post-comments-title">
               <h2 id="post-comments-title">{commentCount(data.comments.length)}</h2>
               <CommentThread
@@ -112,10 +115,15 @@ export function PostPage({ postId, compose, onBack }: PostPageProps) {
                 emptyText={data.post.by.me ? 'When friends comment on your rating, it shows up here.' : 'Start the conversation.'}
               />
             </section>
+            ) : (
+              <div className="post-conversation">
+                <p className="post-friends-only">Comments are between friends, so you can’t see or add any here.</p>
+              </div>
+            )}
           </PostCard>
           {wide && (
             <aside className="post-side" aria-label="Setlist">
-              <SetlistSection artist={data.post.artist} date={data.post.date} />
+              <SetlistSection artist={data.post.artist} date={data.post.date} favourite={data.post.favourite_song} />
             </aside>
           )}
         </div>

@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowRightFromBracket, faUserGear, faUserGroup } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRightFromBracket, faMagnifyingGlass, faUserGear, faUserGroup } from "@fortawesome/free-solid-svg-icons";
 import "./css/Navbar.css";
 import logo from './../../images/logo_transparent.png';
 import { NavItem } from "..";
@@ -13,6 +13,7 @@ interface NavbarProps {
   onNavItemClick: (navItem: NavItem) => void;
   user: CurrentUser;
   onLogout: () => void;
+  onFindBand: () => void;
   /** Friend requests and invites to shows waiting for an answer; shown as a badge. */
   waitingCount: number;
 }
@@ -25,7 +26,7 @@ const TABS: { id: NavItem; label: string }[] = [
   { id: "discover", label: "Discover" },
 ];
 
-export function Navbar({ currentNav, onNavItemClick, user, onLogout, waitingCount }: NavbarProps) {
+export function Navbar({ currentNav, onNavItemClick, user, onLogout, onFindBand, waitingCount }: NavbarProps) {
   const tabsRef = useRef<HTMLElement>(null);
   const bubbleRef = useRef<HTMLSpanElement>(null);
   useStickyBubble(tabsRef, bubbleRef, currentNav);
@@ -52,6 +53,9 @@ export function Navbar({ currentNav, onNavItemClick, user, onLogout, waitingCoun
       </nav>
 
       <div className="topbar-end">
+        <button className="search-button glass" onClick={onFindBand} aria-label="Find a band" title="Find a band">
+          <FontAwesomeIcon icon={faMagnifyingGlass} />
+        </button>
         <button
           className={`friends-button glass${currentNav === "friends" ? " active" : ""}`}
           onClick={() => onNavItemClick("friends")}
