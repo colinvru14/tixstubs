@@ -32,8 +32,16 @@ export function AuthCallback() {
   const navigate = useNavigate();
   const { auth, refresh } = useAuth();
   const checking = auth.status === 'loading';
+  // Signing in from the iPhone app (see api/lib/oauth.php): this page is in its sign-in sheet, and only passes
+  // the answer on. The app finishes with its own session, which this browser doesn't have.
+  const { search } = window.location;
+  const toApp = (new URLSearchParams(search).get('state') ?? '').startsWith('ios-') ? `crowdnote://auth/${provider}${search}` : null;
 
   useEffect(() => {
+    if (toApp) {
+      window.location.replace(toApp);
+      return;
+    }
     // Wait for the app's first "who's logged in?" check. Sent alongside, it would carry the session
     // cookie that finishing a sign-in replaces, and could undo the new login.
     if (checking) return;
@@ -57,12 +65,13 @@ export function AuthCallback() {
       else if (result.status === 'link') navigate('/login', { replace: true, state: { link: { provider: result.provider, email: result.email } } });
       else navigate('/signup?finish=1', { replace: true, state: { social: { provider: result.provider, profile: result.profile } } });
     });
-  }, [provider, navigate, refresh, checking]);
+  }, [provider, navigate, refresh, checking, toApp]);
 
   return (
     <div className="auth-callback" role="status">
       {provider === 'apple' ? <FaApple className="auth-callback-logo" /> : <FcGoogle className="auth-callback-logo" />}
       <p>Signing you in…</p>
+      {toApp && <a href={toApp}>Go back to CrowdNote</a>}
     </div>
   );
 }
