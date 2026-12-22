@@ -20,7 +20,7 @@ function my_concert(int $concertId, int $userId): array
 function stub_members(int $stubId): array
 {
     $stmt = db()->prepare(
-        'SELECT u.id AS user_id, u.username, u.fname, u.lname, c.rating, c.rating_note
+        'SELECT u.id AS user_id, u.username, u.fname, u.lname, u.photo, c.rating, c.rating_note
            FROM concerts c JOIN users u ON u.id = c.user_id
           WHERE c.stub_id = ? ORDER BY c.id'
     );
@@ -65,7 +65,7 @@ function utc_iso(string $value): string
 /** Public bits of a person, for lists. */
 function person(array $row): array
 {
-    return ['username' => $row['username'], 'fname' => $row['fname'], 'lname' => $row['lname']];
+    return ['username' => $row['username'], 'fname' => $row['fname'], 'lname' => $row['lname'], 'photo' => (string) ($row['photo'] ?? '')];
 }
 
 /**
@@ -78,7 +78,7 @@ function with_friends(array $concerts, int $userId): array
     if ($stubIds) {
         $marks = implode(',', array_fill(0, count($stubIds), '?'));
         $stmt = db()->prepare(
-            "SELECT c.stub_id, u.username, u.fname, u.lname
+            "SELECT c.stub_id, u.username, u.fname, u.lname, u.photo
                FROM concerts c JOIN users u ON u.id = c.user_id
               WHERE c.stub_id IN ($marks) AND c.user_id <> ? ORDER BY c.id"
         );

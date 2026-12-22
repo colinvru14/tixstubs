@@ -1,0 +1,103 @@
+<?php
+/**
+ * Your account page.
+ *   GET    → {username, fname, lname, email, photo, member_since: "YYYY-MM-DD", has_password,
+ *             photos: whether photos are set up here, sign_ins: ["google", "apple"] that are connected}
+ *   POST   {fname, lname} → changes your name; 422 with the problems otherwise
+ *   DELETE {password} (or {username}, for an account with no password) → deletes the account and
+ *          everything in it, as the Privacy Policy says, and logs out
+ */
+require __DIR__ . '/../lib/bootstrap.php';
+require __DIR__ . '/../lib/accounts.php';
+require __DIR__ . '/../lib/stubs.php';
+require __DIR__ . '/../lib/photos.php';
+
+$method = method('GET', 'POST', 'DELETE');
+$userId = require_user();
+
+$stmt = db()->prepare('SELECT username, fname, lname, email, password, photo, account_made FROM users WHERE id = ?');
+$stmt->execute([$userId]);
+$user = $stmt->fetch();
+if (!$user) {
+    respond(['status' => 0, 'message' => 'Not logged in'], 401);
+}
+
+if ($method === 'GET') {
+    $stmt = db()->prepare('SELECT provider FROM user_identities WHERE user_id = ? ORDER BY provider');
+    $stmt->execute([$userId]);
+    respond([
+        'status' => 1,
+        'username' => $user['username'],
+        'fname' => $user['fname'],
+        'lname' => $user['lname'],
+        'email' => $user['email'],
+        'photo' => $user['photo'],
+        'member_since' => substr((string) $user['account_made'], 0, 10),
+        'has_password' => $user['password'] !== '',
+        'photos' => photos_available(),
+        'sign_ins' => $stmt->fetchAll(PDO::FETCH_COLUMN),
+    ]);
+}
+
+if ($method === 'POST') {
+    $in = json_body();
+    $fname = $in['fname'] ?? '';
+    $lname = $in['lname'] ?? '';
+    $errors = name_errors($fname, $lname);
+    if ($errors) {
+        respond(['status' => 0, 'message' => implode(' ', $errors)], 422);
+    }
+    db()->prepare('UPDATE users SET fname = ?, lname = ? WHERE id = ?')->execute([$fname, $lname, $userId]);
+    respond(['status' => 1, 'fname' => $fname, 'lname' => $lname]);
+}
+
+// DELETE: ask for the password again (or, without one, the username typed out) so a slip can't do it
+$in = json_body();
+$confirmed = $user['password'] !== ''
+    ? password_verify($in['password'] ?? '', $user['password'])
+    : ($in['username'] ?? '') === $user['username'];
+if (!$confirmed) {
+    respond(['status' => 0, 'message' => $user['password'] !== '' ? 'That password isn’t right.' : 'Type your username exactly to confirm.'], 403);
+}
+delete_account($userId);
+start_session();
+$_SESSION = [];
+$params = session_get_cookie_params();
+setcookie(session_name(), '', ['expires' => time() - 3600, 'path' => $params['path'], 'secure' => $params['secure'], 'httponly' => true, 'samesite' => 'Lax']);
+session_destroy();
+respond(['status' => 1, 'message' => 'Account deleted']);
+
+/**
+ * Deletes the account and everything that belongs to it: shows and ratings (leaving shared stubs as
+ * deleting each show does), comments, invites, friendships, Spotify, Discover, sign-ins and the photo.
+ * What friends keep: their own copies of shows you went to together, and their own ratings.
+ */
+function delete_account(int $userId): void
+{
+    $photo = current_photo($userId);
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('SELECT id, stub_id FROM concerts WHERE user_id = ?');
+        $stmt->execute([$userId]);
+        $concerts = $stmt->fetchAll();
+        $run = fn (string $sql, array $args) => $pdo->prepare($sql)->execute($args);
+        $run('DELETE FROM stub_comments WHERE user_id = ?', [$userId]);
+        $run('DELETE FROM rating_comments WHERE user_id = ? OR concert_id IN (SELECT id FROM concerts WHERE user_id = ?)', [$userId, $userId]);
+        $run('DELETE FROM stub_invites WHERE from_user = ? OR to_user = ?', [$userId, $userId]);
+        $run('DELETE FROM friendships WHERE from_user = ? OR to_user = ?', [$userId, $userId]);
+        $run('DELETE FROM concerts WHERE user_id = ?', [$userId]);
+        foreach (array_unique(array_filter(array_map(fn ($c) => (int) $c['stub_id'], $concerts))) as $stubId) {
+            tidy_stub($stubId);
+        }
+        foreach (['festivals', 'spotify_artists', 'spotify_links', 'user_areas', 'discover_cache', 'user_identities'] as $table) {
+            $run("DELETE FROM $table WHERE user_id = ?", [$userId]);
+        }
+        $run('DELETE FROM users WHERE id = ?', [$userId]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+    remove_photo_file($photo);
+}

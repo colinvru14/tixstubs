@@ -44,7 +44,7 @@ function rating_comments(array $ownerOf, int $userId): array
     $ids = array_keys($ownerOf);
     $marks = implode(',', array_fill(0, count($ids), '?'));
     $stmt = db()->prepare(
-        "SELECT rc.id, rc.concert_id, rc.user_id, rc.body, rc.created_at, u.username, u.fname, u.lname
+        "SELECT rc.id, rc.concert_id, rc.user_id, rc.body, rc.created_at, u.username, u.fname, u.lname, u.photo
            FROM rating_comments rc JOIN users u ON u.id = rc.user_id
           WHERE rc.concert_id IN ($marks) ORDER BY rc.created_at, rc.id"
     );
@@ -65,7 +65,7 @@ function rating_comments(array $ownerOf, int $userId): array
 
 /** The columns a feed post is built from (concerts c joined with users u). */
 const FEED_COLUMNS = 'c.id, c.artist, c.shared_with, c.date, c.location, c.cover_img, c.rating, c.rating_note, c.stub_id,
-    c.rated_at, c.user_id, u.username, u.fname, u.lname, ' . FEED_SORT_SQL . ' AS sort_at';
+    c.rated_at, c.user_id, u.username, u.fname, u.lname, u.photo, ' . FEED_SORT_SQL . ' AS sort_at';
 
 /** How many comments each rating has, keyed by concert id. */
 function comment_counts(array $concertIds): array
@@ -93,7 +93,7 @@ function feed_posts(array $rows, int $userId, array $friends): array
     if ($stubIds) {
         $marks = implode(',', array_fill(0, count($stubIds), '?'));
         $stmt = db()->prepare(
-            "SELECT c.stub_id, c.user_id, u.username, u.fname, u.lname
+            "SELECT c.stub_id, c.user_id, u.username, u.fname, u.lname, u.photo
                FROM concerts c JOIN users u ON u.id = c.user_id WHERE c.stub_id IN ($marks) ORDER BY c.id"
         );
         $stmt->execute($stubIds);

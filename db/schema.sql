@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `password` text NOT NULL COMMENT 'password_hash() output, never plain text',
   `email` text NOT NULL,
   `account_made` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `photo` varchar(64) NOT NULL DEFAULT '' COMMENT 'profile photo file name in upload_dir/avatars, or empty',
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

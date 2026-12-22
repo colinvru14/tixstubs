@@ -14,7 +14,7 @@ $userId = require_user();
 
 if ($method === 'GET') {
     $stmt = db()->prepare(
-        "SELECT f.id, f.from_user, f.status, f.created_at, f.responded_at, u.username, u.fname, u.lname
+        "SELECT f.id, f.from_user, f.status, f.created_at, f.responded_at, u.username, u.fname, u.lname, u.photo
            FROM friendships f JOIN users u ON u.id = IF(f.from_user = ?, f.to_user, f.from_user)
           WHERE ? IN (f.from_user, f.to_user) AND f.status IN ('accepted', 'pending')
           ORDER BY u.fname, u.lname, u.username"

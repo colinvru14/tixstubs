@@ -9,7 +9,7 @@ ensure_db >/dev/null
 D=$(mktemp -d); pass=0; fail=0
 # The checks expect no Spotify, Google or Apple app on the main test server (they get mock ones further
 # down), so leave out any real ones set up for trying the app.
-(umask 077; grep -vE '^(spotify|google|apple)_' "$CROWDNOTE_CONFIG" > "$D/test.cnf")
+(umask 077; grep -vE '^(spotify|google|apple)_|^upload_dir=' "$CROWDNOTE_CONFIG" > "$D/test.cnf"; echo "upload_dir=$D/uploads" >> "$D/test.cnf")
 export CROWDNOTE_CONFIG="$D/test.cnf"
 TEST_PORT=8788
 start_api "$TEST_PORT"
@@ -207,7 +207,7 @@ FEA=$(req b POST concerts/ '{"artist":"Feed Band","date":"2022-01-01","rating":3
 FUN=$(req b POST concerts/ '{"artist":"Feed Unrated","date":"2022-01-02"}' | newid)
 t "feed: newest rating first"   "{\"posts\":[{\"id\":$FEA,\"artist\":\"Feed Band\"" a GET feed/
 t "feed: rating and note"       '"rating":3.5,"rating_note":"So loud","rated_at":"20' a GET feed/
-t "feed: who rated it"          "\"by\":{\"username\":\"$V\",\"fname\":\"Bob\",\"lname\":\"B\",\"me\":false}" a GET feed/
+t "feed: who rated it"          "\"by\":{\"username\":\"$V\",\"fname\":\"Bob\",\"lname\":\"B\",\"photo\":\"\",\"me\":false}" a GET feed/
 check "feed: unrated left out"  '0' "$(req a GET feed/ | grep -c 'Feed Unrated')"
 check "feed: not your own"      '0' "$(req a GET feed/ | grep -c '"me":true')"
 t "feed: yours"                 "\"by\":{\"username\":\"$U\"" a GET "feed/?who=me"
@@ -454,6 +454,52 @@ t "bad id = 400"                ' 400' a GET "concert/?id=abc"
 check "api/lib is blocked"         ' 403' "$(curl -s -o /dev/null -w ' %{http_code}' "$B/lib/bootstrap.php")"
 check "unknown endpoint = 404"      ' 404' "$(curl -s -o /dev/null -w ' %{http_code}' "$B/nope/")"
 t "demo account can log in"         '"fname":"Demo"' c POST login/ '{"username":"demouser","password":"demo-password"}'
+
+# Account page: member since, name, profile photo, password, deleting the account
+up() { # jar path file → "BODY CODE" (multipart upload of "photo")
+  curl -s -b "$D/$1" -c "$D/$1" -X POST -F "photo=@$3" -w ' %{http_code}' "$B/$2"
+}
+"$PHP" -r '$i = imagecreatetruecolor(900, 600); imagefill($i, 0, 0, imagecolorallocate($i, 200, 40, 90)); imagepng($i, $argv[1]); imagejpeg($i, $argv[2]);' "$D/pic.png" "$D/pic.jpg"
+echo 'not a picture' > "$D/pic.txt"
+t "account: logged out"             ' 401' z GET account/
+t "account: page"                   "\"member_since\":\"$(mysql_cli "$DB_NAME" -N -e "SELECT DATE(account_made) FROM users WHERE username = '$U'")\"" a GET account/
+t "account: has a password"         '"has_password":true,"photos":true,"sign_ins":[]' a GET account/
+t "account: name checked"           'Last name is required' a POST account/ '{"fname":"Anne","lname":""}'
+t "account: name changed"           '"fname":"Annie","lname":"O'"'"'Neil-Smith"' a POST account/ '{"fname":"Annie","lname":"O'"'"'Neil-Smith"}'
+t "account: name in me/"            '"fname":"Annie"' a GET me/
+check "photo: not a picture" ' 422' "$(up a account/photo/ "$D/pic.txt")"
+R=$(up a account/photo/ "$D/pic.png"); check "photo: upload" ' 200' "$R"
+P=$(echo "$R" | sed -E 's/.*"photo":"([0-9a-f]+\.webp)".*/\1/')
+check "photo: saved as webp"        '.webp' "$P"
+check "photo: in me/"               "\"photo\":\"$P\"" "$(req a GET me/)"
+check "photo: served"               '200 image/webp' "$(curl -s -b "$D/a" -o "$D/got.webp" -w '%{http_code} %{content_type}' "$B/avatar/?f=$P")"
+check "photo: 400 square"           '400x400' "$("$PHP" -r '$s = getimagesize($argv[1]); echo $s[0], "x", $s[1];' "$D/got.webp")"
+check "photo: needs login"          ' 401' "$(curl -s -o /dev/null -w ' %{http_code}' "$B/avatar/?f=$P")"
+check "photo: bad name"             ' 404' "$(curl -s -b "$D/a" -o /dev/null -w ' %{http_code}' "$B/avatar/?f=../../x")"
+check "photo: friends see it"       "\"username\":\"$U\",\"fname\":\"Annie\",\"lname\":\"O'Neil-Smith\",\"photo\":\"$P\"" "$(req b GET friends/)"
+R=$(up a account/photo/ "$D/pic.jpg"); P2=$(echo "$R" | sed -E 's/.*"photo":"([0-9a-f]+\.webp)".*/\1/')
+check "photo: replaced"             ' 200' "$R"
+check "photo: old one gone"         ' 404' "$(curl -s -b "$D/a" -o /dev/null -w ' %{http_code}' "$B/avatar/?f=$P")"
+t "photo: removed"                  '"photo":""' a DELETE account/photo/
+check "photo: file deleted"         '0' "$(ls "$D/uploads/avatars" | wc -l | tr -d ' ')"
+t "password: wrong current"         ' 403' a POST account/password/ '{"current":"nope-nope","password":"new-pass-123"}'
+t "password: too short"             'at least 8' a POST account/password/ '{"current":"p@ss word!","password":"short"}'
+t "password: same as before"        'current password' a POST account/password/ '{"current":"p@ss word!","password":"p@ss word!"}'
+t "password: changed"               'Password changed' a POST account/password/ '{"current":"p@ss word!","password":"new-pass-123"}'
+t "password: still logged in"       "\"username\":\"$U\"" a GET me/
+t "password: old one refused"       'Incorrect username or password' z POST login/ "{\"username\":\"$U\",\"password\":\"p@ss word!\"}"
+t "password: new one works"         '"status":1' z POST login/ "{\"username\":\"$U\",\"password\":\"new-pass-123\"}"
+X=tester$RANDOM$RANDOM
+req x POST signup/ "{\"username\":\"$X\",\"password\":\"bye-bye-123\",\"fname\":\"Del\",\"lname\":\"Ete\",\"email\":\"del@example.com\"}" >/dev/null
+req x POST concerts/ '{"artist":"Gone","date":"2024-01-01","location":"Nowhere"}' >/dev/null
+up x account/photo/ "$D/pic.png" >/dev/null
+t "delete: wrong password"          ' 403' x DELETE account/ '{"password":"nope"}'
+t "delete: done"                    'Account deleted' x DELETE account/ '{"password":"bye-bye-123"}'
+t "delete: logged out"              ' 401' x GET me/
+check "delete: account gone"        '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM users WHERE username = '$X'")"
+check "delete: shows gone"          '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM concerts WHERE artist = 'Gone' AND location = 'Nowhere'")"
+check "delete: photo gone"          '0' "$(ls "$D/uploads/avatars" | wc -l | tr -d ' ')"
+t "delete: can't log in"            'Incorrect username or password' z POST login/ "{\"username\":\"$X\",\"password\":\"bye-bye-123\"}"
 delete_test_accounts
 check "test accounts removed"    '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM users WHERE username REGEXP '^(tester|other)[0-9]+\$'")"
 echo; echo "PASSED $pass  FAILED $fail"; rm -rf "$D"

@@ -1,0 +1,343 @@
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faCamera, faKey, faLock, faTrashCan, faUser, faAt } from '@fortawesome/free-solid-svg-icons';
+import { FaApple } from 'react-icons/fa';
+import { FcGoogle } from 'react-icons/fc';
+import { api } from '../../../api';
+import { useAuth } from '../../../auth';
+import { AuthField } from '../../../SignIn/AuthField';
+import { Avatar } from '../People';
+import { PhotoCropper } from './PhotoCropper';
+import '../../../SignIn/css/Auth.css';
+import './css/Account.css';
+
+interface AccountData {
+  username: string;
+  fname: string;
+  lname: string;
+  email: string;
+  photo: string;
+  member_since: string; // YYYY-MM-DD
+  has_password: boolean;
+  photos: boolean;
+  sign_ins: ('google' | 'apple')[];
+}
+
+const errorMessage = (e: unknown, fallback: string) =>
+  (e as { response?: { data?: { message?: string } } }).response?.data?.message || fallback;
+
+/** "December 16, 2026" from "2026-12-16", without time zones moving the day. */
+function longDate(ymd: string): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+/** How long since a date, in words: "today", "5 days", "3 months", "1 year and 2 months". */
+export function memberFor(ymd: string, now = new Date()): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const start = new Date(y, m - 1, d);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((today.getTime() - start.getTime()) / 86_400_000);
+  if (days <= 0) return 'today';
+  let months = (today.getFullYear() - start.getFullYear()) * 12 + today.getMonth() - start.getMonth();
+  if (today.getDate() < start.getDate()) months -= 1;
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  if (months < 1) return plural(days, 'day');
+  if (months < 12) return plural(months, 'month');
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  return rest ? `${plural(years, 'year')} and ${plural(rest, 'month')}` : plural(years, 'year');
+}
+
+/** Your account: profile photo and how long you've been here, your name, password, and deleting it all. */
+export function AccountPage() {
+  const [account, setAccount] = useState<AccountData | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const { refresh } = useAuth();
+
+  useEffect(() => {
+    api
+      .get<AccountData>('account/')
+      .then(({ data }) => setAccount(data))
+      .catch(() => setLoadError(true));
+  }, []);
+
+  if (loadError) {
+    return <div className="empty-state">Your account couldn’t be loaded. Please reload the page.</div>;
+  }
+  if (!account) {
+    return (
+      <div className="account-layout" aria-label="Loading">
+        <div className="account-panel skeleton tall" />
+        <div className="account-main">
+          <div className="account-panel skeleton" />
+          <div className="account-panel skeleton" />
+        </div>
+      </div>
+    );
+  }
+
+  const update = (changes: Partial<AccountData>) => {
+    setAccount({ ...account, ...changes });
+    refresh(); // the navbar's name and photo
+  };
+
+  return (
+    <div className="account-layout">
+      <ProfileCard account={account} onChange={update} />
+      <div className="account-main">
+        <NameForm account={account} onChange={update} />
+        {account.has_password && <PasswordForm />}
+        <DeleteAccount account={account} />
+      </div>
+    </div>
+  );
+}
+
+function ProfileCard({ account, onChange }: { account: AccountData; onChange: (c: Partial<AccountData>) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const chosen = e.target.files?.[0];
+    e.target.value = ''; // picking the same file again still opens the cropper
+    setError(null);
+    if (chosen) setFile(chosen);
+  };
+
+  const upload = (square: Blob) => {
+    setBusy(true);
+    setError(null);
+    const form = new FormData();
+    form.append('photo', square, 'photo.jpg');
+    api
+      .post<{ photo: string }>('account/photo/', form)
+      .then(({ data }) => {
+        onChange({ photo: data.photo });
+        setFile(null);
+      })
+      .catch((e) => setError(errorMessage(e, 'The photo couldn’t be saved. Please try again.')))
+      .finally(() => setBusy(false));
+  };
+
+  const remove = () => {
+    setBusy(true);
+    setError(null);
+    api
+      .delete('account/photo/')
+      .then(() => onChange({ photo: '' }))
+      .catch((e) => setError(errorMessage(e, 'The photo couldn’t be removed. Please try again.')))
+      .finally(() => setBusy(false));
+  };
+
+  const since = memberFor(account.member_since);
+
+  return (
+    <section className="account-panel account-profile" aria-label="Profile">
+      <div className="account-photo">
+        <Avatar person={account} size={132} />
+        {account.photos && (
+          <button
+            type="button"
+            className="glass account-photo-button"
+            onClick={() => input.current?.click()}
+            disabled={busy}
+            aria-label={account.photo ? 'Change photo' : 'Add a photo'}
+            title={account.photo ? 'Change photo' : 'Add a photo'}
+          >
+            <FontAwesomeIcon icon={faCamera} />
+          </button>
+        )}
+      </div>
+      <h2 className="account-name">{account.fname} {account.lname}</h2>
+      <p className="account-username">@{account.username}</p>
+
+      <div className="account-since">
+        <span className="account-since-label">Member {since === 'today' ? 'since' : 'for'}</span>
+        <strong>{since === 'today' ? 'Today' : since}</strong>
+        <span className="account-since-date">Joined {longDate(account.member_since)}</span>
+      </div>
+
+      {account.photos ? (
+        <div className="account-photo-actions">
+          <button type="button" className="glass" onClick={() => input.current?.click()} disabled={busy}>
+            {account.photo ? 'Change photo' : 'Add a photo'}
+          </button>
+          {account.photo && (
+            <button type="button" className="glass" onClick={remove} disabled={busy}>Remove</button>
+          )}
+        </div>
+      ) : (
+        <p className="account-note">Profile photos aren’t available yet.</p>
+      )}
+      <p className="account-note">Your photo shows wherever your name does: to friends, in the Feed and on shared shows.</p>
+      {error && !file && <p className="account-error" role="alert">{error}</p>}
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} />
+
+      <dl className="account-facts">
+        <div>
+          <dt>Email</dt>
+          <dd>{account.email || '—'}</dd>
+        </div>
+        <div>
+          <dt>Signs in with</dt>
+          <dd className="account-signins">
+            {account.has_password && <span>Password</span>}
+            {account.sign_ins.includes('google') && <span><FcGoogle aria-hidden="true" /> Google</span>}
+            {account.sign_ins.includes('apple') && <span><FaApple aria-hidden="true" /> Apple</span>}
+          </dd>
+        </div>
+      </dl>
+
+      {file && <PhotoCropper file={file} busy={busy} error={error} onCancel={() => setFile(null)} onSave={upload} />}
+    </section>
+  );
+}
+
+function NameForm({ account, onChange }: { account: AccountData; onChange: (c: Partial<AccountData>) => void }) {
+  const [fname, setFname] = useState(account.fname);
+  const [lname, setLname] = useState(account.lname);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const changed = fname.trim() !== account.fname || lname.trim() !== account.lname;
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setSaved(false);
+    api
+      .post<{ fname: string; lname: string }>('account/', { fname, lname })
+      .then(({ data }) => {
+        onChange({ fname: data.fname, lname: data.lname });
+        setFname(data.fname);
+        setLname(data.lname);
+        setSaved(true);
+      })
+      .catch((e) => setError(errorMessage(e, 'Your name couldn’t be saved. Please try again.')))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <section className="account-panel">
+      <h2 className="account-panel-title"><FontAwesomeIcon icon={faUser} /> Your name</h2>
+      <p className="account-panel-sub">How friends see you. Your username, @{account.username}, stays the same, since that’s how friends find you.</p>
+      <form className="account-form" onSubmit={submit}>
+        <div className="account-row">
+          <AuthField id="account-fname" icon={faUser} label="First name" placeholder="First name" autoComplete="given-name" value={fname} onChange={(e) => { setFname(e.target.value); setSaved(false); }} required />
+          <AuthField id="account-lname" icon={faUser} label="Last name" placeholder="Last name" autoComplete="family-name" value={lname} onChange={(e) => { setLname(e.target.value); setSaved(false); }} required />
+        </div>
+        {error && <p className="account-error" role="alert">{error}</p>}
+        <div className="account-actions">
+          {saved && <span className="account-saved" role="status">Saved</span>}
+          <button type="submit" className="glass glass-primary" disabled={busy || !changed}>{busy ? 'Saving…' : 'Save name'}</button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function PasswordForm() {
+  const [current, setCurrent] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setSaved(false);
+    if (password !== confirm) {
+      setError('The new passwords don’t match.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    api
+      .post('account/password/', { current, password })
+      .then(() => {
+        setCurrent('');
+        setPassword('');
+        setConfirm('');
+        setSaved(true);
+      })
+      .catch((e) => setError(errorMessage(e, 'Your password couldn’t be changed. Please try again.')))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <section className="account-panel">
+      <h2 className="account-panel-title"><FontAwesomeIcon icon={faKey} /> Change password</h2>
+      <p className="account-panel-sub">At least 8 characters.</p>
+      <form className="account-form" onSubmit={submit}>
+        <AuthField id="account-current" type="password" icon={faLock} label="Current password" placeholder="Current password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
+        <div className="account-row">
+          <AuthField id="account-new" type="password" icon={faKey} label="New password" placeholder="New password" autoComplete="new-password" minLength={8} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <AuthField id="account-confirm" type="password" icon={faKey} label="New password again" placeholder="New password again" autoComplete="new-password" minLength={8} maxLength={72} value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+        </div>
+        {error && <p className="account-error" role="alert">{error}</p>}
+        <div className="account-actions">
+          {saved && <span className="account-saved" role="status">Password changed</span>}
+          <button type="submit" className="glass glass-primary" disabled={busy || !current || !password || !confirm}>
+            {busy ? 'Saving…' : 'Change password'}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function DeleteAccount({ account }: { account: AccountData }) {
+  const { logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [confirmation, setConfirmation] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    api
+      .delete('account/', { data: account.has_password ? { password: confirmation } : { username: confirmation } })
+      .then(() => logout()) // clears what the app kept in memory and goes to the login page
+      .catch((e) => {
+        setError(errorMessage(e, 'Your account couldn’t be deleted. Please try again.'));
+        setBusy(false);
+      });
+  };
+
+  return (
+    <section className="account-panel account-danger">
+      <h2 className="account-panel-title"><FontAwesomeIcon icon={faTrashCan} /> Delete account</h2>
+      <p className="account-panel-sub">
+        Deletes your account and everything in it for good: your shows, ratings, notes, comments, friends, photo and
+        connected Spotify. Friends keep their own copies of shows you went to together. This can’t be undone.
+      </p>
+      {!open ? (
+        <div className="account-actions">
+          <button type="button" className="glass glass-danger" onClick={() => setOpen(true)}>Delete my account…</button>
+        </div>
+      ) : (
+        <form className="account-form" onSubmit={submit}>
+          {account.has_password ? (
+            <AuthField id="account-delete-password" type="password" icon={faLock} label="Your password" placeholder="Your password, to confirm" autoComplete="current-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} required autoFocus />
+          ) : (
+            <AuthField id="account-delete-username" icon={faAt} label="Your username" placeholder={`Type ${account.username} to confirm`} autoComplete="off" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} required autoFocus />
+          )}
+          {error && <p className="account-error" role="alert">{error}</p>}
+          <div className="account-actions">
+            <button type="button" className="glass" onClick={() => { setOpen(false); setConfirmation(''); setError(null); }} disabled={busy}>Cancel</button>
+            <button type="submit" className="glass glass-danger" disabled={busy || !confirmation || (!account.has_password && confirmation !== account.username)}>
+              {busy ? 'Deleting…' : 'Delete everything'}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

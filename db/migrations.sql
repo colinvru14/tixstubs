@@ -184,3 +184,13 @@ CREATE TABLE IF NOT EXISTS `user_identities` (
   UNIQUE KEY `provider_subject` (`provider`, `subject`),
   KEY `user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: profile photos. users.photo is the file's name in the upload folder (see api/lib/photos.php).
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE users ADD COLUMN photo varchar(64) NOT NULL DEFAULT \'\' AFTER account_made',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'photo');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;

@@ -22,7 +22,7 @@ if ($method === 'DELETE') {
 
 $concert = my_concert($id, $userId);
 $username = ltrim(trim((string) (json_body()['username'] ?? '')), '@');
-$stmt = db()->prepare('SELECT id, username, fname, lname FROM users WHERE username = ?');
+$stmt = db()->prepare('SELECT id, username, fname, lname, photo FROM users WHERE username = ?');
 $stmt->execute([$username]);
 $friend = $stmt->fetch();
 if (!$friend) {

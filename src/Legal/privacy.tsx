@@ -20,7 +20,7 @@ export const PRIVACY: LegalDoc = {
     "No ads, no analytics, no tracking cookies, and we never sell your information.",
     "If you connect Spotify, we only read which artists you play most and follow, to suggest shows. Disconnect any time.",
     "Imported order PDFs are read in your browser. Only each show's name, date, venue and city reach us.",
-    <>Want your account deleted? Email <Contact privacy />.</>,
+    <>You can delete your account yourself, on the Account page, or by emailing <Contact privacy />.</>,
   ],
   sections: [
     {
@@ -30,6 +30,9 @@ export const PRIVACY: LegalDoc = {
         <>
           <p><strong>Your account.</strong> Your first and last name, username, email address and password. Passwords are
             stored only as a one-way hash, so nobody (us included) can read them.</p>
+          <p><strong>Your profile photo, if you add one.</strong> The square you crop on the Account page, saved again at a
+            small size. Saving it again drops everything else the original file carried, such as where and when it
+            was taken.</p>
           <p><strong>Google or Apple, if you sign in with them.</strong> Your name, your email address and the id Google or
             Apple gives your account, which is how we recognise you the next time. We don't get your Google or Apple
             password or anything else from those accounts. If you choose to hide your email from Apple, we get a private
@@ -90,8 +93,10 @@ export const PRIVACY: LegalDoc = {
           <p><strong>Your Discover page</strong>, your area and your Spotify artists are only for you. Friends don't see
             them.</p>
           <p><strong>Finding you.</strong> There's no public directory. Someone can only find you by typing your exact
-            username. When they send you a friend request, they see your name and username.</p>
-          <p><strong>Friends</strong> see your name and username and your rated shows, and can add you to a show. You
+            username. When they send you a friend request, they see your name, username and profile photo.</p>
+          <p><strong>Your profile photo</strong> shows wherever your name does: to friends, in the Feed, on shared shows
+            and comments, and with friend requests. It's only shown to people who are logged in to CrowdNote.</p>
+          <p><strong>Friends</strong> see your name, username, profile photo and rated shows, and can add you to a show. You
             choose whether to accept.</p>
           <p><strong>On a shared show</strong>, everyone on that show sees who else is on it, each person's rating and rating
             note for it, and the comments. Comments you post there are visible to everyone on the show, including
@@ -147,7 +152,7 @@ export const PRIVACY: LegalDoc = {
             delete the keys and the artists we read from it straight away. You can also remove CrowdNote's access from
             your Spotify account settings. Clearing your area in Discover deletes it. If you sign in with Google or Apple, you
             can remove CrowdNote from your Google or Apple account settings at any time.</p>
-          <p>When your account is deleted, we delete your account, shows, ratings, friendships, comments, area and
+          <p>When your account is deleted, we delete your account, profile photo, shows, ratings, friendships, comments, area and
             anything from Spotify, along with the link to your Google or Apple sign-in. Server logs
             and backups are kept by our host for a limited time before they're overwritten.</p>
         </>
@@ -160,7 +165,8 @@ export const PRIVACY: LegalDoc = {
         <>
           <p>In the app you can edit or delete your shows, ratings and notes, delete your comments, remove friends, leave a
             shared show by deleting it from your list, change your Discover area, and connect or disconnect Spotify.</p>
-          <p>To get a copy of your information, correct your account details or delete your account, email <Contact privacy />.
+          <p>On the Account page you can change your name, photo and password, and delete your account. To get a copy of
+            your information, correct anything else or delete your account another way, email <Contact privacy />.
             Depending on where you live, privacy laws such as Quebec's Act respecting the protection of personal
             information in the private sector, Canada's PIPEDA, the EU and UK GDPR or California's CCPA may give you
             further rights, and you can complain to your local data protection authority (in Quebec, the Commission

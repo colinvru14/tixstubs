@@ -3,7 +3,7 @@ import { useLocation, useMatch, useNavigate } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { Footer, NavItem, Navbar } from "../CrowdNote";
-import { AddConcert, AddEventButton, Discover, Feed, Festivals, FriendsPage, Home, PostPage, useFriends, useInvites } from "./components";
+import { AccountPage, AddConcert, AddEventButton, Discover, Feed, Festivals, FriendsPage, Home, PostPage, useFriends, useInvites } from "./components";
 import type { SpotifyResult } from "./components/Discover";
 import { ConcertForm, EventType, FestivalForm } from "./components/AddConcert/components";
 import { EditEventContext, EditTarget } from "./components/EventDetails";
@@ -18,6 +18,7 @@ const SUBTITLES: Record<NavItem, string> = {
   feed: "What your friends thought of the shows they’ve been to",
   discover: "Upcoming shows near you, picked for your taste",
   friends: "Your people, and the shows they’ve added you to",
+  account: "Your profile, password and account",
 };
 
 /** The page heading while adding something, in place of the greeting. */
@@ -114,6 +115,8 @@ export function Dashboard() {
         return <Discover spotifyResult={spotifyResult} onDismissResult={() => setSpotifyResult(null)} onGoTo={handleNavItemClick} />;
       case "feed":
         return <Feed friendCount={friends ? friends.friends.length : null} onGoTo={handleNavItemClick} onOpenPost={openPost} />;
+      case "account":
+        return <AccountPage />;
       case "friends":
         return (
           <FriendsPage
@@ -173,11 +176,11 @@ export function Dashboard() {
                   <h1 className="greeting">{ADD_HEADINGS[adding].title}</h1>
                 </div>
               </div>
-            ) : currentNav === "friends" || currentNav === "feed" || currentNav === "discover" ? (
+            ) : currentNav === "friends" || currentNav === "feed" || currentNav === "discover" || currentNav === "account" ? (
               <div className="page-header" key={`heading-${currentNav}`}>
                 <div>
                   <p className="eyebrow">{SUBTITLES[currentNav]}</p>
-                  <h1 className="greeting">{{ feed: "Feed", discover: "Discover", friends: "Friends" }[currentNav]}</h1>
+                  <h1 className="greeting">{{ feed: "Feed", discover: "Discover", friends: "Friends", account: "Account" }[currentNav]}</h1>
                 </div>
               </div>
             ) : (

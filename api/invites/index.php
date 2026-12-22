@@ -29,7 +29,7 @@ function my_copy(array $concert, int $userId): ?array
 
 if ($method === 'GET') {
     $stmt = db()->prepare(
-        "SELECT i.id, i.stub_id, i.concert_id, i.created_at, u.username, u.fname, u.lname
+        "SELECT i.id, i.stub_id, i.concert_id, i.created_at, u.username, u.fname, u.lname, u.photo
            FROM stub_invites i JOIN users u ON u.id = i.from_user
           WHERE i.to_user = ? AND i.status = 'pending' ORDER BY i.id DESC"
     );
