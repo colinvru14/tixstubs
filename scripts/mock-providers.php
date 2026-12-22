@@ -64,7 +64,9 @@ if ($path === '/google/auth' || $path === '/apple/auth') {
 if ($path === '/google/token' || $path === '/apple/token') {
     $apple = $path === '/apple/token';
     $issuer = $mockOrigin . ($apple ? '/apple' : '/google');
-    $clientId = $apple ? 'com.example.crowdnote' : 'google-test-client';
+    // Apple also takes the iPhone app's bundle id, with no redirect_uri: its codes come from the phone's own sheet
+    $native = $apple && ($_POST['client_id'] ?? '') === 'com.example.crowdnote.app' && !isset($_POST['redirect_uri']);
+    $clientId = $apple ? ($native ? 'com.example.crowdnote.app' : 'com.example.crowdnote') : 'google-test-client';
     if (($_POST['client_id'] ?? '') !== $clientId) {
         out(401, ['error' => 'invalid_client']);
         return;

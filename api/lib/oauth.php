@@ -16,9 +16,16 @@
  *          password accounts aren't verified, so someone could have signed up with yours);
  *        - anyone else picks a username to finish making their account (auth/complete/).
  *
+ * The iPhone app does the same with {client: "ios"} at step 1:
+ *   - Google: in the system's sign-in sheet, with the website's client. The state starts with "ios-", which
+ *     tells the /auth/google page to hand the answer to the app (crowdnote://auth/google) and not use it.
+ *   - Apple: with the phone's own sheet, given our nonce. Its code is for the app's bundle id, so that's who
+ *     we trade it as. The app and the Services ID are the same team's, so a person has the same id in both.
+ *
  * Config ([crowdnote] group):
  *   google_client_id, google_client_secret    a "Web application" OAuth client at console.cloud.google.com
  *   apple_client_id                           the Services ID (e.g. com.colinmatti.crowdnote.web)
+ *   apple_app_id                              the iPhone app's bundle id, if not APPLE_APP_ID below
  *   apple_team_id, apple_key_id               from developer.apple.com
  *   apple_private_key_file                    the path to the .p8 key, outside the web root
  * The *_auth_url, *_token_url and *_issuer settings point somewhere else only for tests.
@@ -26,6 +33,7 @@
 require_once __DIR__ . '/accounts.php';
 
 const OAUTH_PROVIDERS = ['google', 'apple'];
+const APPLE_APP_ID = 'com.colinmatti.crowdnote';
 const OAUTH_STATE_LIFETIME = 600;  // 10 minutes to get through the provider's page
 const OAUTH_PENDING_LIFETIME = 1800; // and 30 to finish signing up or log in to connect
 
@@ -69,15 +77,18 @@ function oauth_redirect_uri(string $provider): string
     return site_origin() . ($provider === 'apple' ? '/api/auth/apple/return/' : '/auth/google');
 }
 
-/** Remembers a one-time state for this browser and returns the provider's sign-in page. */
-function oauth_start(string $provider): string
+/**
+ * Remembers a one-time state for this browser (or the iPhone app) and returns
+ * ['url' => the provider's sign-in page, 'state', 'nonce'].
+ */
+function oauth_start(string $provider, bool $ios = false): array
 {
-    $state = bin2hex(random_bytes(16));
+    $state = ($ios ? 'ios-' : '') . bin2hex(random_bytes(16));
     $nonce = bin2hex(random_bytes(16));
     $redirect = oauth_redirect_uri($provider);
     start_session();
     $pending = array_filter($_SESSION['oauth_states'] ?? [], fn ($s) => $s['at'] > time() - OAUTH_STATE_LIFETIME);
-    $pending[$state] = ['provider' => $provider, 'nonce' => $nonce, 'redirect' => $redirect, 'at' => time()];
+    $pending[$state] = ['provider' => $provider, 'nonce' => $nonce, 'redirect' => $redirect, 'ios' => $ios, 'at' => time()];
     $_SESSION['oauth_states'] = array_slice($pending, -5, null, true); // a few tabs at once at most
     session_write_close();
 
@@ -95,7 +106,7 @@ function oauth_start(string $provider): string
         $params += ['scope' => 'name email', 'response_mode' => 'form_post'];
     }
     $url = oauth_setting($provider, 'auth_url');
-    return $url . (str_contains($url, '?') ? '&' : '?') . http_build_query($params);
+    return ['url' => $url . (str_contains($url, '?') ? '&' : '?') . http_build_query($params), 'state' => $state, 'nonce' => $nonce];
 }
 
 /** Takes back the state saved by oauth_start (each works once). Returns it, or null if it's unknown or old. */
@@ -117,8 +128,9 @@ function oauth_take_state(string $provider, string $state): ?array
  */
 function oauth_identity(string $provider, string $code, array $saved): ?array
 {
-    $clientId = config('crowdnote', "{$provider}_client_id");
-    $secret = $provider === 'apple' ? apple_client_secret() : config('crowdnote', 'google_client_secret');
+    $native = $provider === 'apple' && !empty($saved['ios']); // from the phone's own sheet
+    $clientId = $native ? config('crowdnote', 'apple_app_id', APPLE_APP_ID) : config('crowdnote', "{$provider}_client_id");
+    $secret = $provider === 'apple' ? apple_client_secret($clientId) : config('crowdnote', 'google_client_secret');
     if ($secret === null || $code === '') {
         return null;
     }
@@ -132,10 +144,9 @@ function oauth_identity(string $provider, string $code, array $saved): ?array
         CURLOPT_POSTFIELDS => http_build_query([
             'grant_type' => 'authorization_code',
             'code' => $code,
-            'redirect_uri' => $saved['redirect'],
             'client_id' => $clientId,
             'client_secret' => $secret,
-        ]),
+        ] + ($native ? [] : ['redirect_uri' => $saved['redirect']])),
     ]);
     $body = curl_exec($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -184,10 +195,11 @@ function base64url(string $bytes): string
 }
 
 /**
- * Apple's "client secret" is a short-lived JWT signed (ES256) with the app's private key.
+ * Apple's "client secret" is a short-lived JWT signed (ES256) with our private key,
+ * for the Services ID (the website) or the bundle id (the iPhone app).
  * Returns null if the key can't be read.
  */
-function apple_client_secret(): ?string
+function apple_client_secret(string $clientId): ?string
 {
     $key = openssl_pkey_get_private((string) @file_get_contents((string) config('crowdnote', 'apple_private_key_file')));
     if ($key === false) {
@@ -200,7 +212,7 @@ function apple_client_secret(): ?string
         'iat' => time(),
         'exp' => time() + 300,
         'aud' => oauth_setting('apple', 'issuer'),
-        'sub' => config('crowdnote', 'apple_client_id'),
+        'sub' => $clientId,
     ]));
     if (!openssl_sign("$header.$payload", $der, $key, OPENSSL_ALGO_SHA256)) {
         return null;

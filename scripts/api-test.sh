@@ -323,7 +323,7 @@ MOCK_APPLE_PUBLIC_KEY="$D/apple.pub" "$PHP" -S "127.0.0.1:$SPOTIFY_MOCK" "$ROOT/
 SPOTIFY_CONFIG="$D/spotify.cnf"
 { cat "$CROWDNOTE_CONFIG"; printf '\n[crowdnote]\nspotify_client_id=test-client\nspotify_client_secret=test-secret\nspotify_accounts_url=%s\nspotify_api_url=%s/v1\n' "$M" "$M"
   printf 'google_client_id=google-test-client\ngoogle_client_secret=google-test-secret\ngoogle_auth_url=%s/google/auth\ngoogle_token_url=%s/google/token\ngoogle_issuer=%s/google\n' "$M" "$M" "$M"
-  printf 'apple_client_id=com.example.crowdnote\napple_team_id=TEAMID1234\napple_key_id=KEY123\napple_private_key_file=%s\napple_auth_url=%s/apple/auth\napple_token_url=%s/apple/token\napple_issuer=%s/apple\n' "$D/apple.p8" "$M" "$M" "$M"; } > "$SPOTIFY_CONFIG"
+  printf 'apple_client_id=com.example.crowdnote\napple_app_id=com.example.crowdnote.app\napple_team_id=TEAMID1234\napple_key_id=KEY123\napple_private_key_file=%s\napple_auth_url=%s/apple/auth\napple_token_url=%s/apple/token\napple_issuer=%s/apple\n' "$D/apple.p8" "$M" "$M" "$M"; } > "$SPOTIFY_CONFIG"
 MAIN_CONFIG="$CROWDNOTE_CONFIG"; export CROWDNOTE_CONFIG="$SPOTIFY_CONFIG"; start_api "$SPOTIFY_API"; export CROWDNOTE_CONFIG="$MAIN_CONFIG"
 MAIN_B="$B"; B="http://127.0.0.1:$SPOTIFY_API/api"
 spotify_state() { req a POST spotify/connect/ '{}' | sed -E 's/.*state=([0-9a-f]+).*/\1/'; }
@@ -405,6 +405,18 @@ check "auth: apple key accepted"    '"status":"new","provider":"apple","profile"
 AU=tester$RANDOM$RANDOM
 t "auth: apple account made"        '"status":1' h POST auth/complete/ "{\"username\":\"$AU\",\"fname\":\"Sam\",\"lname\":\"Lee\"}"
 req h POST logout/ >/dev/null
+# the iPhone app: Apple's own sheet (codes for the bundle id), and Google by way of the /auth/google page
+ios() { local r; r=$(req "$1" POST auth/start/ "{\"provider\":\"$2\",\"client\":\"ios\"}"); LAST_START="$r"
+  ST=$(echo "$r" | sed -E 's/.*"state":"([^"]+)".*/\1/'); NC=$(echo "$r" | sed -E 's/.*"nonce":"([^"]+)".*/\1/'); }
+ios i apple; check "auth: ios state marked"   '"state":"ios-' "$LAST_START"
+check "auth: ios apple = same person"  '"status":"in"' "$(finish i apple "$(code_for "apple$FAN" "$NC")")"
+t "auth: ios apple same account"       "\"username\":\"$AU\"" i GET me/
+req i POST logout/ >/dev/null
+ios i apple; check "auth: ios wrong nonce"    '"error":"failed"' "$(finish i apple "$(code_for "apple$FAN" beef)")"
+ios i google; check "auth: ios google link"   "state=$ST" "$LAST_START"
+check "auth: ios google signs in"      '"status":"in"' "$(finish i google "$(code_for "$FAN" "$NC")")"
+req i POST logout/ >/dev/null
+start i google; check "auth: website gets only the link" '1' "$(echo "$LAST_START" | grep -vc '"nonce":')"
 # an email that already has a password account: the password connects it, the email alone doesn't
 DU=tester$RANDOM$RANDOM
 req y POST signup/ "{\"username\":\"$DU\",\"password\":\"dupe-pass-1\",\"fname\":\"Dee\",\"lname\":\"Upe\",\"email\":\"dupe@example.com\"}" >/dev/null; req y POST logout/ >/dev/null
