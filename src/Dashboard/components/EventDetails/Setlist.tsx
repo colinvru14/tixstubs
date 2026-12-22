@@ -1,15 +1,10 @@
 import { useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faChevronDown, faListOl } from '@fortawesome/free-solid-svg-icons';
-import { api } from '../../../api';
+import { faArrowUpRightFromSquare, faChevronDown, faHeart, faListOl } from '@fortawesome/free-solid-svg-icons';
 import { daysFromToday } from '../EventTile';
 import { SheetEmpty, SheetSection } from './EventSheet';
+import { Setlist, loadSetlist } from './setlistCache';
 import './css/EventDetails.css';
-
-interface Song {
-  name: string;
-  info: string;
-}
 
 interface SetlistProps {
   artist: string;
@@ -17,12 +12,15 @@ interface SetlistProps {
   date: string;
   /** Show only the first few songs, with a button for the rest. */
   preview?: number;
+  /** The favourite song, marked in the list. */
+  favourite?: string;
 }
 
 /** What they played, from setlist.fm. Upcoming shows just say it'll be here after. */
-export function SetlistSection({ artist, date, preview }: SetlistProps) {
+export function SetlistSection({ artist, date, preview, favourite = '' }: SetlistProps) {
   const upcoming = (daysFromToday(date) ?? -1) >= 0;
-  const [setlist, setSetlist] = useState<Song[] | null>(null); // null while loading
+  const [setlist, setSetlist] = useState<Setlist['songs'] | null>(null); // null while loading
+  const [url, setUrl] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
@@ -32,13 +30,11 @@ export function SetlistSection({ artist, date, preview }: SetlistProps) {
     }
     let cancelled = false;
     setSetlist(null);
-    api
-      .get<{ songs: Song[] }>('setlist/', { params: { artist, date } })
-      .then((response) => !cancelled && setSetlist(response.data.songs ?? []))
-      .catch((error) => {
-        console.error(error);
-        if (!cancelled) setSetlist([]);
-      });
+    loadSetlist(artist, date).then((found) => {
+      if (cancelled) return;
+      setSetlist(found.songs);
+      setUrl(found.url);
+    });
     return () => {
       cancelled = true;
     };
@@ -46,6 +42,8 @@ export function SetlistSection({ artist, date, preview }: SetlistProps) {
 
   const hidden = setlist && preview !== undefined && !expanded ? Math.max(0, setlist.length - preview) : 0;
   const shown = setlist && hidden ? setlist.slice(0, preview) : setlist;
+
+  const isFavourite = (song: string) => favourite !== '' && song.toLowerCase() === favourite.toLowerCase();
 
   return (
     <SheetSection title="Setlist" badge={setlist && setlist.length > 0 ? `${setlist.length} songs` : undefined}>
@@ -56,10 +54,11 @@ export function SetlistSection({ artist, date, preview }: SetlistProps) {
       ) : shown && shown.length > 0 ? (
         <ol className={`setlist${hidden ? ' clipped' : ''}`}>
           {shown.map((song, i) => (
-            <li key={i}>
+            <li key={i} className={isFavourite(song.name) ? 'favourite' : undefined}>
               <span className="setlist-n">{i + 1}</span>
               <span className="setlist-song">
                 {song.name}
+                {isFavourite(song.name) && <FontAwesomeIcon icon={faHeart} title="Favourite song" />}
                 {song.info && <span className="setlist-info">{song.info}</span>}
               </span>
             </li>
@@ -77,7 +76,15 @@ export function SetlistSection({ artist, date, preview }: SetlistProps) {
           {upcoming ? 'The setlist shows up here after the show.' : 'No setlist on setlist.fm for this show yet.'}
         </SheetEmpty>
       )}
-      {setlist && setlist.length > 0 && <p className="sheet-source">From setlist.fm</p>}
+      {setlist && setlist.length > 0 && (
+        <p className="sheet-source">
+          {url ? (
+            <a href={url} target="_blank" rel="noopener noreferrer">From setlist.fm <FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a>
+          ) : (
+            'From setlist.fm'
+          )}
+        </p>
+      )}
     </SheetSection>
   );
 }

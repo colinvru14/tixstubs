@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../../api';
 import { Person } from '../People';
 
-/** Whose ratings: your friends' or your own. */
-export type FeedWho = 'friends' | 'me';
+/** Whose ratings: your friends', anyone's of bands you've seen, or your own. */
+export type FeedWho = 'friends' | 'everyone' | 'me';
 
 export interface FeedPost {
   /** The rated concert's id. */
@@ -15,6 +15,7 @@ export interface FeedPost {
   cover_img: string;
   rating: number;
   rating_note: string;
+  favourite_song: string;
   /** When it was rated; null for ratings from before that was kept. */
   rated_at: string | null;
   by: Person & { me: boolean };
@@ -22,6 +23,8 @@ export interface FeedPost {
   you_were_there: boolean;
   /** Your friends who went with them. */
   went_with: Person[];
+  /** It's yours or a friend's; other people's ratings can be read, but not their comments. */
+  can_comment: boolean;
   comment_count: number;
 }
 
@@ -38,7 +41,7 @@ const countListeners = new Set<CountListener>();
 
 /** A post's comment count changed (on its own page): keeps the feed's count in step. */
 export function noteCommentCount(postId: number, count: number) {
-  for (const who of ['friends', 'me'] as FeedWho[]) {
+  for (const who of ['friends', 'everyone', 'me'] as FeedWho[]) {
     const page = firstPages[who];
     if (page) firstPages[who] = withCount(page, postId, count);
   }
@@ -52,6 +55,7 @@ function withCount(page: FeedPage, postId: number, count: number): FeedPage {
 /** Forgets the feeds (on logout). */
 export function clearFeed() {
   delete firstPages.friends;
+  delete firstPages.everyone;
   delete firstPages.me;
 }
 

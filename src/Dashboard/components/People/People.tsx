@@ -1,6 +1,7 @@
 import './css/People.css';
 
 export interface Person {
+  /** Empty for people who aren't your friends (it's what finds and adds someone). */
   username: string;
   fname: string;
   lname: string;
@@ -22,11 +23,11 @@ function hue(username: string): number {
 
 /** A round glass bubble with someone's profile photo, or their initials. */
 export function Avatar({ person, size = 36, className = '' }: { person: Person; size?: number; className?: string }) {
-  const initials = `${person.fname[0] ?? ''}${person.lname[0] ?? ''}`.toUpperCase() || person.username[0]?.toUpperCase();
+  const initials = `${person.fname[0] ?? ''}${person.lname[0] ?? ''}`.toUpperCase() || person.username[0]?.toUpperCase() || '?';
   return (
     <span
       className={`avatar-bubble${person.photo ? ' has-photo' : ''} ${className}`}
-      style={{ width: size, height: size, fontSize: size * 0.38, '--hue': hue(person.username) } as React.CSSProperties}
+      style={{ width: size, height: size, fontSize: size * 0.38, '--hue': hue(person.username || fullName(person)) } as React.CSSProperties}
       title={fullName(person)}
       aria-hidden="true"
     >

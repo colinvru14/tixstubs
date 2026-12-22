@@ -3,7 +3,7 @@ import { useLocation, useMatch, useNavigate } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { Footer, NavItem, Navbar } from "../CrowdNote";
-import { AccountPage, AddConcert, AddEventButton, Discover, Feed, Festivals, FriendsPage, Home, PostPage, useFriends, useInvites } from "./components";
+import { AccountPage, AddConcert, AddEventButton, BandPage, BandSearch, Discover, Feed, Festivals, FriendsPage, Home, OpenBandContext, PostPage, bandPath, useFriends, useInvites } from "./components";
 import type { SpotifyResult } from "./components/Discover";
 import { ConcertForm, EventType, FestivalForm } from "./components/AddConcert/components";
 import { EditEventContext, EditTarget } from "./components/EventDetails";
@@ -15,7 +15,7 @@ const SUBTITLES: Record<NavItem, string> = {
   home: "Every show you've been to, in one place",
   upcoming: "The shows you've got tickets for",
   festivals: "Your festival weekends",
-  feed: "What your friends thought of the shows they’ve been to",
+  feed: "What people thought of the shows they’ve been to",
   discover: "Upcoming shows near you, picked for your taste",
   friends: "Your people, and the shows they’ve added you to",
   account: "Your profile, password and account",
@@ -36,6 +36,10 @@ export function Dashboard() {
   const postId = Number(postMatch?.params.postId) || null;
   const navigate = useNavigate();
   const location = useLocation();
+  // so does a band (/band?name=...)
+  const bandName = (location.pathname === "/band" && new URLSearchParams(location.search).get("name")?.trim()) || null;
+  const covered = postId !== null || bandName !== null;
+  const [finding, setFinding] = useState(false);
   const [currentNav, setCurrentNav] = useState<NavItem>(postId ? "feed" : location.pathname === "/discover" ? "discover" : "home");
   // back from connecting Spotify (/spotify/callback sends people to /discover saying how it went)
   const [spotifyResult, setSpotifyResult] = useState<SpotifyResult | null>(
@@ -61,7 +65,7 @@ export function Dashboard() {
     setEditing(null);
     setReopen(null);
     setCurrentNav(navItem);
-    if (postId) navigate("/");
+    if (covered) navigate("/");
   };
 
   const startEditing = useCallback((target: EditTarget) => {
@@ -81,27 +85,33 @@ export function Dashboard() {
     setEditing(null);
   };
 
-  // The feed stays mounted (hidden) under a post, so coming back finds it where it was.
-  const feedScroll = useRef(0);
-  const openPost = (id: number, compose: boolean) => {
-    feedScroll.current = window.scrollY;
-    navigate(`/feed/${id}`, { state: { compose, fromFeed: true } });
+  // The screen stays mounted (hidden) under a post or a band, so coming back finds it where it was.
+  const screenScroll = useRef(0);
+  const openOver = (path: string, state: object) => {
+    if (!covered) screenScroll.current = window.scrollY;
+    navigate(path, { state: { ...state, from: bandName ? "band" : covered ? "post" : "screen" } });
   };
-  const closePost = () => {
-    if ((location.state as { fromFeed?: boolean } | null)?.fromFeed) navigate(-1);
+  const openPost = (id: number, compose: boolean) => openOver(`/feed/${id}`, { compose });
+  const openBand = (name: string) => {
+    setFinding(false);
+    if (name !== bandName) openOver(bandPath(name), {});
+  };
+  const openBandRef = useRef(openBand);
+  openBandRef.current = openBand;
+  const openBandFixed = useCallback((name: string) => openBandRef.current(name), []); // the same one each time, for the context
+  const cameFrom = (location.state as { from?: "band" | "post" | "screen" } | null)?.from;
+  const goBack = () => {
+    if (cameFrom) navigate(-1);
     else navigate("/", { replace: true });
   };
-  const wasOnPost = useRef(postId !== null);
+  const wasCovered = useRef(covered);
   useEffect(() => {
-    if (postId) {
-      setCurrentNav("feed");
-      setAdding(null);
-    } else if (wasOnPost.current) {
-      const y = feedScroll.current;
+    if (!covered && wasCovered.current) {
+      const y = screenScroll.current;
       requestAnimationFrame(() => window.scrollTo(0, y));
     }
-    wasOnPost.current = postId !== null;
-  }, [postId]);
+    wasCovered.current = covered;
+  }, [covered]);
 
   const currentNavScreen = (() => {
     switch (currentNav) {
@@ -114,7 +124,7 @@ export function Dashboard() {
       case "discover":
         return <Discover spotifyResult={spotifyResult} onDismissResult={() => setSpotifyResult(null)} onGoTo={handleNavItemClick} />;
       case "feed":
-        return <Feed friendCount={friends ? friends.friends.length : null} onGoTo={handleNavItemClick} onOpenPost={openPost} />;
+        return <Feed friendCount={friends ? friends.friends.length : null} onGoTo={handleNavItemClick} onOpenPost={openPost} onFindBand={() => setFinding(true)} />;
       case "account":
         return <AccountPage />;
       case "friends":
@@ -133,6 +143,7 @@ export function Dashboard() {
   })();
 
   return (
+    <OpenBandContext.Provider value={openBandFixed}>
     <EditEventContext.Provider value={startEditing}>
       <div className="app-shell">
         <Navbar
@@ -140,6 +151,7 @@ export function Dashboard() {
           onNavItemClick={handleNavItemClick}
           user={user}
           onLogout={logout}
+          onFindBand={() => setFinding(true)}
           waitingCount={waiting}
         />
         <main className="content">
@@ -148,10 +160,12 @@ export function Dashboard() {
               key={postId}
               postId={postId}
               compose={Boolean((location.state as { compose?: boolean } | null)?.compose)}
-              onBack={closePost}
+              onBack={goBack}
+              backLabel={!cameFrom || (cameFrom === "screen" && currentNav === "feed") ? "Feed" : "Back"}
             />
           )}
-          <div className="screen" hidden={postId !== null}>
+          {bandName !== null && <BandPage key={bandName} name={bandName} onBack={goBack} onOpenPost={openPost} />}
+          <div className="screen" hidden={covered}>
             {editing ? (
               <div className="page-header adding" key={`heading-edit-${editing.kind}`}>
                 <div>
@@ -215,6 +229,8 @@ export function Dashboard() {
         </main>
         <Footer nav={{ current: currentNav, onClick: handleNavItemClick }} username={user.username} />
       </div>
+    {finding && <BandSearch onOpen={openBand} onClose={() => setFinding(false)} />}
     </EditEventContext.Provider>
+    </OpenBandContext.Provider>
   );
 }

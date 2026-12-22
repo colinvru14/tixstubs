@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faChevronRight, faComment, faRotateRight, faStar, faTicket, faUserGroup, faUserPlus } from '@fortawesome/free-solid-svg-icons';
+import { faChevronRight, faComment, faHeart, faMagnifyingGlass, faRotateRight, faStar, faTicket, faUserGroup, faUserPlus } from '@fortawesome/free-solid-svg-icons';
 import { NavItem } from '../../../CrowdNote';
 import { Avatar, fullName, namesList, timeAgo } from '../People';
 import { Stars, ratingWords } from '../StarRating';
 import { CoverImage } from '../EventTile/CoverImage';
+import { useOpenBand } from '../Band/openBand';
 import { FeedPost, FeedWho, useFeed } from './useFeed';
 import './css/Feed.css';
 
@@ -14,15 +15,17 @@ interface FeedProps {
   onGoTo: (nav: NavItem) => void;
   /** Opens a post's page; compose puts the cursor in the comment box. */
   onOpenPost: (postId: number, compose: boolean) => void;
+  onFindBand: () => void;
 }
 
 const SWITCH: { id: FeedWho; label: string }[] = [
   { id: 'friends', label: 'Friends' },
+  { id: 'everyone', label: 'Everyone' },
   { id: 'me', label: 'You' },
 ];
 
-/** Ratings from your friends (or yours). Each one's conversation is on its own page (PostPage). */
-export function Feed({ friendCount, onGoTo, onOpenPost }: FeedProps) {
+/** Ratings from your friends, from everyone (of bands you've seen), or yours. Each one's conversation is on its own page (PostPage). */
+export function Feed(props: FeedProps) {
   const [who, setWho] = useState<FeedWho>('friends');
 
   return (
@@ -40,12 +43,12 @@ export function Feed({ friendCount, onGoTo, onOpenPost }: FeedProps) {
           </button>
         ))}
       </div>
-      <FeedList key={who} who={who} friendCount={friendCount} onGoTo={onGoTo} onOpenPost={onOpenPost} />
+      <FeedList key={who} who={who} {...props} />
     </div>
   );
 }
 
-function FeedList({ who, friendCount, onGoTo, onOpenPost }: FeedProps & { who: FeedWho }) {
+function FeedList({ who, friendCount, onGoTo, onOpenPost, onFindBand }: FeedProps & { who: FeedWho }) {
   const { feed, failed, loadingMore, loadMore, refresh } = useFeed(who);
   const more = useRef<HTMLDivElement>(null);
 
@@ -85,13 +88,23 @@ function FeedList({ who, friendCount, onGoTo, onOpenPost }: FeedProps & { who: F
         </Empty>
       );
     }
+    if (who === 'everyone') {
+      return (
+        <Empty icon={faStar} title="Nothing here yet">
+          When anyone on CrowdNote rates a band you’ve seen, it shows up here. Meanwhile, look up any band.
+          <button className="glass feed-empty-action" onClick={onFindBand}>
+            <FontAwesomeIcon icon={faMagnifyingGlass} /> Find a band
+          </button>
+        </Empty>
+      );
+    }
     return who === 'friends' ? (
       <Empty icon={faStar} title="No ratings yet">
         When your friends rate a show, it shows up here.
       </Empty>
     ) : (
       <Empty icon={faStar} title="You haven’t rated a show yet">
-        Open a show from Home and give it some stars. Your friends will see it here.
+        Open a show from Home and give it some stars. They show up here and on the band’s page.
         <button className="glass feed-empty-action" onClick={() => onGoTo('home')}>
           <FontAwesomeIcon icon={faTicket} /> Go to your shows
         </button>
@@ -102,8 +115,9 @@ function FeedList({ who, friendCount, onGoTo, onOpenPost }: FeedProps & { who: F
   return (
     <>
       {who === 'me' && (
-        <p className="feed-hint">Your friends see the shows you rate, with your note, and can comment on them.</p>
+        <p className="feed-hint">Everyone on CrowdNote can see the shows you rate, with your note. Only your friends can comment.</p>
       )}
+      {who === 'everyone' && <p className="feed-hint">What people thought of the bands you’ve seen.</p>}
       <ol className="feed-list">
         {feed.posts.map((post) => (
           <li key={post.id}>
@@ -144,16 +158,19 @@ interface PostCardProps {
   post: FeedPost;
   /** In the feed: opens the post's own page (from the photo or the comments button). */
   onOpen?: (compose: boolean) => void;
+  /** On a band's own page: without the photo and the band's name. */
+  compact?: boolean;
   children?: React.ReactNode;
 }
 
 /** A rating: who, the show, the stars and the note. In the feed, a comments button leads to its page. */
-export function PostCard({ post, onOpen, children }: PostCardProps) {
+export function PostCard({ post, onOpen, compact, children }: PostCardProps) {
   const name = post.by.me ? 'You' : fullName(post.by);
   const count = post.comment_count;
+  const openBand = useOpenBand();
 
   return (
-    <article className="post" aria-label={`${name} rated ${post.artist} ${post.rating} out of 5`}>
+    <article className={`post${compact ? ' compact' : ''}`} aria-label={`${name} rated ${post.artist} ${post.rating} out of 5`}>
       <header className="post-head">
         <Avatar person={post.by} size={40} />
         <p className="post-who">
@@ -164,6 +181,13 @@ export function PostCard({ post, onOpen, children }: PostCardProps) {
         </p>
       </header>
 
+      {compact ? (
+        <p className="post-show-line">
+          {showDate(post.date)}
+          {post.location && <> · {post.location}</>}
+          {post.you_were_there && <> · You were there too</>}
+        </p>
+      ) : (
       <div
         className={`post-show${post.cover_img ? '' : ' no-cover'}${onOpen ? ' opens' : ''}`}
         onClick={onOpen ? () => onOpen(false) : undefined}
@@ -176,7 +200,23 @@ export function PostCard({ post, onOpen, children }: PostCardProps) {
               {post.went_with.length > 0 && <span className="post-tag">with {namesList(post.went_with)}</span>}
             </p>
           )}
-          <h3 className="post-artist">{post.artist}</h3>
+          <h3 className="post-artist">
+            {openBand ? (
+              <button
+                type="button"
+                className="post-artist-link"
+                title={`${post.artist}: reviews and average setlist`}
+                onClick={(e) => {
+                  e.stopPropagation(); // the photo around it opens the post
+                  openBand(post.artist);
+                }}
+              >
+                {post.artist}
+              </button>
+            ) : (
+              post.artist
+            )}
+          </h3>
           {post.shared_with && <p className="post-bill">with {post.shared_with}</p>}
           <p className="post-meta">
             {showDate(post.date)}
@@ -184,6 +224,7 @@ export function PostCard({ post, onOpen, children }: PostCardProps) {
           </p>
         </div>
       </div>
+      )}
 
       <div className="post-rating">
         <Stars value={post.rating} className="post-stars" />
@@ -191,8 +232,11 @@ export function PostCard({ post, onOpen, children }: PostCardProps) {
         <span className="post-words">{ratingWords(post.rating)}</span>
       </div>
       {post.rating_note && <blockquote className="post-note">{post.rating_note}</blockquote>}
+      {post.favourite_song && (
+        <p className="post-song" title="Favourite song"><FontAwesomeIcon icon={faHeart} /> {post.favourite_song}</p>
+      )}
 
-      {onOpen && (
+      {onOpen && post.can_comment && (
         <div className="post-actions">
           <button type="button" className="post-comment-button" onClick={() => onOpen(count === 0)}>
             <FontAwesomeIcon icon={faComment} />

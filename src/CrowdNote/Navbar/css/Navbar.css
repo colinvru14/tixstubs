@@ -345,3 +345,14 @@
     font-size: 0.84rem;
   }
 }
+
+/* find a band */
+.search-button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  color: #dfe5ff;
+}

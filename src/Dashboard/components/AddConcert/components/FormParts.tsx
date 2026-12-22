@@ -4,6 +4,7 @@ import { faImage, faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons';
 import { api } from '../../../../api';
 import { CoverImage } from '../../EventTile/CoverImage';
 import { StarInput, ratingWords } from '../../StarRating';
+import { SongPicker } from '../../Band/SongPicker';
 
 interface FieldProps {
   label: string;
@@ -29,14 +30,19 @@ export function Field({ label, required, hint, children }: FieldProps) {
 interface RatingPickerProps {
   rating: number | null;
   note: string;
+  song: string;
+  onSong: (song: string) => void;
+  /** The show, to look up what they played. */
+  artist: string;
+  date: string;
   onRating: (rating: number | null) => void;
   onNote: (note: string) => void;
   /** The show hasn't happened yet: nothing to rate. */
   upcoming?: boolean;
 }
 
-/** "Your rating" on the add form: stars, a few words, and a note. Saved along with the concert. */
-export function RatingPicker({ rating, note, onRating, onNote, upcoming }: RatingPickerProps) {
+/** "Your rating" on the add form: stars, a few words, a note and a favourite song. Saved along with the concert. */
+export function RatingPicker({ rating, note, song, artist, date, onRating, onNote, onSong, upcoming }: RatingPickerProps) {
   return (
     <section className="add-rating">
       <div className="add-section-head">
@@ -71,6 +77,8 @@ export function RatingPicker({ rating, note, onRating, onNote, upcoming }: Ratin
             rows={3}
             aria-label="A note about your rating"
           />
+          <SongPicker artist={artist} date={date} value={rating === null ? '' : song} onChange={onSong} disabled={rating === null} />
+          <p className="rating-public">Everyone on CrowdNote can see your rating, note and favourite song.</p>
         </>
       )}
     </section>

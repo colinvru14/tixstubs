@@ -1,12 +1,15 @@
 <?php
 /**
- * Stand-ins for Spotify, Google and Apple, for the API tests and for trying those flows locally without
+ * Stand-ins for Spotify, Google, Apple and setlist.fm, for the API tests and for trying those flows locally without
  * real apps. Run with PHP's built-in server:
  *   MOCK_APPLE_PUBLIC_KEY=/path/to/key.pub php -S 127.0.0.1:8789 scripts/mock-providers.php
  * and point the config at it (see scripts/api-test.sh for the settings).
  *
  * Spotify: codes "good" (connects Mock Listener) and "stranger" (an account the Spotify app doesn't let
  * in: 403). Refresh tokens: "ref-good" works; anything else has been revoked.
+ *
+ * setlist.fm (setlistfm_url = http://this/setlistfm): knows every band except names with "nobody" in them.
+ * Each has the same five shows (one of them empty), and the first of them for any date.
  *
  * Google and Apple: the sign-in pages say yes straight away, as the person named in the `mock_who`
  * cookie on this host (set it with /set-who?who=...), "alex" by default. A code is that person and the
@@ -36,6 +39,36 @@ function artist(string $name): array
 $mockOrigin = 'http://' . $_SERVER['HTTP_HOST'];
 $b64 = fn (string $s) => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
 $unb64 = fn (string $s) => base64_decode(strtr($s, '-_', '+/'));
+
+if (str_starts_with($path, '/setlistfm/')) {
+    $songs = fn (array $names, bool $encore = false) => ['song' => array_map(fn ($n) => ['name' => $n], $names)] + ($encore ? ['encore' => 1] : []);
+    $show = fn (string $date, array $sets) => ['eventDate' => $date, 'url' => 'https://www.setlist.fm/setlist/mock.html', 'sets' => ['set' => $sets]];
+    $shows = [
+        $show('10-06-2026', [['song' => [['name' => 'Walk On Tape', 'tape' => true]]], $songs(['Opener', 'Second Song', 'Deep Cut', 'Big Single']), $songs(['Closer'], true)]),
+        $show('08-06-2026', []),
+        $show('06-06-2026', [$songs(['Opener', 'Second Song', 'Old One', 'Big Single']), $songs(['Closer'], true)]),
+        $show('04-06-2026', [$songs(['Opener', 'Big Single', 'Second Song', 'Rarity']), $songs(['Closer'], true)]),
+        $show('02-06-2026', [$songs(['Second Song', 'Opener', 'Old One', 'Big Single']), $songs(['Closer'], true)]),
+    ];
+    $name = $_GET['artistName'] ?? '';
+    if (($_SERVER['HTTP_X_API_KEY'] ?? '') !== 'mock-setlist-key') {
+        out(403, ['message' => 'Forbidden']);
+    } elseif (stripos($name, 'nobody') !== false) {
+        out(404, ['message' => 'not found']);
+    } elseif ($path === '/setlistfm/search/artists') {
+        out(200, ['artist' => [
+            ['mbid' => 'tribute', 'name' => "$name Tribute", 'url' => 'https://www.setlist.fm/setlists/tribute.html'],
+            ['mbid' => 'real', 'name' => $name, 'url' => 'https://www.setlist.fm/setlists/real.html'],
+        ]]);
+    } elseif ($path === '/setlistfm/search/setlists') {
+        out(200, ['setlist' => [$shows[0]]]);
+    } elseif ($path === '/setlistfm/artist/real/setlists' && ($_GET['p'] ?? '1') === '1') {
+        out(200, ['itemsPerPage' => 20, 'page' => 1, 'total' => 5, 'setlist' => $shows]);
+    } else {
+        out(404, ['message' => 'not found']);
+    }
+    return;
+}
 
 if ($path === '/set-who') {
     setcookie('mock_who', $_GET['who'] ?? 'alex', ['path' => '/']);

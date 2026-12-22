@@ -3,6 +3,7 @@ require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/events.php';
 require __DIR__ . '/../lib/stubs.php';
 require __DIR__ . '/../lib/media.php';
+require __DIR__ . '/../lib/bands.php';
 
 $method = method('GET', 'POST', 'DELETE');
 $userId = require_user();
@@ -45,6 +46,6 @@ if ($current === false) {
     respond(['status' => 0, 'message' => 'Concert not found'], 404);
 }
 $sharedWith = array_key_exists('shared_with', $body) ? $v['shared_with'] : $current;
-db()->prepare('UPDATE concerts SET artist = ?, shared_with = ?, date = ?, location = ?, cover_img = ? WHERE id = ? AND user_id = ?')
-    ->execute([$v['artist'], $sharedWith, $v['date'], $v['location'], $v['cover_img'], $id, $userId]);
+db()->prepare('UPDATE concerts SET artist = ?, artist_key = ?, shared_with = ?, date = ?, location = ?, cover_img = ? WHERE id = ? AND user_id = ?')
+    ->execute([$v['artist'], band_key($v['artist']), $sharedWith, $v['date'], $v['location'], $v['cover_img'], $id, $userId]);
 respond(['status' => 1, 'message' => 'Concert updated']);

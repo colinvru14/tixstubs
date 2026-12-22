@@ -18,18 +18,21 @@ CREATE TABLE IF NOT EXISTS `users` (
 CREATE TABLE IF NOT EXISTS `concerts` (
   `id` int NOT NULL AUTO_INCREMENT,
   `artist` text NOT NULL,
+  `artist_key` varchar(200) NOT NULL DEFAULT '' COMMENT 'band_key(artist), the same for every spelling; empty until filled in (api/lib/bands.php)',
   `shared_with` varchar(500) NOT NULL DEFAULT '' COMMENT 'other headliners of a shared bill, e.g. "Headstones & Finger Eleven"',
   `date` date NOT NULL,
   `location` text NOT NULL,
   `cover_img` text NOT NULL,
   `rating` decimal(2,1) DEFAULT NULL COMMENT '0 to 5 stars in halves; NULL = not rated',
   `rating_note` varchar(1000) NOT NULL DEFAULT '' COMMENT 'what the user wrote about their rating',
+  `favourite_song` varchar(200) NOT NULL DEFAULT '' COMMENT 'their favourite of the night, kept with the rating',
   `stub_id` int DEFAULT NULL COMMENT 'shared with friends who went: every concert row with this stub_id is one person on the stub',
   `rated_at` datetime DEFAULT NULL COMMENT 'UTC, when the rating or note last changed; NULL for ratings from before it was kept',
   `user_id` int NOT NULL,
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
-  KEY `stub_id` (`stub_id`)
+  KEY `stub_id` (`stub_id`),
+  KEY `artist_key` (`artist_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- A concert shared by friends who went together. The people on it are the concert rows pointing here
@@ -182,7 +185,7 @@ CREATE TABLE IF NOT EXISTS `stub_media` (
   `stub_id` int NOT NULL,
   `user_id` int NOT NULL COMMENT 'who added it',
   `kind` enum('photo','video') NOT NULL,
-  `status` enum('uploading','ready','failed') NOT NULL DEFAULT 'uploading',
+  `status` enum('uploading','processing','ready','failed') NOT NULL DEFAULT 'uploading' COMMENT 'processing: a video being made smaller',
   `size` bigint NOT NULL COMMENT 'bytes: while uploading, of the file being sent; once ready, of the file served',
   `received` bigint NOT NULL DEFAULT 0,
   `file` varchar(64) NOT NULL DEFAULT '' COMMENT 'in upload_dir/media',
@@ -197,4 +200,12 @@ CREATE TABLE IF NOT EXISTS `stub_media` (
   KEY `user_id` (`user_id`),
   KEY `file` (`file`),
   KEY `thumb` (`thumb`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Bands' average setlists from setlist.fm, kept for a week.
+CREATE TABLE IF NOT EXISTS `band_setlists` (
+  `artist_key` varchar(200) NOT NULL,
+  `payload` mediumtext NOT NULL COMMENT 'JSON: the average setlist (see api/lib/setlistfm.php)',
+  `checked_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`artist_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

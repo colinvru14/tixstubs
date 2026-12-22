@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCalendarDays, faCheck, faLocationDot, faStar } from '@fortawesome/free-solid-svg-icons';
+import { faCalendarDays, faCheck, faChevronRight, faLocationDot, faUsers, faStar } from '@fortawesome/free-solid-svg-icons';
 import { api } from '../../../api';
 import { Concert } from '../Home';
 import { daysFromToday } from '../EventTile';
@@ -10,6 +10,8 @@ import { Comments, WentWith, useStub } from './StubPanels';
 import { SetlistSection } from './Setlist';
 import { MediaSection } from './Media';
 import { useEditEvent } from './editEvent';
+import { SongPicker } from '../Band/SongPicker';
+import { useOpenBand } from '../Band/openBand';
 import './css/EventDetails.css';
 
 interface Props {
@@ -18,12 +20,15 @@ interface Props {
   onChange?: (concert: Concert) => void;
   /** Called once the concert is deleted. */
   onDeleted?: () => void;
+  /** Closes the pop-up, when going to another page from it. */
+  onLeave?: () => void;
 }
 
-export function ConcertDetails({ concert, onChange, onDeleted }: Props) {
+export function ConcertDetails({ concert, onChange, onDeleted, onLeave }: Props) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const edit = useEditEvent();
+  const openBand = useOpenBand();
   const { stub, reload: reloadStub, failed: stubFailed } = useStub(concert.id);
 
   const upcoming = (daysFromToday(concert.date) ?? -1) >= 0;
@@ -58,6 +63,14 @@ export function ConcertDetails({ concert, onChange, onDeleted }: Props) {
           <Fact icon={<FontAwesomeIcon icon={faLocationDot} />} label="Venue" value={venue} detail={city} />
         </div>
 
+        {openBand && (
+          <button type="button" className="glass sheet-band-link" onClick={() => { onLeave?.(); openBand(concert.artist); }}>
+            <FontAwesomeIcon icon={faUsers} />
+            <span>What everyone thinks of {concert.artist}</span>
+            <FontAwesomeIcon icon={faChevronRight} />
+          </button>
+        )}
+
         {upcoming ? (
           <SheetSection title="Your rating">
             <SheetEmpty icon={<FontAwesomeIcon icon={faStar} />}>You can rate it after the show.</SheetEmpty>
@@ -68,7 +81,7 @@ export function ConcertDetails({ concert, onChange, onDeleted }: Props) {
 
         <WentWith concert={concert} stub={stub} failed={stubFailed} reload={reloadStub} upcoming={upcoming} />
 
-        <SetlistSection artist={concert.artist} date={concert.date} />
+        <SetlistSection artist={concert.artist} date={concert.date} favourite={concert.favourite_song} />
 
         <MediaSection concertId={concert.id} onShared={reloadStub} />
 
@@ -100,28 +113,30 @@ export function ConcertDetails({ concert, onChange, onDeleted }: Props) {
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
 /**
- * Rate the show: stars save as soon as you pick them; the note saves with its button (or
+ * Rate the show: stars and the favourite song save as soon as you pick them; the note saves with its button (or
  * Cmd/Ctrl+Enter), and also goes along whenever the stars change.
  */
 function RatingCard({ concert, onChange }: { concert: Concert; onChange?: (concert: Concert) => void }) {
   const [rating, setRating] = useState<number | null>(concert.rating);
   const [note, setNote] = useState(concert.rating_note ?? '');
+  const [song, setSong] = useState(concert.favourite_song ?? '');
   const [state, setState] = useState<SaveState>('idle');
   const timer = useRef<number>();
+  const latestSong = useRef(song);
   const latest = useRef(0); // only the newest save's answer counts
   const noteChanged = rating !== null && note.trim() !== (concert.rating_note ?? '');
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  const save = (nextRating: number | null, nextNote: string) => {
+  const save = (nextRating: number | null, nextNote: string, nextSong: string) => {
     const request = ++latest.current;
     setState('saving');
     api
-      .post<{ rating: number | null; note: string }>('rating/', { rating: nextRating, note: nextNote }, { params: { id: concert.id } })
+      .post<{ rating: number | null; note: string; favourite_song: string }>('rating/', { rating: nextRating, note: nextNote, favourite_song: nextSong }, { params: { id: concert.id } })
       .then(({ data }) => {
         if (request !== latest.current) return;
         setState('saved');
-        onChange?.({ ...concert, rating: data.rating, rating_note: data.note });
+        onChange?.({ ...concert, rating: data.rating, rating_note: data.note, favourite_song: data.favourite_song });
       })
       .catch((error) => {
         console.error(error);
@@ -134,14 +149,23 @@ function RatingCard({ concert, onChange }: { concert: Concert; onChange?: (conce
     setRating(value);
     setState('saving');
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => save(value, note), 350);
+    timer.current = window.setTimeout(() => save(value, note, latestSong.current), 350);
+  };
+
+  const pickSong = (next: string) => {
+    window.clearTimeout(timer.current); // stars picked a moment ago go along with it
+    setSong(next);
+    latestSong.current = next;
+    save(rating, note, next);
   };
 
   const clear = () => {
     window.clearTimeout(timer.current);
     setRating(null);
     setNote('');
-    save(null, '');
+    setSong('');
+    latestSong.current = '';
+    save(null, '', '');
   };
 
   return (
@@ -165,7 +189,7 @@ function RatingCard({ concert, onChange }: { concert: Concert; onChange?: (conce
           value={note}
           onChange={(e) => setNote(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && noteChanged) save(rating, note);
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && noteChanged) save(rating, note, song);
           }}
           placeholder={rating === null ? 'Pick your stars first, then add a note' : 'What made it? The opener, the crowd, that encore…'}
           disabled={rating === null}
@@ -173,6 +197,7 @@ function RatingCard({ concert, onChange }: { concert: Concert; onChange?: (conce
           rows={3}
           aria-label="A note about your rating"
         />
+        <SongPicker artist={concert.artist} date={concert.date} value={song} onChange={pickSong} disabled={rating === null} />
         <div className="rating-foot">
           <span className={`rating-status ${state}`} role="status">
             {state === 'saving' && 'Saving…'}
@@ -183,11 +208,12 @@ function RatingCard({ concert, onChange }: { concert: Concert; onChange?: (conce
             <button type="button" className="rating-clear" onClick={clear}>Remove rating</button>
           )}
           {noteChanged && (
-            <button type="button" className="glass glass-primary rating-save" onClick={() => save(rating, note)}>
+            <button type="button" className="glass glass-primary rating-save" onClick={() => save(rating, note, song)}>
               Save note
             </button>
           )}
         </div>
+        <p className="rating-public">Everyone on CrowdNote can see your rating, note and favourite song.</p>
       </div>
     </SheetSection>
   );

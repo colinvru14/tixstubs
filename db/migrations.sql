@@ -217,3 +217,41 @@ CREATE TABLE IF NOT EXISTS `stub_media` (
   KEY `file` (`file`),
   KEY `thumb` (`thumb`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: videos are made smaller on the server after they're uploaded (see api/lib/media-queue.php).
+SET @step := (SELECT IF(COUNT(*) = 1,
+  'ALTER TABLE stub_media MODIFY COLUMN status enum(\'uploading\',\'processing\',\'ready\',\'failed\') NOT NULL DEFAULT \'uploading\' COMMENT \'processing: a video being made smaller\'',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stub_media' AND COLUMN_NAME = 'status' AND COLUMN_TYPE NOT LIKE '%processing%');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+-- 2026-12: band pages. artist_key is filled in by the API (api/lib/bands.php).
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE concerts ADD COLUMN artist_key varchar(200) NOT NULL DEFAULT \'\' AFTER artist, ADD KEY artist_key (artist_key)',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'concerts' AND COLUMN_NAME = 'artist_key');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+-- 2026-12: a favourite song with each rating.
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE concerts ADD COLUMN favourite_song varchar(200) NOT NULL DEFAULT \'\' AFTER rating_note',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'concerts' AND COLUMN_NAME = 'favourite_song');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+-- 2026-12: bands' average setlists from setlist.fm, kept for a week.
+CREATE TABLE IF NOT EXISTS `band_setlists` (
+  `artist_key` varchar(200) NOT NULL,
+  `payload` mediumtext NOT NULL COMMENT 'JSON: the average setlist (see api/lib/setlistfm.php)',
+  `checked_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`artist_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

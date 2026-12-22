@@ -6,10 +6,12 @@ source "$(dirname "$0")/lib.sh"
 ensure_config
 ensure_mysql
 ensure_db >/dev/null
+REAL_CONFIG="$CROWDNOTE_CONFIG"
 D=$(mktemp -d); pass=0; fail=0
 # The checks expect no Spotify, Google or Apple app on the main test server (they get mock ones further
 # down), so leave out any real ones set up for trying the app.
-(umask 077; grep -vE '^(spotify|google|apple)_|^upload_dir=' "$CROWDNOTE_CONFIG" > "$D/test.cnf"; echo "upload_dir=$D/uploads" >> "$D/test.cnf")
+FFMPEG=$(awk -F= '$1 == "ffmpeg_path" { print $2 }' "$CROWDNOTE_CONFIG"); FFPROBE=$(awk -F= '$1 == "ffprobe_path" { print $2 }' "$CROWDNOTE_CONFIG")
+(umask 077; grep -vE '^(spotify|google|apple|setlistfm)_|^(upload_dir|ffmpeg_path|ffprobe_path)=' "$CROWDNOTE_CONFIG" > "$D/test.cnf"; echo "upload_dir=$D/uploads" >> "$D/test.cnf")
 export CROWDNOTE_CONFIG="$D/test.cnf"
 TEST_PORT=8788
 start_api "$TEST_PORT"
@@ -41,6 +43,7 @@ delete_test_accounts() {
     DELETE FROM spotify_links WHERE user_id IN ($test_users);
     DELETE FROM user_areas WHERE user_id IN ($test_users);
     DELETE FROM discover_cache WHERE user_id IN ($test_users);
+    DELETE FROM band_setlists WHERE artist_key LIKE 'zzband%';
     DELETE FROM users WHERE id IN (SELECT id FROM ($test_users) AS t);
     DELETE s FROM stubs s LEFT JOIN concerts c ON c.stub_id = s.id WHERE c.id IS NULL;
     DELETE m FROM stub_comments m LEFT JOIN stubs s ON s.id = m.stub_id WHERE s.id IS NULL;
@@ -208,7 +211,7 @@ newid() { sed -E 's/.*"id":([0-9]+).*/\1/'; }
 FEA=$(req b POST concerts/ '{"artist":"Feed Band","date":"2022-01-01","rating":3.5,"rating_note":"So loud"}' | newid)
 FUN=$(req b POST concerts/ '{"artist":"Feed Unrated","date":"2022-01-02"}' | newid)
 t "feed: newest rating first"   "{\"posts\":[{\"id\":$FEA,\"artist\":\"Feed Band\"" a GET feed/
-t "feed: rating and note"       '"rating":3.5,"rating_note":"So loud","rated_at":"20' a GET feed/
+t "feed: rating and note"       '"rating":3.5,"rating_note":"So loud","favourite_song":"","rated_at":"20' a GET feed/
 t "feed: who rated it"          "\"by\":{\"username\":\"$V\",\"fname\":\"Bob\",\"lname\":\"B\",\"photo\":\"\",\"me\":false}" a GET feed/
 check "feed: unrated left out"  '0' "$(req a GET feed/ | grep -c 'Feed Unrated')"
 check "feed: not your own"      '0' "$(req a GET feed/ | grep -c '"me":true')"
@@ -233,7 +236,8 @@ t "feed: unrated can't"         ' 404' a POST "rating-comments/?id=$FUN" '{"body
 t "feed: stranger signup"       '"status":1' c POST signup/ "{\"username\":\"$W\",\"password\":\"password-three\",\"fname\":\"Cy\",\"lname\":\"C\",\"email\":\"c@example.com\"}"
 t "feed: stranger sees nothing" '{"posts":[],"next":null} 200' c GET feed/
 t "feed: stranger can't read"   ' 404' c GET "rating-comments/?id=$FEA"
-t "post: stranger can't open"   ' 404' c GET "feed/?id=$FEA"
+t "post: stranger can open"     '"can_comment":false,"comment_count":0},"comments":[]}' c GET "feed/?id=$FEA"
+t "post: no username for them"  '"by":{"username":"","fname":"Bob"' c GET "feed/?id=$FEA"
 t "feed: stranger can't post"   ' 404' c POST "rating-comments/?id=$FEA" '{"body":"hi"}'
 RC=$(req a GET "rating-comments/?id=$FEA" | grep -o '"comments":\[{"id":[0-9]*' | grep -o '[0-9]*$')
 t "feed: stranger can't delete" ' 404' c DELETE "rating-comments/?id=$RC"
@@ -512,10 +516,15 @@ media_start() { # jar concert kind size → "BODY CODE"
 media_put() { # jar media offset file → "BODY CODE"
   curl -s -b "$D/$1" -c "$D/$1" -X PUT -H 'Content-Type: application/octet-stream' --data-binary "@$4" -w ' %{http_code}' "$B/stub-media/chunk/?media=$2&offset=$3"
 }
-media_up() { # jar concert kind file → the finish response (in one piece; files here are small)
-  local r id
-  r=$(media_start "$1" "$2" "$3" "$(fsize "$4")"); id=$(echo "$r" | sed -E 's/.*"id":([0-9]+).*/\1/')
-  media_put "$1" "$id" 0 "$4" >/dev/null
+media_up() { # jar concert kind file → the finish response
+  local r id at=0 size
+  size=$(fsize "$4")
+  r=$(media_start "$1" "$2" "$3" "$size"); id=$(echo "$r" | sed -E 's/.*"id":([0-9]+).*/\1/')
+  while [ "$at" -lt "$size" ]; do
+    dd if="$4" of="$D/piece" bs=4194304 skip=$((at / 4194304)) count=1 2>/dev/null
+    media_put "$1" "$id" "$at" "$D/piece" >/dev/null
+    at=$((at + 4194304))
+  done
   req "$1" POST "stub-media/finish/?media=$id" '{}'
 }
 fileof() { sed -E 's/.*"file":"([0-9a-f]+\.[a-z0-9]+)".*/\1/'; }
@@ -523,11 +532,11 @@ fileof() { sed -E 's/.*"file":"([0-9a-f]+\.[a-z0-9]+)".*/\1/'; }
 printf '\0\0\0\x18ftypisom\0\0\0\0isomiso2' > "$D/clip.mp4"; head -c 50000 /dev/urandom >> "$D/clip.mp4"
 R=$(req a POST concerts/ '{"artist":"Media Band","date":"2024-03-03","location":"The Venue, Toronto"}'); MC=$(echo "$R" | sed -E 's/.*"id":([0-9]+).*/\1/')
 t "media: none yet"                 '"items":[]' a GET "stub-media/?id=$MC"
-t "media: limits"                   '"video_seconds":180' a GET "stub-media/?id=$MC"
+t "media: limits"                   '"video_bytes":524288000,"video_seconds":120' a GET "stub-media/?id=$MC"
 t "media: someone else's concert"   ' 404' b GET "stub-media/?id=$MC"
 t "media: not a kind"               'Only photos and videos' a POST "stub-media/?id=$MC" '{"kind":"song","size":10}'
 t "media: photo too big"            'up to 30 MB' a POST "stub-media/?id=$MC" '{"kind":"photo","size":40000000}'
-t "media: video too big"            'up to 1 GB' a POST "stub-media/?id=$MC" '{"kind":"video","size":2000000000}'
+t "media: video too big"            'up to 500 MB' a POST "stub-media/?id=$MC" '{"kind":"video","size":600000000}'
 BIG=$(fsize "$D/big.png")
 R=$(media_start a "$MC" photo "$BIG"); check "media: start" ' 201' "$R"; MID=$(echo "$R" | sed -E 's/.*"id":([0-9]+).*/\1/')
 check "media: shared the concert"   '1' "$(mysql_cli "$DB_NAME" -N -e "SELECT stub_id IS NOT NULL FROM concerts WHERE id = $MC")"
@@ -566,6 +575,102 @@ t "media: still there for you"      "\"file\":\"$VF\"" a GET "stub-media/?id=$MC
 t "media: last one out"             'Concert deleted' a DELETE "concert/?id=$MC"
 check "media: stub's media gone"    '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM stub_media WHERE id = $VID")"
 check "media: files gone"           '0' "$(ls "$D/uploads/media" | grep -c '\.')"
+
+# Bands: everyone's ratings of the ones you've seen, band pages, search, average setlists, favourite songs.
+# (s is nobody's friend; a and b are friends. Its own login: c is the demo account by now, whose data isn't ours)
+SU=tester$RANDOM$RANDOM
+req s POST signup/ "{\"username\":\"$SU\",\"password\":\"password-four\",\"fname\":\"Cy\",\"lname\":\"C\",\"email\":\"s@example.com\"}" >/dev/null
+newid2() { sed -E 's/.*"id":([0-9]+).*/\1/'; }
+BA=$(req a POST concerts/ '{"artist":"The ZZBand & Co","date":"2024-05-01","location":"Hall, Toronto"}' | newid2)
+BC1=$(req s POST concerts/ '{"artist":"zzband and co","date":"2024-05-02","location":"Club, Montreal","rating":4,"rating_note":"From a stranger","favourite_song":"Opener"}' | newid2)
+BC2=$(req s POST concerts/ '{"artist":"ZZBand Other","date":"2024-05-03","rating":2}' | newid2)
+t "song: saved on create"          '"favourite_song":"Opener"' s GET "concert/?id=$BC1"
+t "everyone: a band you've seen"   "\"id\":$BC1,\"artist\":\"zzband and co\"" a GET "feed/?who=everyone"
+t "everyone: name, no username"    '"by":{"username":"","fname":"Cy","lname":"C"' a GET "feed/?who=everyone"
+check "everyone: not other bands"  '0' "$(req a GET "feed/?who=everyone" | grep -c 'ZZBand Other' || true)"
+check "everyone: not your own"     '0' "$(req s GET "feed/?who=everyone" | grep -c '"me":true' || true)"
+check "everyone: friends' tab too" '0' "$(req a GET feed/ | grep -c 'From a stranger' || true)"
+t "everyone: needs login"          ' 401' nobody GET "feed/?who=everyone"
+t "song: with a rating"            '"favourite_song":"Big Single"' a POST "rating/?id=$BA" '{"rating":5,"note":"Wow","favourite_song":"  Big Single "}'
+t "song: left alone if not sent"   '"favourite_song":"Big Single"' a POST "rating/?id=$BA" '{"rating":4.5,"note":"Wow"}'
+t "song: needs a rating"           'Pick a rating' a POST "rating/?id=$BA" '{"rating":null,"favourite_song":"X"}'
+t "song: too long"                 'at most 200' a POST "rating/?id=$BA" "{\"rating\":4,\"favourite_song\":\"$(printf 'a%.0s' {1..201})\"}"
+t "song: not text"                 ' 422' a POST "rating/?id=$BA" '{"rating":4,"favourite_song":["x"]}'
+R=$(req b GET "band/?name=ZZBAND%20%26%20CO"); check "band: average of everyone" '"average":4.3,"count":2,"people":2,"spread":[0,0,0,1,1]' "$R"
+check "band: reviews"              '"rating_note":"From a stranger","favourite_song":"Opener"' "$R"
+check "band: favourite songs"      '"favourite_songs":[{"name":"Big Single","count":1},{"name":"Opener","count":1}]' "$R"
+check "band: friend has username"  "\"username\":\"$U\"" "$R"
+check "band: none of yours"        '"yours":[]' "$R"
+t "band: your shows"               "\"yours\":[{\"id\":$BA,\"date\":\"2024-05-01\"" a GET "band/?name=zzband+and+co"
+t "band: nobody rated it"          '"average":null,"count":0' a GET "band/?name=ZZBand+Unheard+Of"
+t "band: no name"                  ' 422' a GET "band/?name="
+t "band: needs login"              ' 401' nobody GET "band/?name=zzband"
+t "band: bad cursor"               ' 422' a GET "band/?name=zzband&before=x"
+req b POST concerts/ '{"artist":"ZZBand Secret","date":"2024-05-03"}' >/dev/null
+t "search: finds it"               '"average":4.3,"count":2}' a GET "bands/?q=zzband+%26"
+check "search: unrated are private" '0' "$(req a GET 'bands/?q=zzband' | grep -c 'Secret' || true)"
+t "search: but not from you"       'ZZBand Secret' b GET "bands/?q=zzband+sec"
+t "search: too short"              '{"bands":[]}' a GET "bands/?q=z"
+t "search: wildcards are text"     '{"bands":[]}' a GET "bands/?q=%25%25%25"
+t "setlist: no key"                '{"setlist":null}' a GET "band/setlist/?name=ZZBand"
+t "setlist: no key, one show"      '{"songs":[],"url":null}' a GET "setlist/?artist=ZZBand&date=2024-05-01"
+printf 'setlistfm_key=mock-setlist-key\nsetlistfm_url=http://127.0.0.1:%s/setlistfm\n' "$SPOTIFY_MOCK" >> "$D/test.cnf"
+R=$(req a GET "band/setlist/?name=ZZBand"); check "setlist: average, in order" '"songs":[{"name":"Opener","share":1,"encore":false},{"name":"Second Song","share":1,"encore":false},{"name":"Old One","share":0.5,"encore":false},{"name":"Big Single","share":1,"encore":false},{"name":"Closer","share":1,"encore":true}]' "$R"
+check "setlist: from 4 full shows" '"shows":4,"from":"2026-06-02","to":"2026-06-10"' "$R"
+check "setlist: the real band's page" 'setlists\/real.html' "$R"
+check "setlist: kept"              '1' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM band_setlists WHERE artist_key = 'zzband'")"
+t "setlist: unknown band"          '{"setlist":null}' a GET "band/setlist/?name=ZZBand+Nobody"
+t "setlist: one show, no tape"     '{"songs":[{"name":"Opener"' a GET "setlist/?artist=ZZBand&date=2024-05-01"
+t "search: from setlist.fm"        '"name":"zzband new"' a GET "bands/?q=zzband+new"
+t "rename: moves to its new band"  'Concert updated' s POST "concert/?id=$BC1" '{"artist":"ZZBand Renamed","date":"2024-05-02"}'
+t "rename: page follows"           '"average":4,"count":1' a GET "band/?name=zzband+renamed"
+t "rating cleared: song too"       '"favourite_song":""' a POST "rating/?id=$BA" '{"rating":null}'
+t "rating cleared: off the page"   '"count":0' a GET "band/?name=zzband+and+co"
+
+# Videos made smaller in the background. Needs an ffmpeg with H.264 (ffmpeg_path and ffprobe_path in the config).
+if [ -x "$FFMPEG" ] && [ -x "$FFPROBE" ]; then
+  printf 'ffmpeg_path=%s\nffprobe_path=%s\n' "$FFMPEG" "$FFPROBE" >> "$D/test.cnf" # read on every request
+  T="$D/uploads/media/tmp"
+  clip() { "$FFMPEG" -nostdin -v error -y -f lavfi -i "testsrc2=s=$1:r=$2:d=$3" -f lavfi -i "sine=d=$3" -c:v libx264 -preset ultrafast -c:a aac -metadata location=+45.5-73.6/ "${@:5}" "$4"; }
+  item() { req a GET "stub-media/?id=$MC" | grep -oE "\{\"id\":$1,[^}]*" || true; }
+  until_ready() { local i; for i in $(seq 1 90); do item "$1" | grep -q '"status":"processing"' || return 0; sleep 0.5; done; }
+  probe() { "$FFPROBE" -v error -of default=nw=1:nk=1 "$@" | tr '\n' ' '; }
+  clip 1280x720 60 12 "$D/big.mov" -pix_fmt yuv422p   # not a format browsers play, and 60 frames a second
+  clip 640x360 30 2 "$D/small.mp4" -pix_fmt yuv420p
+  clip 320x180 10 125 "$D/long.mp4" -pix_fmt yuv420p
+  MC=$(req a POST concerts/ '{"artist":"Video Band","date":"2024-03-04","location":"The Venue, Toronto"}' | sed -E 's/.*"id":([0-9]+).*/\1/')
+  check "video: small one ready at once" '"status":"ready"' "$(media_up a "$MC" video "$D/small.mp4")"
+  check "video: over 2 minutes"          'up to 2 minutes' "$(media_up a "$MC" video "$D/long.mp4")"
+  R=$(media_up a "$MC" video "$D/big.mov"); VID=$(echo "$R" | sed -E 's/.*"item":\{"id":([0-9]+).*/\1/')
+  check "video: queued"                  '"status":"processing","file":""' "$R"
+  VT=$(echo "$R" | sed -E 's/.*"thumb":"([0-9a-f]+\.webp)".*/\1/')
+  check "video: thumbnail meanwhile"     ' 200' "$(curl -s -b "$D/a" -o /dev/null -w ' %{http_code}' "$B/media/?f=$VT")"
+  check "video: thumbnail only for the stub" ' 404' "$(curl -s -b "$D/b" -o /dev/null -w ' %{http_code}' "$B/media/?f=$VT")"
+  # stopped after its first piece: the next look at the show carries on from there
+  for _ in $(seq 1 200); do [ -f "$T/$VID.pieces/0000.mp4" ] && break; sleep 0.1; done
+  WORKER=$(lsof -t "$T/worker.lock" 2>/dev/null | head -1 || true)
+  if [ -n "$WORKER" ]; then kill -9 "$WORKER" 2>/dev/null || true; pkill -9 -f "$T/$VID.pieces" || true; fi # the worker, then its ffmpeg
+  FIRST=$(stat -f %m%i "$T/$VID.pieces/0000.mp4" 2>/dev/null || echo gone)
+  check "video: worker was stopped"      '1' "$([ -n "$WORKER" ] && [ -f "$T/$VID.src" ] && echo 1)"
+  check "video: progress"                '"progress":0.5' "$(item "$VID")"
+  for _ in $(seq 1 100); do [ -f "$T/$VID.pieces/0001.mp4.part" ] && break; sleep 0.1; done
+  check "video: first piece kept"        "$FIRST" "$(stat -f %m%i "$T/$VID.pieces/0000.mp4" 2>/dev/null || echo redone)"
+  until_ready "$VID"; R=$(item "$VID"); VF=$(echo "$R" | fileof)
+  check "video: ready"                   '"status":"ready"' "$R"
+  check "video: H.264, 30 a second, every frame" 'h264 1280 720 yuv420p 30/1 360 ' "$(probe -select_streams v -count_frames -show_entries stream=codec_name,width,height,pix_fmt,avg_frame_rate,nb_read_frames "$D/uploads/media/$VF")"
+  check "video: sound kept"              'aac' "$(probe -select_streams a -show_entries stream=codec_name "$D/uploads/media/$VF")"
+  check "video: location dropped"        '0' "$("$FFPROBE" -v error -show_format "$D/uploads/media/$VF" | grep -c '45.5' || true)"
+  check "video: original deleted"        '0' "$(ls "$T" | grep -c "^$VID\." || true)"
+  R=$(media_up a "$MC" video "$D/big.mov"); VID=$(echo "$R" | sed -E 's/.*"item":\{"id":([0-9]+).*/\1/')
+  t "video: removed part way"            'Removed' a DELETE "stub-media/?media=$VID"
+  for _ in $(seq 1 100); do [ -z "$(lsof -t "$T/worker.lock" 2>/dev/null || true)" ] && break; sleep 0.2; done
+  check "video: nothing left behind"     '0' "$(ls "$T" | grep -c "^$VID\." || true)"
+  t "video: clean up"                    'Concert deleted' a DELETE "concert/?id=$MC"
+  grep -vE '^ff(mpeg|probe)_path=' "$D/test.cnf" > "$D/test2.cnf"; cat "$D/test2.cnf" > "$D/test.cnf"
+else
+  echo "skip videos made smaller: no ffmpeg_path and ffprobe_path in $CROWDNOTE_CONFIG"
+fi
+
 X=tester$RANDOM$RANDOM
 req x POST signup/ "{\"username\":\"$X\",\"password\":\"bye-bye-123\",\"fname\":\"Del\",\"lname\":\"Ete\",\"email\":\"del@example.com\"}" >/dev/null
 req x POST concerts/ '{"artist":"Gone","date":"2024-01-01","location":"Nowhere"}' >/dev/null
@@ -582,5 +687,5 @@ check "delete: show media gone"     '0' "$(ls "$D/uploads/media" | grep -c '\.')
 t "delete: can't log in"            'Incorrect username or password' z POST login/ "{\"username\":\"$X\",\"password\":\"bye-bye-123\"}"
 delete_test_accounts
 check "test accounts removed"    '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM users WHERE username REGEXP '^(tester|other)[0-9]+\$'")"
-echo; echo "PASSED $pass  FAILED $fail"; rm -rf "$D"
+echo; echo "PASSED $pass  FAILED $fail"; rm -rf "$D"; export CROWDNOTE_CONFIG="$REAL_CONFIG" # stopping MySQL reads it
 [ "$fail" = 0 ]

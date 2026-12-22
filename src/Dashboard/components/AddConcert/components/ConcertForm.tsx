@@ -36,6 +36,7 @@ export function ConcertForm({ concert, onDone, onCancel, onImportHistory }: Prop
   );
   const [rating, setRating] = useState<number | null>(concert?.rating ?? null);
   const [note, setNote] = useState(concert?.rating_note ?? '');
+  const [song, setSong] = useState(concert?.favourite_song ?? '');
   const [artistQuery, setArtistQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -87,12 +88,13 @@ export function ConcertForm({ concert, onDone, onCancel, onImportHistory }: Prop
     const rated = !upcoming && rating !== null;
     const save = concert
       ? api.post('concert/', fields, { params: { id: concert.id } }).then(() => {
-          // the rating has its own endpoint; only touch it if it changed (it moves the show up friends' feeds)
+          // the rating has its own endpoint; only touch it if it changed (it moves the show up feeds)
           const newNote = rated ? note.trim() : '';
-          const changed = !upcoming && (rating !== concert.rating || newNote !== concert.rating_note);
-          return changed ? api.post('rating/', { rating: rated ? rating : null, note: newNote }, { params: { id: concert.id } }) : null;
+          const newSong = rated ? song : '';
+          const changed = !upcoming && (rating !== concert.rating || newNote !== concert.rating_note || newSong !== concert.favourite_song);
+          return changed ? api.post('rating/', { rating: rated ? rating : null, note: newNote, favourite_song: newSong }, { params: { id: concert.id } }) : null;
         })
-      : api.post('concerts/', { ...fields, rating: rated ? rating : null, rating_note: rated ? note : '' });
+      : api.post('concerts/', { ...fields, rating: rated ? rating : null, rating_note: rated ? note : '', favourite_song: rated ? song : '' });
     save
       .then(() => {
         invalidateList('concerts/');
@@ -133,7 +135,17 @@ export function ConcertForm({ concert, onDone, onCancel, onImportHistory }: Prop
           <CoverField value={fields.cover_img} onChange={(url) => setFields((f) => ({ ...f, cover_img: url }))} name={fields.artist} what="artist" />
         </div>
 
-        <RatingPicker rating={rating} note={note} onRating={setRating} onNote={setNote} upcoming={upcoming} />
+        <RatingPicker
+          rating={rating}
+          note={note}
+          song={song}
+          artist={fields.artist}
+          date={fields.date}
+          onRating={setRating}
+          onNote={setNote}
+          onSong={setSong}
+          upcoming={upcoming}
+        />
 
         <footer className="add-actions">
           {error && <p className="add-error" role="alert">{error}</p>}

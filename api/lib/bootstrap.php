@@ -94,10 +94,11 @@ function config(string $group, string $key, ?string $default = null): ?string
     return $value !== '' ? $value : $default;
 }
 
-function db(): PDO
+/** The database. $fresh connects again, for long jobs whose connection may have timed out. */
+function db(bool $fresh = false): PDO
 {
     static $pdo = null;
-    if ($pdo === null) {
+    if ($pdo === null || $fresh) {
         $dsn = 'mysql:dbname=' . config('client', 'database') . ';charset=utf8mb4';
         $socket = config('client', 'socket');
         if ($socket) {

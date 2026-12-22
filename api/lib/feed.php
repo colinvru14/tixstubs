@@ -1,10 +1,13 @@
 <?php
 /**
- * The feed: concerts that you or your friends have rated, newest rating first, and the comments
- * friends leave on a rating. Unrated shows never appear; a rating is seen by its owner's friends.
+ * The feed: rated concerts, newest rating first, and the comments friends leave on a rating. Unrated
+ * shows never appear. Everyone on CrowdNote can see a rating (stars, note, favourite song and who wrote
+ * it); its comments are between its owner and their friends. People who aren't friends don't get each
+ * other's username: that's what finds and adds someone.
  */
 require_once __DIR__ . '/stubs.php';
 require_once __DIR__ . '/friends.php';
+require_once __DIR__ . '/bands.php';
 
 const FEED_PAGE = 20;
 
@@ -19,8 +22,8 @@ function friend_ids(int $userId): array
     return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
 }
 
-/** A rated concert you may see (yours or a friend's), or null. */
-function visible_rating(int $concertId, int $userId): ?array
+/** A rated concert whose comments you may read and add to (yours or a friend's), or null. */
+function open_rating(int $concertId, int $userId): ?array
 {
     $stmt = db()->prepare('SELECT id, user_id, rating FROM concerts WHERE id = ? AND rating IS NOT NULL');
     $stmt->execute([$concertId]);
@@ -64,7 +67,7 @@ function rating_comments(array $ownerOf, int $userId): array
 }
 
 /** The columns a feed post is built from (concerts c joined with users u). */
-const FEED_COLUMNS = 'c.id, c.artist, c.shared_with, c.date, c.location, c.cover_img, c.rating, c.rating_note, c.stub_id,
+const FEED_COLUMNS = 'c.id, c.artist, c.shared_with, c.date, c.location, c.cover_img, c.rating, c.rating_note, c.favourite_song, c.stub_id,
     c.rated_at, c.user_id, u.username, u.fname, u.lname, u.photo, ' . FEED_SORT_SQL . ' AS sort_at';
 
 /** How many comments each rating has, keyed by concert id. */
@@ -81,10 +84,11 @@ function comment_counts(array $concertIds): array
 
 /**
  * Feed rows (FEED_COLUMNS) as posts:
- *   {id, artist, shared_with, date, location, cover_img, rating, rating_note,
+ *   {id, artist, shared_with, date, location, cover_img, rating, rating_note, favourite_song,
  *    rated_at: ISO time or null (rated before that was kept), by: {username, fname, lname, me},
  *    you_were_there: you're on its stub too, went_with: your friends on its stub (not the poster or you),
- *    comment_count}
+ *    can_comment: it's yours or a friend's, comment_count (0 unless can_comment)}
+ * "by" has an empty username when they aren't you or a friend.
  */
 function feed_posts(array $rows, int $userId, array $friends): array
 {
@@ -116,6 +120,7 @@ function feed_posts(array $rows, int $userId, array $friends): array
                 $wentWith[] = person($m);
             }
         }
+        $open = $poster === $userId || in_array($poster, $friends, true);
         return [
             'id' => (int) $r['id'],
             'artist' => $r['artist'],
@@ -125,11 +130,44 @@ function feed_posts(array $rows, int $userId, array $friends): array
             'cover_img' => $r['cover_img'],
             'rating' => (float) $r['rating'],
             'rating_note' => $r['rating_note'],
+            'favourite_song' => $r['favourite_song'],
             'rated_at' => $r['rated_at'] ? utc_iso($r['rated_at']) : null,
-            'by' => person($r) + ['me' => $poster === $userId],
+            'by' => ($open ? [] : ['username' => '']) + person($r) + ['me' => $poster === $userId],
             'you_were_there' => $youWereThere,
             'went_with' => $wentWith,
-            'comment_count' => $counts[(int) $r['id']] ?? 0,
+            'can_comment' => $open,
+            'comment_count' => $open ? ($counts[(int) $r['id']] ?? 0) : 0,
         ];
     }, $rows);
+}
+
+/**
+ * A page of rated concerts (FEED_PAGE of them) that match $where, newest rating first: {posts, next}.
+ * $before is the "next" of the page before, or ''.
+ */
+function feed_page(string $where, array $params, mixed $before, int $userId, array $friends): array
+{
+    $after = '';
+    if ($before !== '') {
+        if (!is_string($before) || !preg_match('/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\|(\d+)$/', $before, $m)) {
+            respond(['status' => 0, 'message' => 'Bad cursor'], 422);
+        }
+        $after = ' AND (' . FEED_SORT_SQL . ' < ? OR (' . FEED_SORT_SQL . ' = ? AND c.id < ?))';
+        array_push($params, $m[1], $m[1], (int) $m[2]);
+    }
+    $stmt = db()->prepare(
+        'SELECT ' . FEED_COLUMNS . " FROM concerts c JOIN users u ON u.id = c.user_id
+          WHERE c.rating IS NOT NULL AND ($where)$after
+          ORDER BY sort_at DESC, c.id DESC
+          LIMIT " . (FEED_PAGE + 1)
+    );
+    $stmt->execute($params);
+    $rows = $stmt->fetchAll();
+    $next = null;
+    if (count($rows) > FEED_PAGE) {
+        array_pop($rows);
+        $last = end($rows);
+        $next = $last['sort_at'] . '|' . $last['id'];
+    }
+    return ['posts' => feed_posts($rows, $userId, $friends), 'next' => $next];
 }

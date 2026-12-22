@@ -14,7 +14,7 @@ $dir = media_dir();
 if (!$dir || !preg_match(MEDIA_FILE, $name)) {
     respond(['status' => 0, 'message' => 'No such file'], 404);
 }
-$stmt = db()->prepare("SELECT stub_id FROM stub_media WHERE (file = ? OR thumb = ?) AND status = 'ready'");
+$stmt = db()->prepare("SELECT stub_id FROM stub_media WHERE (file = ? AND status = 'ready') OR (thumb = ? AND status IN ('ready', 'processing'))");
 $stmt->execute([$name, $name]);
 $stubId = $stmt->fetchColumn();
 if ($stubId === false || !is_on_stub((int) $stubId, $userId) || !is_file("$dir/$name")) {

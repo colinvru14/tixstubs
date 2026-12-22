@@ -16,7 +16,7 @@ export const PRIVACY: LegalDoc = {
   ),
   summary: [
     "We keep what you give us: your name, username, email, and the shows you add.",
-    "Friends see your name and the shows you rate, with your note. Shows you haven't rated stay private.",
+    "Everyone on CrowdNote can see your name, your photo and the shows you rate, with your note and favourite song. Shows you haven't rated stay private.",
     "No ads, no analytics, no tracking cookies, and we never sell your information.",
     "If you connect Spotify, we only read which artists you play most and follow, to suggest shows. Disconnect any time.",
     "Imported order PDFs are read in your browser. Only each show's name, date, venue and city reach us.",
@@ -31,10 +31,10 @@ export const PRIVACY: LegalDoc = {
           <p><strong>Your account.</strong> Your first and last name, username, email address and password. Passwords are
             stored only as a one-way hash, so nobody (us included) can read them.</p>
           <p><strong>Photos and videos you add to a show.</strong> Photos are saved again at web size, which drops the
-            hidden details the original carried, such as where and when it was taken. Videos (up to 3 minutes) are made smaller
-            on your own device before they're sent, to at most 1080p, where your browser can do this; otherwise they're
-            kept as you recorded them. Either way we remove their metadata, including the location your phone may have
-            stored, before anyone can see them.</p>
+            hidden details the original carried, such as where and when it was taken. Videos (up to 2 minutes) are uploaded
+            as you recorded them and then made smaller on our server, to at most 1080p. The original is deleted once
+            that's done. We remove their metadata, including the location your phone may have stored, before anyone can
+            see them.</p>
           <p><strong>Your profile photo, if you add one.</strong> The square you crop on the Account page, saved again at a
             small size. Saving it again drops everything else the original file carried, such as where and when it
             was taken.</p>
@@ -43,7 +43,7 @@ export const PRIVACY: LegalDoc = {
             password or anything else from those accounts. If you choose to hide your email from Apple, we get a private
             address from Apple that forwards to yours.</p>
           <p><strong>Your shows.</strong> The concerts and festivals you add: artist or festival name, date, venue and city,
-            the cover image link, and any rating and note you give a show.</p>
+            the cover image link, and any rating, note and favourite song you give a show.</p>
           <p><strong>Friends and shared shows.</strong> Who you're friends with, friend requests you send or receive, the
             shows you add friends to (and whether they said yes), and the comments you post on shared shows and on
             friends' ratings.</p>
@@ -91,15 +91,18 @@ export const PRIVACY: LegalDoc = {
         <>
           <p><strong>Shows you haven't rated are private</strong>, and so are your festivals. Nobody else can see them,
             except the friends you add to a show.</p>
-          <p><strong>Shows you rate</strong> appear in your friends' feeds: the show, its date and venue, your rating and
-            your note, and which of their friends went with you. Your friends can comment on your rating, and those
-            comments are visible to you and your friends. You can delete any comment on your own rating. To take a
-            rating out of the feed, clear it.</p>
+          <p><strong>Shows you rate</strong> are visible to everyone who is logged in to CrowdNote, in the Feed and on the band's page:
+            the show, its date and venue, your rating, note and favourite song, with your name and profile photo. Anyone
+            looking also sees which of their own friends went with you. They count towards the band's average rating and
+            favourite songs. This includes shows you rated before December 22, 2026, when only friends could see them.
+            To take a rating out of all of these, clear it.</p>
+          <p><strong>Comments on a rating</strong> are only visible to its owner and their friends, who are also the only
+            ones who can add them. You can delete any comment on your own rating.</p>
           <p><strong>Your Discover page</strong>, your area and your Spotify artists are only for you. Friends don't see
             them.</p>
-          <p><strong>Finding you.</strong> There's no public directory. Someone can only find you by typing your exact
-            username. When they send you a friend request, they see your name, username and profile photo.</p>
-          <p><strong>Your profile photo</strong> shows wherever your name does: to friends, in the Feed, on shared shows
+          <p><strong>Finding you.</strong> There's no public directory. Someone can only send you a friend request by typing your exact
+            username, which people who aren't your friends don't see on your ratings. When they send you a friend request, they see your name, username and profile photo.</p>
+          <p><strong>Your profile photo</strong> shows wherever your name does: to friends, in the Feed, on bands' pages, on shared shows
             and comments, and with friend requests. It's only shown to people who are logged in to CrowdNote.</p>
           <p><strong>Friends</strong> see your name, username, profile photo and rated shows, and can add you to a show. You
             choose whether to accept.</p>
@@ -119,15 +122,15 @@ export const PRIVACY: LegalDoc = {
           <ul>
             <li><strong>Our web host</strong> stores the website and database, so your account and shows are kept on its servers, which may be in
               another country than yours.</li>
-            <li><strong>Ticketmaster's Discovery API</strong> receives artist names, dates, venues or event links to find
-              event details and artist photos, and, for Discover, the city you type or your rounded location and the
+            <li><strong>Ticketmaster's Discovery API</strong> receives artist names (including what you type to find a band), dates, venues or event links to find
+              event details, bands and artist photos, and, for Discover, the city you type or your rounded location and the
               artists you like, to find shows near you. It doesn't receive your name, email or account. Ticket links take
               you to Ticketmaster's own site, where their privacy policy applies.</li>
             <li><strong>Spotify</strong>, only if you connect it: you log in on Spotify's own site and choose to let
               CrowdNote read your top and followed artists. We never see your Spotify password.</li>
             <li><strong>Google and Apple</strong>, only if you sign in with them: you log in on their own site, and they
               tell us who you are (see above). We never see your Google or Apple password.</li>
-            <li><strong>setlist.fm</strong> receives an artist and date to find the setlist for a show.</li>
+            <li><strong>setlist.fm</strong> receives artist names you look up, and a show's date, to find setlists.</li>
             <li><strong>Images</strong> such as artist photos load directly from where they're hosted (usually Ticketmaster's
               image servers), so those servers see your IP address, as with any image on the web.</li>
           </ul>

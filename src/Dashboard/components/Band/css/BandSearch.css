@@ -1,0 +1,160 @@
+/* Find a band: a search card near the top of the page, over a blurred backdrop. */
+.band-search {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(14vh, 120px) 16px 16px;
+  background: rgba(8, 9, 24, 0.62);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  animation: band-search-in 0.2s ease both;
+}
+
+.band-search-card {
+  width: 100%;
+  max-width: 560px;
+  overflow: hidden;
+  border-radius: 26px;
+  background: linear-gradient(160deg, #262a52, #14162f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+    0 34px 70px -18px rgba(0, 0, 0, 0.8);
+  text-align: left;
+  animation: band-search-card 0.35s var(--glass-spring) both;
+}
+
+.band-search-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px 6px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  color: #8f96b8;
+}
+
+.band-search-box input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 0;
+  border: none;
+  outline: none;
+  background: none;
+  color: #ffffff;
+  font: inherit;
+  font-size: 1.1rem;
+}
+
+.band-search-box input::placeholder {
+  color: #7f86a8;
+}
+
+.band-search-cancel {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: #b7bdd6;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.band-search-cancel:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.band-search-hint {
+  margin: 0;
+  padding: 20px;
+  color: #9aa0b8;
+  font-size: 0.92rem;
+}
+
+.band-search-results {
+  max-height: min(60vh, 480px);
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.band-search-results li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 12px;
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+.band-search-results li.active {
+  background: rgba(114, 140, 233, 0.2);
+}
+
+.band-search-photo {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  border-radius: 12px;
+  color: #8fa4f5;
+  background: linear-gradient(135deg, #2b3274, #171b43);
+}
+
+.band-search-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.band-search-name {
+  flex: 1;
+  min-width: 0;
+  color: #ffffff;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.band-search-rating {
+  flex: none;
+  color: #ffd77a;
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.band-search-rating small {
+  color: #8f96b8;
+  font-weight: 500;
+}
+
+@keyframes band-search-in {
+  from { opacity: 0; }
+}
+
+@keyframes band-search-card {
+  from { opacity: 0; transform: translateY(-14px) scale(0.97); }
+}
+
+@media (max-width: 480px) {
+  .band-search {
+    padding: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .band-search,
+  .band-search-card {
+    animation: none;
+  }
+}

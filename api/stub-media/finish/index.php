@@ -1,7 +1,7 @@
 <?php
 /**
- * POST ?media=<id> → the finished item, once the whole file is in: checked, cleaned up and ready
- * (see media_finish). 422 with what's wrong if the file can't be used.
+ * POST ?media=<id> → the finished item, once the whole file is in: checked, cleaned up and
+ * ready, or, for a video that needs making smaller, 'processing' (see media_finish). 422 with what's wrong if the file can't be used.
  */
 require __DIR__ . '/../../lib/bootstrap.php';
 require __DIR__ . '/../../lib/stubs.php';

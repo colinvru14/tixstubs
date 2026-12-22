@@ -31,7 +31,7 @@ function concert_input(array $in): array
 }
 
 /** The columns a concert is sent to the app with. */
-const CONCERT_COLUMNS = 'id, artist, shared_with, date, location, cover_img, rating, rating_note, stub_id';
+const CONCERT_COLUMNS = 'id, artist, shared_with, date, location, cover_img, rating, rating_note, favourite_song, stub_id';
 
 /** A concert row as the app wants it: the rating as a number (MySQL hands decimals over as text). */
 function concert_out(array $row): array
@@ -66,6 +66,16 @@ function rating_input(array $in): array
         $errors[] = 'Pick a rating to go with your note.';
     }
     return [$rating, $note, $errors];
+}
+
+/** Checks a favourite song that goes with a rating; returns [song, errors]. */
+function song_input(mixed $song, ?float $rating): array
+{
+    if (!is_string($song) || mb_strlen(trim($song)) > 200) {
+        return ['', ['The song can be at most 200 characters.']];
+    }
+    $song = trim($song);
+    return $rating === null && $song !== '' ? ['', ['Pick a rating to go with your favourite song.']] : [$song, []];
 }
 
 /** Checks a festival from a request body; returns [values, errors]. */
