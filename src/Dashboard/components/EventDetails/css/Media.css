@@ -1,0 +1,412 @@
+/* Photos & videos on a concert's stub */
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+
+.media-tile {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  color: #dfe5ff;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.35s var(--glass-spring, ease), box-shadow 0.2s ease;
+  animation: media-in 0.35s var(--glass-ease, ease) both;
+}
+
+@keyframes media-in {
+  from { opacity: 0; transform: scale(0.94); }
+}
+
+button.media-tile:hover {
+  transform: scale(1.03);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 10px 22px -10px rgba(0, 0, 0, 0.6);
+}
+
+button.media-tile:focus-visible {
+  outline: 2px solid #a8b8ff;
+  outline-offset: 2px;
+}
+
+.media-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.media-tile.skeleton {
+  cursor: default;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0.04) 100%);
+  background-size: 200% 100%;
+  animation: tile-shimmer 1.4s ease-in-out infinite;
+}
+
+.media-no-thumb {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.4rem;
+  color: #8f96b8;
+  background: linear-gradient(160deg, rgba(60, 66, 120, 0.6), rgba(24, 26, 52, 0.8));
+}
+
+.media-play {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(8, 9, 20, 0.62);
+  backdrop-filter: blur(6px);
+}
+
+.media-play svg {
+  font-size: 0.6rem;
+}
+
+.media-by {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  display: flex;
+}
+
+.media-by .avatar-bubble {
+  font-size: 0.6rem !important;
+  box-shadow: 0 0 0 2px rgba(10, 12, 26, 0.75), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+.media-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.03);
+  box-shadow: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #b9c3f0;
+}
+
+.media-add svg {
+  font-size: 1.1rem;
+}
+
+.media-empty {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+  color: #8f96b8;
+  font: inherit;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.media-empty:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(143, 164, 245, 0.5);
+}
+
+.media-empty strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 0.95rem;
+  color: #eef1ff;
+}
+
+.media-empty-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #c3cdf7;
+  background: var(--glass-raised);
+  box-shadow: var(--glass-raised-shadow);
+}
+
+/* uploads on their way */
+.media-upload {
+  cursor: default;
+}
+
+.media-upload img {
+  filter: brightness(0.55) saturate(0.8);
+}
+
+.media-progress {
+  position: absolute;
+  inset: auto 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.media-progress-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.media-progress-bar {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.media-progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8fa4f5, #c7a6ff);
+  transition: width 0.3s ease;
+}
+
+.media-upload.processing .media-progress-bar span {
+  animation: media-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes media-pulse {
+  50% { opacity: 0.45; }
+}
+
+.media-upload-failed,
+.media-failed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  text-align: center;
+  font-size: 0.7rem;
+  line-height: 1.3;
+  color: #ffc9c9;
+  background: rgba(60, 16, 28, 0.82);
+}
+
+.media-failed {
+  position: relative;
+  cursor: default;
+}
+
+.media-upload-failed .glass,
+.media-failed .glass {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+}
+
+/* full-screen viewer */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 11000; /* above the concert pop-up (10000) */
+  display: flex;
+  flex-direction: column;
+  background: rgba(4, 5, 12, 0.94);
+  backdrop-filter: blur(10px);
+  animation: cropper-fade 0.2s ease both;
+  touch-action: pan-y;
+}
+
+@keyframes cropper-fade {
+  from { opacity: 0; }
+}
+
+.lightbox-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+}
+
+.lightbox-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: #eef1ff;
+}
+
+.lightbox-who > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: #a9b3dc;
+}
+
+.lightbox-who strong {
+  font-size: 0.95rem;
+  color: #eef1ff;
+}
+
+.lightbox-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.lightbox-actions .glass {
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+}
+
+.lightbox-actions .lightbox-icon {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.lightbox-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 72px 24px;
+}
+
+.lightbox-stage img,
+.lightbox-stage video {
+  max-width: 100%;
+  max-height: calc(100vh - 110px); /* the top bar and a margin */
+  max-height: calc(100dvh - 110px);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8);
+  animation: media-in 0.3s var(--glass-ease, ease) both;
+  user-select: none;
+}
+
+.lightbox-stage video {
+  background: #000;
+}
+
+.lightbox-unplayable {
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  color: #a9b3dc;
+}
+
+.lightbox-unplayable > svg {
+  font-size: 2rem;
+  color: #8fa4f5;
+}
+
+.lightbox-unplayable .glass {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.lightbox-nav {
+  position: absolute;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  transform: translateY(-50%);
+}
+
+.lightbox-nav:hover:not(:disabled) {
+  transform: translateY(-50%) scale(1.06);
+}
+
+.lightbox-nav.prev {
+  left: 14px;
+}
+
+.lightbox-nav.next {
+  right: 14px;
+}
+
+@media (max-width: 600px) {
+  .lightbox-stage {
+    padding: 0 8px 16px;
+  }
+
+  .lightbox-stage img,
+  .lightbox-stage video {
+    max-height: calc(100vh - 170px); /* room for the arrows below */
+    max-height: calc(100dvh - 170px);
+  }
+
+  .lightbox-nav {
+    top: auto;
+    bottom: 18px;
+    transform: none;
+  }
+
+  .lightbox-nav:hover:not(:disabled) {
+    transform: scale(1.06);
+  }
+
+  .media-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.media-skip {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border: none;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+}
+
+.media-skip:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* keep the icon clear of the progress text */
+.media-upload .media-no-thumb {
+  place-items: start center;
+  padding-top: 18px;
+}

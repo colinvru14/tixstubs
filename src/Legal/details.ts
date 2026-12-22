@@ -4,7 +4,7 @@
  */
 export const LEGAL = {
   /** Shown as the date the documents last changed. Bump it whenever either one changes. */
-  updated: 'December 21, 2026',
+  updated: 'December 22, 2026',
   /** Who runs CrowdNote: a person's name or a company. "We" in both documents means them. */
   operator: 'Colin Matti Vrugteman' as string | null,
   /** Where people write to about the terms, the service or their account. */

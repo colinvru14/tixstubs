@@ -2,6 +2,7 @@
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/events.php';
 require __DIR__ . '/../lib/stubs.php';
+require __DIR__ . '/../lib/media.php';
 
 $method = method('GET', 'POST', 'DELETE');
 $userId = require_user();

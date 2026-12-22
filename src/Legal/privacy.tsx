@@ -30,6 +30,11 @@ export const PRIVACY: LegalDoc = {
         <>
           <p><strong>Your account.</strong> Your first and last name, username, email address and password. Passwords are
             stored only as a one-way hash, so nobody (us included) can read them.</p>
+          <p><strong>Photos and videos you add to a show.</strong> Photos are saved again at web size, which drops the
+            hidden details the original carried, such as where and when it was taken. Videos (up to 3 minutes) are made smaller
+            on your own device before they're sent, to at most 1080p, where your browser can do this; otherwise they're
+            kept as you recorded them. Either way we remove their metadata, including the location your phone may have
+            stored, before anyone can see them.</p>
           <p><strong>Your profile photo, if you add one.</strong> The square you crop on the Account page, saved again at a
             small size. Saving it again drops everything else the original file carried, such as where and when it
             was taken.</p>
@@ -99,8 +104,8 @@ export const PRIVACY: LegalDoc = {
           <p><strong>Friends</strong> see your name, username, profile photo and rated shows, and can add you to a show. You
             choose whether to accept.</p>
           <p><strong>On a shared show</strong>, everyone on that show sees who else is on it, each person's rating and rating
-            note for it, and the comments. Comments you post there are visible to everyone on the show, including
-            anyone who joins later.</p>
+            note for it, the comments, and the photos and videos. Comments, photos and videos you add there are
+            visible to everyone on the show, including anyone who joins later.</p>
           <p>We may also share information if the law requires it, or to protect people's safety or the service.</p>
         </>
       ),
@@ -146,13 +151,14 @@ export const PRIVACY: LegalDoc = {
       body: (
         <>
           <p>We keep your information for as long as you have an account. When you delete a show, it's removed along
-            with the comments on your rating of it. When the last person leaves a shared show, its comments are deleted
-            too. If you unfriend someone, comments you've already left on each other's ratings stay where they are.</p>
+            with the comments on your rating of it. Photos and videos you added to a shared show stay there for the
+            others when you leave it; you can remove any of yours whenever you like. When the last person leaves a shared
+            show, its comments, photos and videos are deleted too. If you unfriend someone, comments you've already left on each other's ratings stay where they are.</p>
           <p>Your Spotify artists are read again every few days while you're connected. When you disconnect Spotify, we
             delete the keys and the artists we read from it straight away. You can also remove CrowdNote's access from
             your Spotify account settings. Clearing your area in Discover deletes it. If you sign in with Google or Apple, you
             can remove CrowdNote from your Google or Apple account settings at any time.</p>
-          <p>When your account is deleted, we delete your account, profile photo, shows, ratings, friendships, comments, area and
+          <p>When your account is deleted, we delete your account, profile photo, the photos and videos you added, shows, ratings, friendships, comments, area and
             anything from Spotify, along with the link to your Google or Apple sign-in. Server logs
             and backups are kept by our host for a limited time before they're overwritten.</p>
         </>

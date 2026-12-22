@@ -224,11 +224,17 @@ function require_user(): int
 /** Reads a positive integer id from the query string, or answers 400. */
 function query_id(): int
 {
-    $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    if ($id === false) {
-        respond(['status' => -1, 'message' => 'Missing or invalid id'], 400);
+    return query_int('id');
+}
+
+/** Reads a positive integer from the query string, or answers 400. */
+function query_int(string $name): int
+{
+    $value = filter_var($_GET[$name] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($value === false) {
+        respond(['status' => -1, 'message' => "Missing or invalid $name"], 400);
     }
-    return $id;
+    return $value;
 }
 
 function valid_date(string $value): bool

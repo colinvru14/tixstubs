@@ -11,6 +11,7 @@ require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/accounts.php';
 require __DIR__ . '/../lib/stubs.php';
 require __DIR__ . '/../lib/photos.php';
+require __DIR__ . '/../lib/media.php';
 
 $method = method('GET', 'POST', 'DELETE');
 $userId = require_user();
@@ -69,7 +70,8 @@ respond(['status' => 1, 'message' => 'Account deleted']);
 
 /**
  * Deletes the account and everything that belongs to it: shows and ratings (leaving shared stubs as
- * deleting each show does), comments, invites, friendships, Spotify, Discover, sign-ins and the photo.
+ * deleting each show does), comments, photos and videos added to shows, invites, friendships, Spotify,
+ * Discover, sign-ins and the profile photo.
  * What friends keep: their own copies of shows you went to together, and their own ratings.
  */
 function delete_account(int $userId): void
@@ -83,6 +85,7 @@ function delete_account(int $userId): void
         $concerts = $stmt->fetchAll();
         $run = fn (string $sql, array $args) => $pdo->prepare($sql)->execute($args);
         $run('DELETE FROM stub_comments WHERE user_id = ?', [$userId]);
+        media_delete_where('user_id = ?', [$userId]);
         $run('DELETE FROM rating_comments WHERE user_id = ? OR concert_id IN (SELECT id FROM concerts WHERE user_id = ?)', [$userId, $userId]);
         $run('DELETE FROM stub_invites WHERE from_user = ? OR to_user = ?', [$userId, $userId]);
         $run('DELETE FROM friendships WHERE from_user = ? OR to_user = ?', [$userId, $userId]);

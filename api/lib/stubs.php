@@ -93,7 +93,7 @@ function with_friends(array $concerts, int $userId): array
     }, $concerts);
 }
 
-/** When the last person leaves a stub, its comments and open invites go too. */
+/** When the last person leaves a stub, its comments, photos, videos and open invites go too. */
 function tidy_stub(?int $stubId): void
 {
     if (!$stubId) {
@@ -105,6 +105,7 @@ function tidy_stub(?int $stubId): void
         return;
     }
     db()->prepare('DELETE FROM stub_comments WHERE stub_id = ?')->execute([$stubId]);
+    media_delete_where('stub_id = ?', [$stubId]); // lib/media.php: load it wherever a stub can empty
     db()->prepare("UPDATE stub_invites SET status = 'cancelled', responded_at = NOW() WHERE stub_id = ? AND status = 'pending'")->execute([$stubId]);
     db()->prepare('DELETE FROM stubs WHERE id = ?')->execute([$stubId]);
 }

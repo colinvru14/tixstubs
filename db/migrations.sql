@@ -194,3 +194,26 @@ SET @step := (SELECT IF(COUNT(*) = 0,
 PREPARE step FROM @step;
 EXECUTE step;
 DEALLOCATE PREPARE step;
+
+-- 2026-12: photos and videos on a stub, shared by everyone on it (see api/lib/media.php).
+CREATE TABLE IF NOT EXISTS `stub_media` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `stub_id` int NOT NULL,
+  `user_id` int NOT NULL COMMENT 'who added it',
+  `kind` enum('photo','video') NOT NULL,
+  `status` enum('uploading','ready','failed') NOT NULL DEFAULT 'uploading',
+  `size` bigint NOT NULL COMMENT 'bytes: while uploading, of the file being sent; once ready, of the file served',
+  `received` bigint NOT NULL DEFAULT 0,
+  `file` varchar(64) NOT NULL DEFAULT '' COMMENT 'in upload_dir/media',
+  `thumb` varchar(64) NOT NULL DEFAULT '',
+  `width` int NOT NULL DEFAULT 0,
+  `height` int NOT NULL DEFAULT 0,
+  `duration` decimal(7,2) DEFAULT NULL COMMENT 'seconds, for videos',
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  `ready_at` datetime DEFAULT NULL COMMENT 'UTC',
+  PRIMARY KEY (`id`),
+  KEY `stub_status` (`stub_id`, `status`),
+  KEY `user_id` (`user_id`),
+  KEY `file` (`file`),
+  KEY `thumb` (`thumb`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
