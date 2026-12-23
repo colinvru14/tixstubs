@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCalendarDays, faCheck, faChevronRight, faLocationDot, faUsers, faStar } from '@fortawesome/free-solid-svg-icons';
+import { faCalendarDays, faCampground, faCheck, faChevronRight, faLocationDot, faUsers, faStar } from '@fortawesome/free-solid-svg-icons';
 import { api } from '../../../api';
 import { Concert } from '../Home';
 import { daysFromToday } from '../EventTile';
@@ -10,6 +10,7 @@ import { Comments, WentWith, useStub } from './StubPanels';
 import { SetlistSection } from './Setlist';
 import { MediaSection } from './Media';
 import { useEditEvent } from './editEvent';
+import { useOpenEvent } from './openEvent';
 import { SongPicker } from '../Band/SongPicker';
 import { useOpenBand } from '../Band/openBand';
 import './css/EventDetails.css';
@@ -29,7 +30,9 @@ export function ConcertDetails({ concert, onChange, onDeleted, onLeave }: Props)
   const [busy, setBusy] = useState(false);
   const edit = useEditEvent();
   const openBand = useOpenBand();
-  const { stub, reload: reloadStub, failed: stubFailed } = useStub(concert.id);
+  const openEvent = useOpenEvent();
+  const festivalId = concert.festival_id;
+  const { stub, reload: reloadStub, failed: stubFailed } = useStub(`concert/${concert.id}`);
 
   const upcoming = (daysFromToday(concert.date) ?? -1) >= 0;
   const [venue, city] = splitVenue(concert.location);
@@ -63,6 +66,14 @@ export function ConcertDetails({ concert, onChange, onDeleted, onLeave }: Props)
           <Fact icon={<FontAwesomeIcon icon={faLocationDot} />} label="Venue" value={venue} detail={city} />
         </div>
 
+        {festivalId && openEvent && (
+          <button type="button" className="glass sheet-band-link" onClick={() => openEvent({ kind: 'festival', id: festivalId })}>
+            <FontAwesomeIcon icon={faCampground} />
+            <span>At {concert.festival}{concert.stage && ` · ${concert.stage}`}</span>
+            <FontAwesomeIcon icon={faChevronRight} />
+          </button>
+        )}
+
         {openBand && (
           <button type="button" className="glass sheet-band-link" onClick={() => { onLeave?.(); openBand(concert.artist); }}>
             <FontAwesomeIcon icon={faUsers} />
@@ -79,13 +90,13 @@ export function ConcertDetails({ concert, onChange, onDeleted, onLeave }: Props)
           <RatingCard concert={concert} onChange={onChange} />
         )}
 
-        <WentWith concert={concert} stub={stub} failed={stubFailed} reload={reloadStub} upcoming={upcoming} />
+        <WentWith of={`concert/${concert.id}`} mine={{ rating: concert.rating, rating_note: concert.rating_note }} stub={stub} failed={stubFailed} reload={reloadStub} upcoming={upcoming} />
 
         <SetlistSection artist={concert.artist} date={concert.date} favourite={concert.favourite_song} />
 
-        <MediaSection concertId={concert.id} onShared={reloadStub} />
+        <MediaSection stub={`concert/${concert.id}`} onShared={reloadStub} />
 
-        <Comments concertId={concert.id} stub={stub} reload={reloadStub} />
+        <Comments of={`concert/${concert.id}`} stub={stub} reload={reloadStub} />
       </div>
 
       <footer className={`sheet-actions${confirmingDelete ? ' confirming' : ''}`}>

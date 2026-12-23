@@ -44,7 +44,8 @@ function email_invite_by_token(string $token): ?array
     return $stmt->fetch() ?: null;
 }
 
-/** The show an invite is for: the inviter's copy, or anyone's still on the stub. Null if there's none (any more). */
+/** The show an invite is for: the inviter's copy, or anyone's still on the stub. A festival comes shaped like
+    a concert, with kind and end_date. Null if there's none (any more). */
 function email_invite_concert(array $invite): ?array
 {
     if (!$invite['stub_id']) {
@@ -52,14 +53,14 @@ function email_invite_concert(array $invite): ?array
     }
     $stmt = db()->prepare('SELECT id, artist, shared_with, date, location, cover_img FROM concerts WHERE stub_id = ? ORDER BY (id = ?) DESC, id LIMIT 1');
     $stmt->execute([$invite['stub_id'], $invite['concert_id']]);
-    return $stmt->fetch() ?: null;
+    return $stmt->fetch() ?: stub_festival((int) $invite['stub_id'], (int) $invite['from_user']);
 }
 
 /** Your invites that haven't been used: [{id, email, created_at, show: "Artist" or null}]. With $stubId, only that show's. */
 function sent_email_invites(int $userId, ?int $stubId = null): array
 {
     $stmt = db()->prepare(
-        "SELECT id, email, created_at, stub_id, concert_id FROM email_invites
+        "SELECT id, email, created_at, stub_id, concert_id, from_user FROM email_invites
           WHERE from_user = ? AND email_hash <> '' AND status = 'pending' AND created_at >= ?" . ($stubId ? ' AND stub_id = ?' : '') . ' ORDER BY id DESC'
     );
     $stmt->execute([$userId, gmdate('Y-m-d H:i:s', time() - EMAIL_INVITE_DAYS * 86400), ...($stubId ? [$stubId] : [])]);
@@ -75,7 +76,7 @@ function sent_email_invites(int $userId, ?int $stubId = null): array
 function sent_invite_links(int $userId): array
 {
     $stmt = db()->prepare(
-        "SELECT id, created_at, stub_id, concert_id FROM email_invites
+        "SELECT id, created_at, stub_id, concert_id, from_user FROM email_invites
           WHERE from_user = ? AND email_hash = '' AND status = 'pending' AND created_at >= ? ORDER BY id DESC"
     );
     $stmt->execute([$userId, gmdate('Y-m-d H:i:s', time() - EMAIL_INVITE_DAYS * 86400)]);
@@ -114,7 +115,7 @@ function claim_email_invite(array $invite, int $userId, bool $friends): bool
             $stmt->execute([$stubId, $userId]);
             if (!$stmt->fetchColumn()) {
                 $pdo->prepare('INSERT INTO stub_invites (stub_id, concert_id, from_user, to_user, created_at) VALUES (?, ?, ?, ?, ?)')
-                    ->execute([$stubId, $invite['concert_id'], $from, $userId, utc_now()]);
+                    ->execute([$stubId, (int) $invite['concert_id'], $from, $userId, utc_now()]);
             }
         }
         $pdo->commit();
@@ -161,13 +162,17 @@ function send_invite_email(string $to, string $fname, string $lname, ?array $con
     if ($concert) {
         $artist = mail_line($concert['artist'], 70);
         $upcoming = $concert['date'] >= date('Y-m-d');
+        $what = isset($concert['kind']) ? 'festival' : 'show';
         $when = (new DateTime($concert['date']))->format('l, F j, Y');
+        if (isset($concert['end_date']) && $concert['end_date'] !== $concert['date']) {
+            $when = (new DateTime($concert['date']))->format('F j') . ' to ' . (new DateTime($concert['end_date']))->format('F j, Y');
+        }
         $where = mail_line($concert['location'], 90);
         $show = [$artist, $when, $where];
         $subject = $upcoming ? "$name is going to $artist with you" : "$name saved your $artist ticket stub";
         $lead = $upcoming
-            ? "$name added you to this show on CrowdNote. Join to keep the stub, see who’s going, and share photos afterwards."
-            : "$name says you were at this show together. Join CrowdNote to keep the stub, rate the show, and see what $first thought of it.";
+            ? "$name added you to this $what on CrowdNote. Join to keep the stub, see who’s going, and share photos afterwards."
+            : "$name says you were at this $what together. Join CrowdNote to keep the stub, " . ($what === 'festival' ? 'rate the artists you saw, and share your photos.' : "rate the show, and see what $first thought of it.");
         $button = 'Get your stub';
     } else {
         $subject = "$name invited you to CrowdNote";

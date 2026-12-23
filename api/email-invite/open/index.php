@@ -17,5 +17,5 @@ respond([
     'status' => 1,
     'from' => ['fname' => $invite['fname'], 'lname' => $invite['lname']],
     'email' => $invite['email'],
-    'show' => $concert ? array_intersect_key($concert, array_flip(['artist', 'shared_with', 'date', 'location', 'cover_img'])) : null,
+    'show' => $concert ? array_intersect_key($concert, array_flip(['artist', 'shared_with', 'date', 'end_date', 'location', 'cover_img'])) : null,
 ]);

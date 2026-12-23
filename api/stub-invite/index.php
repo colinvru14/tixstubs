@@ -1,6 +1,6 @@
 <?php
 /**
- * POST ?id=<your concert id> {"username": "..."} → invites a friend onto the concert's stub (sharing
+ * POST ?id=<your concert id> (or ?festival=<your festival id>) {"username": "..."} → invites a friend onto the concert's stub (sharing
  *   it for the first time makes the stub). Only friends can be added. They see it on their Friends page.
  * DELETE ?id=<invite id> → takes back an invite you sent that hasn't been answered.
  */
@@ -10,9 +10,9 @@ require __DIR__ . '/../lib/friends.php';
 
 $method = method('POST', 'DELETE');
 $userId = require_user();
-$id = query_id();
 
 if ($method === 'DELETE') {
+    $id = query_id();
     $stmt = db()->prepare("UPDATE stub_invites SET status = 'cancelled', responded_at = NOW() WHERE id = ? AND from_user = ? AND status = 'pending'");
     $stmt->execute([$id, $userId]);
     $stmt->rowCount()
@@ -20,7 +20,7 @@ if ($method === 'DELETE') {
         : respond(['status' => 0, 'message' => 'Invite not found'], 404);
 }
 
-$concert = my_concert($id, $userId);
+$concert = my_event($userId);
 $username = ltrim(trim((string) (json_body()['username'] ?? '')), '@');
 $stmt = db()->prepare('SELECT id, username, fname, lname, photo FROM users WHERE username = ?');
 $stmt->execute([$username]);
@@ -47,5 +47,5 @@ if ($stmt->fetchColumn()) {
     respond(['status' => 0, 'message' => "{$friend['fname']} has already been invited."], 409);
 }
 db()->prepare('INSERT INTO stub_invites (stub_id, concert_id, from_user, to_user, created_at) VALUES (?, ?, ?, ?, ?)')
-    ->execute([$stubId, $concert['id'], $userId, $friendId, utc_now()]);
+    ->execute([$stubId, isset($concert['kind']) ? 0 : $concert['id'], $userId, $friendId, utc_now()]);
 respond(['status' => 1, 'message' => 'Invite sent', 'id' => (int) db()->lastInsertId(), 'stub_id' => $stubId] + person($friend), 201);

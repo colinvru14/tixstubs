@@ -59,6 +59,7 @@ export function Festivals({ openId = null }: { openId?: number | null }) {
                 coverImg={festival.cover_img}
                 start={festival.start_date}
                 end={festival.end_date}
+                friends={festival.friends}
                 selected={selectedCard === festival.id && isModalOpen}
                 onClick={() => handleCardClick(festival.id)}
               />
@@ -68,7 +69,7 @@ export function Festivals({ openId = null }: { openId?: number | null }) {
       </section>
       {isModalOpen && selected && (
         <EventModal label={selected.festival} onClose={closeModal}>
-          <FestivalDetails festival={selected} onDeleted={() => removeFestival(selected.id)} />
+          <FestivalDetails key={selected.id} festival={selected} onDeleted={() => removeFestival(selected.id)} />
         </EventModal>
       )}
     </>

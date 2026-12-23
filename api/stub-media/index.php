@@ -1,6 +1,6 @@
 <?php
 /**
- * The photos and videos on a concert's stub (see lib/media.php). ?id= is your concert's id.
+ * The photos and videos on a concert's stub (see lib/media.php). ?id= is your concert's id (or ?festival= your festival's).
  *   GET    → {items: [...], limits: {...}, available}: everything that's ready or being made
  *          smaller (status processing, with progress 0 to 1), and your own uploads on their way
  *   POST   {kind: "photo" | "video", size: bytes} → {id, chunk}: starts an upload (sharing the concert's
@@ -23,7 +23,7 @@ if ($method === 'DELETE') {
     respond(['status' => 1, 'message' => 'Removed']);
 }
 
-$concert = my_concert(query_id(), $userId);
+$concert = my_event($userId);
 if ($method === 'GET') {
     $stubId = $concert['stub_id'] === null ? null : (int) $concert['stub_id'];
     media_wake(); // carries on with waiting videos if their worker was stopped

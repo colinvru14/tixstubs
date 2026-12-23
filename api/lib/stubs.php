@@ -1,7 +1,10 @@
 <?php
 /**
  * Shared stubs: friends who went to the same concert. Each person keeps their own concert row (with
- * their own rating); the rows of everyone on a stub share a stub_id. Comments belong to the stub.
+ * their own rating); the rows of everyone on a stub share a stub_id. Comments, photos and videos belong to the stub.
+ *
+ * A festival has a stub in the same way (festivals.stub_id). Whatever takes ?id=<concert> for a stub also
+ * takes ?festival=<festival>. A stub has either concerts or festivals on it, never both.
  */
 
 /** The user's own concert, or a 404. */
@@ -16,7 +19,44 @@ function my_concert(int $concertId, int $userId): array
     return $concert;
 }
 
-/** Everyone on a stub, oldest member first, with their rating of the show. */
+/** The user's own festival, shaped like a concert ("artist" is its name) with kind and end_date, or a 404. */
+function my_festival(int $festivalId, int $userId): array
+{
+    $stmt = db()->prepare('SELECT ' . FESTIVAL_AS_CONCERT . ', stub_id FROM festivals WHERE id = ? AND user_id = ?');
+    $stmt->execute([$festivalId, $userId]);
+    $festival = $stmt->fetch();
+    if (!$festival) {
+        respond(['status' => 0, 'message' => 'Festival not found'], 404);
+    }
+    return $festival;
+}
+
+const FESTIVAL_AS_CONCERT = "id, 'festival' AS kind, festival AS artist, '' AS shared_with, start_date AS date, end_date, location, cover_img, NULL AS rating, '' AS rating_note";
+
+/** The concert (?id=) or festival (?festival=) of yours a request is about, or a 404. */
+function my_event(int $userId): array
+{
+    return isset($_GET['festival']) ? my_festival(query_int('festival'), $userId) : my_concert(query_id(), $userId);
+}
+
+/** The same from a body with concert_id or festival_id; null if it has neither. */
+function my_event_in(array $in, int $userId): ?array
+{
+    if (isset($in['festival_id'])) {
+        return my_festival((int) $in['festival_id'], $userId);
+    }
+    return isset($in['concert_id']) ? my_concert((int) $in['concert_id'], $userId) : null;
+}
+
+/** The festival a stub is for, shaped like a concert: $userId's, or anyone's still on it. Null if it isn't a festival's. */
+function stub_festival(int $stubId, int $userId): ?array
+{
+    $stmt = db()->prepare('SELECT ' . FESTIVAL_AS_CONCERT . ' FROM festivals WHERE stub_id = ? ORDER BY (user_id = ?) DESC, id LIMIT 1');
+    $stmt->execute([$stubId, $userId]);
+    return $stmt->fetch() ?: null;
+}
+
+/** Everyone on a stub, oldest member first, with their rating of the show. For a festival, "saw" is their artists. */
 function stub_members(int $stubId): array
 {
     $stmt = db()->prepare(
@@ -25,20 +65,40 @@ function stub_members(int $stubId): array
           WHERE c.stub_id = ? ORDER BY c.id'
     );
     $stmt->execute([$stubId]);
+    $members = $stmt->fetchAll() ?: festival_members($stubId);
     return array_map(function (array $m): array {
         $m['rating'] = $m['rating'] === null ? null : (float) $m['rating'];
         return $m;
-    }, $stmt->fetchAll());
+    }, $members);
+}
+
+function festival_members(int $stubId): array
+{
+    $stmt = db()->prepare(
+        "SELECT u.id AS user_id, u.username, u.fname, u.lname, u.photo, NULL AS rating, '' AS rating_note, f.id AS festival_id
+           FROM festivals f JOIN users u ON u.id = f.user_id
+          WHERE f.stub_id = ? ORDER BY f.id"
+    );
+    $stmt->execute([$stubId]);
+    return array_map(fn ($m) => $m + ['saw' => festival_artists((int) $m['festival_id'])], $stmt->fetchAll());
+}
+
+/** The artists someone saw at their festival: [{id: their concert, artist, date, stage, cover_img}] */
+function festival_artists(int $festivalId): array
+{
+    $stmt = db()->prepare('SELECT id, artist, date, stage, cover_img FROM concerts WHERE festival_id = ? ORDER BY date, id');
+    $stmt->execute([$festivalId]);
+    return $stmt->fetchAll();
 }
 
 function is_on_stub(int $stubId, int $userId): bool
 {
-    $stmt = db()->prepare('SELECT 1 FROM concerts WHERE stub_id = ? AND user_id = ? LIMIT 1');
-    $stmt->execute([$stubId, $userId]);
+    $stmt = db()->prepare('SELECT 1 FROM concerts WHERE stub_id = ? AND user_id = ? UNION SELECT 1 FROM festivals WHERE stub_id = ? AND user_id = ?');
+    $stmt->execute([$stubId, $userId, $stubId, $userId]);
     return (bool) $stmt->fetchColumn();
 }
 
-/** The concert's stub, made now if it hasn't been shared before. */
+/** The concert's (or festival's) stub, made now if it hasn't been shared before. */
 function ensure_stub(array $concert, int $userId): int
 {
     if ($concert['stub_id']) {
@@ -46,7 +106,8 @@ function ensure_stub(array $concert, int $userId): int
     }
     db()->prepare('INSERT INTO stubs (created_by) VALUES (?)')->execute([$userId]);
     $stubId = (int) db()->lastInsertId();
-    db()->prepare('UPDATE concerts SET stub_id = ? WHERE id = ? AND user_id = ?')->execute([$stubId, $concert['id'], $userId]);
+    $table = ($concert['kind'] ?? '') === 'festival' ? 'festivals' : 'concerts';
+    db()->prepare("UPDATE $table SET stub_id = ? WHERE id = ? AND user_id = ?")->execute([$stubId, $concert['id'], $userId]);
     return $stubId;
 }
 
@@ -69,9 +130,9 @@ function person(array $row): array
 }
 
 /**
- * Adds "friends" (the other people on each concert's stub) to concert rows, with one query.
+ * Adds "friends" (the other people on each concert's stub) to concert rows, with one query. $table 'festivals' for those.
  */
-function with_friends(array $concerts, int $userId): array
+function with_friends(array $concerts, int $userId, string $table = 'concerts'): array
 {
     $stubIds = array_values(array_unique(array_filter(array_map(fn ($c) => $c['stub_id'] ?? null, $concerts))));
     $byStub = [];
@@ -79,7 +140,7 @@ function with_friends(array $concerts, int $userId): array
         $marks = implode(',', array_fill(0, count($stubIds), '?'));
         $stmt = db()->prepare(
             "SELECT c.stub_id, u.username, u.fname, u.lname, u.photo
-               FROM concerts c JOIN users u ON u.id = c.user_id
+               FROM $table c JOIN users u ON u.id = c.user_id
               WHERE c.stub_id IN ($marks) AND c.user_id <> ? ORDER BY c.id"
         );
         $stmt->execute([...$stubIds, $userId]);
@@ -99,8 +160,8 @@ function tidy_stub(?int $stubId): void
     if (!$stubId) {
         return;
     }
-    $stmt = db()->prepare('SELECT 1 FROM concerts WHERE stub_id = ? LIMIT 1');
-    $stmt->execute([$stubId]);
+    $stmt = db()->prepare('SELECT 1 FROM concerts WHERE stub_id = ? UNION SELECT 1 FROM festivals WHERE stub_id = ?');
+    $stmt->execute([$stubId, $stubId]);
     if ($stmt->fetchColumn()) {
         return;
     }
@@ -108,4 +169,22 @@ function tidy_stub(?int $stubId): void
     media_delete_where('stub_id = ?', [$stubId]); // lib/media.php: load it wherever a stub can empty
     db()->prepare("UPDATE stub_invites SET status = 'cancelled', responded_at = NOW() WHERE stub_id = ? AND status = 'pending'")->execute([$stubId]);
     db()->prepare('DELETE FROM stubs WHERE id = ?')->execute([$stubId]);
+}
+
+/**
+ * Deletes a user's concert; false if it isn't theirs. This takes them off its stub (the last one off removes
+ * the stub's comments too) and its rating out of the feed, with the comments on it. Needs lib/media.php.
+ */
+function delete_concert(int $concertId, int $userId): bool
+{
+    $stmt = db()->prepare('SELECT stub_id FROM concerts WHERE id = ? AND user_id = ?');
+    $stmt->execute([$concertId, $userId]);
+    $stubId = $stmt->fetchColumn();
+    if ($stubId === false) {
+        return false;
+    }
+    db()->prepare('DELETE FROM concerts WHERE id = ? AND user_id = ?')->execute([$concertId, $userId]);
+    db()->prepare('DELETE FROM rating_comments WHERE concert_id = ?')->execute([$concertId]);
+    tidy_stub($stubId === null ? null : (int) $stubId);
+    return true;
 }

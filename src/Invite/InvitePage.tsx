@@ -10,7 +10,7 @@ import './css/Invite.css';
 interface Opened {
   from: { fname: string; lname: string };
   email: string;
-  show: { artist: string; shared_with: string; date: string; location: string; cover_img: string } | null;
+  show: { artist: string; shared_with: string; date: string; end_date?: string; location: string; cover_img: string } | null;
 }
 
 /**
@@ -75,13 +75,13 @@ function OpenInvite({ token }: { token: string }) {
       title={show ? 'Your stub is waiting' : `${invite.from.fname} invited you`}
       subtitle={
         show
-          ? <><strong>{name}</strong> added you to this show on CrowdNote. Join to keep the stub and share it with everyone who was there.</>
+          ? <><strong>{name}</strong> added you to this {show.end_date ? 'festival' : 'show'} on CrowdNote. Join to keep the stub and share it with everyone who was there.</>
           : <><strong>{name}</strong> wants to be your friend on CrowdNote, a diary of every concert you’ve been to.</>
       }
     >
       {show && (
         <div className="invite-stub">
-          <EventTile title={show.artist} location={show.location} coverImg={show.cover_img} start={show.date} preview />
+          <EventTile title={show.artist} location={show.location} coverImg={show.cover_img} start={show.date} end={show.end_date} preview />
         </div>
       )}
       {auth.status === 'in' ? (

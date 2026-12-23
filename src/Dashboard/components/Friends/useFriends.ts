@@ -40,9 +40,9 @@ export const sendFriendRequest = (username: string) =>
 export const looksLikeEmail = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(text.trim());
 
 /** Emails someone an invite to be friends, or onto one of your shows too. Resolves with the server's message. */
-export const sendEmailInvite = (email: string, concertId?: number) =>
+export const sendEmailInvite = (email: string, about: { concert_id?: number; festival_id?: number } = {}) =>
   api
-    .post<{ message: string }>('email-invite/', { email: email.trim(), ...(concertId ? { concert_id: concertId } : {}) })
+    .post<{ message: string }>('email-invite/', { email: email.trim(), ...about })
     .then(({ data }) => data);
 
 export const cancelEmailInvite = (id: number) => api.delete('email-invite/', { params: { id } });

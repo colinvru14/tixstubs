@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCalendarDays, faCamera, faLocationDot, faMusic } from '@fortawesome/free-solid-svg-icons';
+import { faCalendarDays, faLocationDot } from '@fortawesome/free-solid-svg-icons';
 import { Festival } from '../Festivals';
 import { daysFromToday } from '../EventTile';
-import { Fact, SheetEmpty, SheetHero, SheetSection, dateRange, dayCount, splitVenue } from './EventSheet';
+import { Fact, SheetHero, dateRange, dayCount, splitVenue } from './EventSheet';
 import { api } from '../../../api';
+import { FestivalSets } from './FestivalSets';
+import { MediaSection } from './Media';
+import { Comments, WentWith, useStub } from './StubPanels';
+import { StubRef } from './stubRef';
 import { useEditEvent } from './editEvent';
 import './css/EventDetails.css';
 
@@ -17,7 +21,11 @@ interface Props {
 export function FestivalDetails({ festival, onDeleted }: Props) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saw, setSaw] = useState(0);
   const edit = useEditEvent();
+  const ref: StubRef = `festival/${festival.id}`;
+  const { stub, reload: reloadStub, failed: stubFailed } = useStub(ref);
+  const friends = stub?.members.filter((m) => !m.me) ?? [];
   const days = dayCount(festival.start_date, festival.end_date);
   const upcoming = (daysFromToday(festival.end_date || festival.start_date) ?? -1) >= 0;
   const [venue, city] = splitVenue(festival.location);
@@ -48,20 +56,19 @@ export function FestivalDetails({ festival, onDeleted }: Props) {
           <Fact icon={<FontAwesomeIcon icon={faCalendarDays} />} label="Dates" value={dateRange(festival.start_date, festival.end_date)} detail={length} />
           <Fact icon={<FontAwesomeIcon icon={faLocationDot} />} label="Where" value={venue} detail={city} />
         </div>
-        <div className="sheet-pair">
-          <SheetSection title="Sets you saw">
-            <SheetEmpty icon={<FontAwesomeIcon icon={faMusic} />}>No sets added yet</SheetEmpty>
-          </SheetSection>
-          <SheetSection title="Photos">
-            <SheetEmpty icon={<FontAwesomeIcon icon={faCamera} />}>No photos yet</SheetEmpty>
-          </SheetSection>
-        </div>
+        <FestivalSets festival={festival} friends={friends} onCount={setSaw} onSaved={reloadStub} />
+
+        <WentWith of={ref} stub={stub} failed={stubFailed} reload={reloadStub} upcoming={upcoming} />
+
+        <MediaSection stub={ref} onShared={reloadStub} />
+
+        <Comments of={ref} stub={stub} reload={reloadStub} />
       </div>
 
       <footer className={`sheet-actions${confirmingDelete ? ' confirming' : ''}`}>
         {confirmingDelete ? (
           <>
-            <span className="sheet-confirm">Delete this festival?</span>
+            <span className="sheet-confirm">Delete this festival?{saw > 0 && ` Your ${saw} concert stub${saw === 1 ? '' : 's'} from it will stay.`}{friends.length > 0 && ' Your friends keep theirs.'}</span>
             <button type="button" className="glass" onClick={() => setConfirmingDelete(false)} disabled={busy}>Cancel</button>
             <button type="button" className="glass glass-danger" onClick={remove} disabled={busy}>
               {busy ? 'Deleting…' : 'Delete'}

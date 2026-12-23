@@ -75,6 +75,7 @@ export function Home({ upcoming, openId = null }: Props) {
                 location={concert.location}
                 coverImg={concert.cover_img}
                 start={concert.date}
+                festival={concert.festival}
                 rating={concert.rating}
                 friends={concert.friends}
                 selected={selectedCard === concert.id && isModalOpen}

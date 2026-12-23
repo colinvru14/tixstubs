@@ -27,12 +27,15 @@ CREATE TABLE IF NOT EXISTS `concerts` (
   `rating_note` varchar(1000) NOT NULL DEFAULT '' COMMENT 'what the user wrote about their rating',
   `favourite_song` varchar(200) NOT NULL DEFAULT '' COMMENT 'their favourite of the night, kept with the rating',
   `stub_id` int DEFAULT NULL COMMENT 'shared with friends who went: every concert row with this stub_id is one person on the stub',
+  `festival_id` int DEFAULT NULL COMMENT 'the user''s festival they saw it at',
+  `stage` varchar(200) NOT NULL DEFAULT '' COMMENT 'at that festival',
   `rated_at` datetime DEFAULT NULL COMMENT 'UTC, when the rating or note last changed; NULL for ratings from before it was kept',
   `user_id` int NOT NULL,
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
   KEY `stub_id` (`stub_id`),
-  KEY `artist_key` (`artist_key`)
+  KEY `artist_key` (`artist_key`),
+  KEY `festival_id` (`festival_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- A concert shared by friends who went together. The people on it are the concert rows pointing here
@@ -48,7 +51,7 @@ CREATE TABLE IF NOT EXISTS `stubs` (
 CREATE TABLE IF NOT EXISTS `stub_invites` (
   `id` int NOT NULL AUTO_INCREMENT,
   `stub_id` int NOT NULL,
-  `concert_id` int NOT NULL COMMENT 'the inviter''s concert, copied for the friend on accepting',
+  `concert_id` int NOT NULL COMMENT 'the inviter''s concert, copied for the friend on accepting; 0 for a festival',
   `from_user` int NOT NULL,
   `to_user` int NOT NULL,
   `status` enum('pending','accepted','declined','cancelled') NOT NULL DEFAULT 'pending',
@@ -91,8 +94,10 @@ CREATE TABLE IF NOT EXISTS `festivals` (
   `location` text NOT NULL,
   `user_id` int NOT NULL,
   `cover_img` text NOT NULL,
+  `stub_id` int DEFAULT NULL COMMENT 'shared with friends who went, like concerts.stub_id',
   PRIMARY KEY (`id`),
-  KEY `user_id` (`user_id`)
+  KEY `user_id` (`user_id`),
+  KEY `stub_id` (`stub_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Friends talking about someone's rating of a show, in the feed.
@@ -234,4 +239,12 @@ CREATE TABLE IF NOT EXISTS `email_optouts` (
   `email_hash` char(64) NOT NULL,
   `created_at` datetime NOT NULL COMMENT 'UTC',
   PRIMARY KEY (`email_hash`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Who played in a city on a day, from setlist.fm. Kept for a day at most.
+CREATE TABLE IF NOT EXISTS `festival_lineups` (
+  `lineup_key` char(64) NOT NULL,
+  `payload` mediumtext NOT NULL COMMENT 'JSON: see lineup_day()',
+  `checked_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`lineup_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

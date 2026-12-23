@@ -281,3 +281,31 @@ CREATE TABLE IF NOT EXISTS `email_optouts` (
   `created_at` datetime NOT NULL COMMENT 'UTC',
   PRIMARY KEY (`email_hash`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: the artists you saw at a festival are concerts linked to it, and the stage they were on.
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE concerts ADD COLUMN festival_id int DEFAULT NULL AFTER stub_id, ADD COLUMN stage varchar(200) NOT NULL DEFAULT \'\' AFTER festival_id, ADD KEY festival_id (festival_id)',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'concerts' AND COLUMN_NAME = 'festival_id');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+-- Who played in a city on a day, from setlist.fm. Kept for a day at most.
+CREATE TABLE IF NOT EXISTS `festival_lineups` (
+  `lineup_key` char(64) NOT NULL,
+  `payload` mediumtext NOT NULL COMMENT 'JSON: see lineup_day()',
+  `checked_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`lineup_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: festivals shared with friends, like concerts.
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE festivals ADD COLUMN stub_id int DEFAULT NULL, ADD KEY stub_id (stub_id)',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'festivals' AND COLUMN_NAME = 'stub_id');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;

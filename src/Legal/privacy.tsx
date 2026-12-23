@@ -94,7 +94,8 @@ export const PRIVACY: LegalDoc = {
       body: (
         <>
           <p><strong>Shows you haven't rated are private</strong>, and so are your festivals. Nobody else can see them,
-            except the friends you add to a show.</p>
+            except the friends you add to a show or festival. Friends on a festival with you see its photos, videos and
+            comments and which artists you saw, and you share the shows of the artists you both saw there.</p>
           <p><strong>Shows you rate</strong> are visible to everyone who is logged in to CrowdNote, in the Feed and on the band's page:
             the show, its date and venue, your rating, note and favourite song, with your name and profile photo. Anyone
             looking also sees which of their own friends went with you. They count towards the band's average rating and
@@ -135,7 +136,8 @@ export const PRIVACY: LegalDoc = {
               CrowdNote read your top and followed artists. We never see your Spotify password.</li>
             <li><strong>Google and Apple</strong>, only if you sign in with them: you log in on their own site, and they
               tell us who you are (see above). We never see your Google or Apple password.</li>
-            <li><strong>setlist.fm</strong> receives artist names you look up, and a show's date, to find setlists.</li>
+            <li><strong>setlist.fm</strong> receives artist names you look up, and a show's date, to find setlists, and a
+              festival's place and dates, to find who played.</li>
             <li><strong>Images</strong> such as artist photos load directly from where they're hosted (usually Ticketmaster's
               image servers), so those servers see your IP address, as with any image on the web.</li>
           </ul>

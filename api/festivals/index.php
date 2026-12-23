@@ -1,14 +1,15 @@
 <?php
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/events.php';
+require __DIR__ . '/../lib/stubs.php';
 
 $method = method('GET', 'POST');
 $userId = require_user();
 
 if ($method === 'GET') {
-    $stmt = db()->prepare('SELECT id, festival, start_date, end_date, location, cover_img FROM festivals WHERE user_id = ? ORDER BY start_date');
+    $stmt = db()->prepare('SELECT id, festival, start_date, end_date, location, cover_img, stub_id FROM festivals WHERE user_id = ? ORDER BY start_date');
     $stmt->execute([$userId]);
-    respond($stmt->fetchAll());
+    respond(with_friends($stmt->fetchAll(), $userId, 'festivals'));
 }
 
 // POST: add a festival
