@@ -112,26 +112,14 @@ jobs:
           grep -q '"msg" : "OK"' flush.json
 
       - name: Smoke test
-        run: |
-          body=$(curl -fsS "https://crowdnote.colinmatti.com/?deploy=${GITHUB_SHA}")
-          echo "$body" | grep -q 'id="root"' && echo "React app is being served"
-
-      - name: Smoke test the API
         env:
           SSH_USER: ${{ secrets.SG_SSH_USER }}
         run: |
-          # Run from the SiteGround server itself: its bot protection answers GitHub's runners
-          # with a CAPTCHA page on /api/ requests, which would fail this check for no real reason.
-          ssh -p 18765 -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$SSH_USER@gvam1024.siteground.biz" 'bash -s' <<'EOF'
-          set -e
-          # Logged out, the API must answer 401 with JSON (not the React page, not a PHP error).
-          code=$(curl -sS -o /tmp/crowdnote-smoke.json -w '%{http_code}' "https://crowdnote.colinmatti.com/api/me/")
-          cat /tmp/crowdnote-smoke.json; echo
-          test "$code" = 401 && grep -q '"Not logged in"' /tmp/crowdnote-smoke.json && echo "API is up"
-          rm -f /tmp/crowdnote-smoke.json
-          # Apple reads this to let invite links open the iPhone app.
-          curl -fsS "https://crowdnote.colinmatti.com/.well-known/apple-app-site-association" | grep -q '"applinks"' && echo "App links are up" || { echo "App links are missing"; exit 1; }
-          # Shared PHP code must not be reachable directly.
-          lib=$(curl -sS -o /dev/null -w '%{http_code}' "https://crowdnote.colinmatti.com/api/lib/bootstrap.php")
-          echo "api/lib answered $lib"; test "$lib" = 403 -o "$lib" = 404
-          EOF
+          # The build's main script has a new name whenever it changes, so finding it on the live page
+          # means this version is being served.
+          script=$(grep -oE 'static/js/main\.[0-9a-z]+\.js' build/index.html | head -1)
+          test -n "$script"
+          # Run from the SiteGround server itself: its bot protection can answer GitHub's runners
+          # with a CAPTCHA page, which would fail these checks for no real reason.
+          ssh -p 18765 -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$SSH_USER@gvam1024.siteground.biz" \
+            "bash -s -- '$script' '$GITHUB_SHA'" < .github/smoke-test.sh
