@@ -4,7 +4,7 @@
  * with Google or Apple has none, and the account page doesn't offer this to it.
  */
 require __DIR__ . '/../../lib/bootstrap.php';
-require __DIR__ . '/../../lib/accounts.php';
+require __DIR__ . '/../../lib/password-reset.php';
 
 method('POST');
 $userId = require_user();
@@ -12,9 +12,10 @@ $in = json_body(); // trimmed, as login and signup do
 $current = $in['current'] ?? '';
 $password = $in['password'] ?? '';
 
-$stmt = db()->prepare('SELECT password FROM users WHERE id = ?');
+$stmt = db()->prepare('SELECT id, username, fname, email, password FROM users WHERE id = ?');
 $stmt->execute([$userId]);
-$hash = (string) $stmt->fetchColumn();
+$user = $stmt->fetch();
+$hash = $user['password'];
 if ($hash === '') {
     respond(['status' => 0, 'message' => 'This account signs in with Google or Apple, so it has no password to change.'], 400);
 }
@@ -28,6 +29,7 @@ if (!$errors && password_verify($password, $hash)) {
 if ($errors) {
     respond(['status' => 0, 'message' => implode(' ', $errors)], 422);
 }
-db()->prepare('UPDATE users SET password = ? WHERE id = ?')->execute([password_hash($password, PASSWORD_DEFAULT), $userId]);
-log_in($userId); // a new session id for the new password
+set_password($user, $password); // logs out your other devices
+send_password_changed($user);
+log_in($userId);
 respond(['status' => 1, 'message' => 'Password changed']);

@@ -181,9 +181,6 @@ function send_invite_email(string $to, string $fname, string $lname, ?array $con
     }
     $why = "You got this because $name typed in your address. If you don’t know them, you can ignore it.";
     $days = EMAIL_INVITE_DAYS;
-    $text = "$lead\n\n" . ($show ? implode("\n", array_filter($show)) . "\n\n" : '')
-        . "$button:\n$link\n\nThe link is just for you and works for $days days.\n\n--\n$why\nStop invites to this address: $stop\nQuestions? support@colinmatti.com\n";
-
     $e = fn (string $s) => htmlspecialchars($s, ENT_QUOTES);
     // only Ticketmaster's photos: any other link was typed by someone, and would tell its owner when this is opened
     $cover = $concert['cover_img'] ?? '';
@@ -193,16 +190,16 @@ function send_invite_email(string $to, string $fname, string $lname, ?array $con
     $ticket = $show ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 26px;background:#23284f;border-radius:18px">' . $photo
         . '<tr><td style="padding:18px 22px"><div style="font-size:24px;font-weight:800;color:#ffffff">' . $e($show[0]) . '</div>'
         . '<div style="padding-top:6px;font-size:15px;color:#c3cdf7">' . $e($show[1]) . ($show[2] !== '' ? '<br>' . $e($show[2]) : '') . '</div></td></tr></table>' : '';
-    $html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' . $e($subject) . '</title></head>'
-        . '<body style="margin:0;background:#0f1023;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif">'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0f1023"><tr><td align="center" style="padding:32px 14px">'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:#181a36;border-radius:26px"><tr><td style="padding:30px">'
-        . '<div style="padding-bottom:22px;font-size:18px;font-weight:800;color:#ffffff"><img src="' . $e($site) . '/email-logo.png" width="28" height="28" alt="" style="vertical-align:middle;margin-right:8px">CrowdNote</div>'
-        . '<p style="margin:0 0 24px;font-size:17px;line-height:1.55;color:#e6e9f7">' . $e($lead) . '</p>' . $ticket
-        . '<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#5b6fe0;border-radius:999px"><a href="' . $e($link) . '" style="display:inline-block;padding:15px 30px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none">' . $e($button) . '</a></td></tr></table>'
-        . "<p style=\"margin:18px 0 0;font-size:13px;color:#9aa0b8\">The link is just for you and works for $days days.</p>"
-        . '</td></tr></table><p style="max-width:500px;margin:20px auto 0;font-size:12px;line-height:1.6;color:#8e95b3">' . $e($why)
-        . ' <a href="' . $e($stop) . '" style="color:#a9b8f3">Stop invites to this address</a>. Questions? support@colinmatti.com</p>'
-        . '</td></tr></table></body></html>';
-    return send_mail($to, $subject, $text, $html);
+    return send_page(
+        $to,
+        $subject,
+        $lead,
+        $show ? implode("\n", array_filter($show)) : '',
+        $ticket,
+        $button,
+        $link,
+        "The link is just for you and works for $days days.",
+        $why,
+        ['Stop invites to this address', $stop]
+    );
 }

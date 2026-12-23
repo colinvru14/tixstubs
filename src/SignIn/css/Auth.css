@@ -215,6 +215,14 @@
 }
 
 .auth-terms a,
+.auth-forgot {
+  align-self: flex-end;
+  padding: 4px 6px;
+  color: #c3cdf7;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
 .auth-switch a {
   color: #c3cdf7;
   font-weight: 700;

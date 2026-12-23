@@ -53,6 +53,30 @@ function send_mail(string $to, string $subject, string $text, string $html): boo
     );
 }
 
+/**
+ * Sends an email that looks like CrowdNote: a line or two, maybe a picture card, and a button.
+ * $cardText and $cardHtml are the same card for each version ('' for none; the HTML goes in as it is).
+ * $note is small print under the button, $why goes at the very bottom, with $extra [label, link] after it.
+ */
+function send_page(string $to, string $subject, string $lead, string $cardText, string $cardHtml, string $button, string $link, string $note, string $why, ?array $extra = null): bool
+{
+    $text = "$lead\n\n" . ($cardText !== '' ? "$cardText\n\n" : '') . "$button:\n$link\n\n" . ($note !== '' ? "$note\n\n" : '')
+        . "--\n$why\n" . ($extra ? "$extra[0]: $extra[1]\n" : '') . "Questions? support@colinmatti.com\n";
+    $e = fn (string $s) => htmlspecialchars($s, ENT_QUOTES);
+    $html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' . $e($subject) . '</title></head>'
+        . '<body style="margin:0;background:#0f1023;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0f1023"><tr><td align="center" style="padding:32px 14px">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:#181a36;border-radius:26px"><tr><td style="padding:30px">'
+        . '<div style="padding-bottom:22px;font-size:18px;font-weight:800;color:#ffffff"><img src="' . $e(mail_site()) . '/email-logo.png" width="28" height="28" alt="" style="vertical-align:middle;margin-right:8px">CrowdNote</div>'
+        . '<p style="margin:0 0 24px;font-size:17px;line-height:1.55;color:#e6e9f7">' . $e($lead) . '</p>' . $cardHtml
+        . '<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#5b6fe0;border-radius:999px"><a href="' . $e($link) . '" style="display:inline-block;padding:15px 30px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none">' . $e($button) . '</a></td></tr></table>'
+        . ($note !== '' ? '<p style="margin:18px 0 0;font-size:13px;color:#9aa0b8">' . $e($note) . '</p>' : '')
+        . '</td></tr></table><p style="max-width:500px;margin:20px auto 0;font-size:12px;line-height:1.6;color:#8e95b3">' . $e($why)
+        . ($extra ? ' <a href="' . $e($extra[1]) . '" style="color:#a9b8f3">' . $e($extra[0]) . '</a>.' : '') . ' Questions? support@colinmatti.com</p>'
+        . '</td></tr></table></body></html>';
+    return send_mail($to, $subject, $text, $html);
+}
+
 /** Text someone typed, made fit for an email: one line, not too long, and nothing that turns into a link. */
 function mail_line(string $text, int $max = 80): string
 {

@@ -59,7 +59,8 @@ export const PRIVACY: LegalDoc = {
             email or anything else, and we never post to your account.</p>
           <p><strong>Technical information.</strong> A session cookie that keeps you logged in (see <a href="#cookies">Cookies</a>).
             Like any website, our host's servers also record standard request logs, such as your IP address, browser type and
-            the pages requested.</p>
+            the pages requested. To stop password guessing, we count recent tries to log in or reset a password for up to a
+            day, by username or email and IP address, stored in a scrambled form.</p>
         </>
       ),
     },
@@ -84,7 +85,8 @@ export const PRIVACY: LegalDoc = {
             friends find you and share shows with you, suggest upcoming shows near you from the shows you've added and
             rated (and your Spotify artists, if connected), and keep the service secure and working.</p>
           <p>We don't show ads, we don't use analytics or tracking tools, and we don't sell or rent your information to
-            anyone. We don't send marketing email. If we ever need to email you, it will be about your account.</p>
+            anyone. We don't send marketing email. If we ever need to email you, it will be about your account, such as a link to reset
+            your password.</p>
         </>
       ),
     },
