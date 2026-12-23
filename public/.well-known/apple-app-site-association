@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["2WG69243TL.com.colinmatti.crowdnote"],
+        "components": [
+          { "/": "/invite", "?": { "stop": "?*" }, "exclude": true, "comment": "stopping emails is done on the website" },
+          { "/": "/invite", "comment": "an invite, by email or by link" }
+        ]
+      }
+    ]
+  }
+}
