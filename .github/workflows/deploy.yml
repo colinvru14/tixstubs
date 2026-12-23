@@ -96,6 +96,10 @@ jobs:
           rsync -rlvz --checksum --delete --exclude='.well-known/' --chmod=D755,F644 \
             -e "ssh -p 18765 -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
             build/ "$SSH_USER@gvam1024.siteground.biz:www/crowdnote.colinmatti.com/public_html/"
+          # Except for our own file in there, which lets invite links open the iPhone app. No --delete.
+          rsync -rlvz --checksum --chmod=D755,F644 \
+            -e "ssh -p 18765 -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
+            build/.well-known/ "$SSH_USER@gvam1024.siteground.biz:www/crowdnote.colinmatti.com/public_html/.well-known/"
 
       - name: Flush SiteGround cache
         env:
@@ -125,6 +129,8 @@ jobs:
           cat /tmp/crowdnote-smoke.json; echo
           test "$code" = 401 && grep -q '"Not logged in"' /tmp/crowdnote-smoke.json && echo "API is up"
           rm -f /tmp/crowdnote-smoke.json
+          # Apple reads this to let invite links open the iPhone app.
+          curl -fsS "https://crowdnote.colinmatti.com/.well-known/apple-app-site-association" | grep -q '"applinks"' && echo "App links are up" || { echo "App links are missing"; exit 1; }
           # Shared PHP code must not be reachable directly.
           lib=$(curl -sS -o /dev/null -w '%{http_code}' "https://crowdnote.colinmatti.com/api/lib/bootstrap.php")
           echo "api/lib answered $lib"; test "$lib" = 403 -o "$lib" = 404
