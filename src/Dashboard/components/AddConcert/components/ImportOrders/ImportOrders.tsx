@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "../../../../../api";
+import { ImportProgress } from "./ImportProgress";
 import { OrderRow, mergeOrders, parseOrders } from "./parseOrders";
 import './css/ImportOrders.css';
 
@@ -25,7 +26,7 @@ type Step = 'start' | 'reading' | 'review' | 'saving' | 'done';
 
 const BATCH = 10; // must match IMPORT_BATCH in api/import-orders/index.php
 
-const BADGES: Record<Kind, string> = { concert: '', festival: 'Festival', sport: 'Sports', other: 'Not music?' };
+const BADGES: Record<Kind, string> = { concert: '', festival: 'Festival', sport: '', other: 'Not music?' };
 
 function formatDate(iso: string) {
   return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -36,15 +37,34 @@ function listNames(names: string[]) {
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** The sports that were left out, by name, in case a show was taken for one. */
+function LeftOut({ sports }: { sports: Row[] }) {
+  if (!sports.length) return null;
+  return (
+    <details className="import-orders-left-out">
+      <summary>{plural(sports.length, 'sports event')} left out</summary>
+      <ul>
+        {sports.map((s, i) => <li key={i}>{s.name} <span>{formatDate(s.date)}</span></li>)}
+      </ul>
+      <p>Is one of these a concert? You can add it by hand.</p>
+    </details>
+  );
+}
+
 /**
  * One-time backfill from order-history pages saved as PDFs (or their text pasted): Ticketmaster's
  * "My Tickets → Past Events" and StubHub's "Orders", several files at once if need be. The browser
  * reads the files; only each event's title, date, venue and city go to our API, which finds the
- * artist, photo and city. Then the person ticks what to add; anything already added is left unticked.
+ * artist, photo and city. Then the person ticks what to add; anything already added is left unticked,
+ * and sports can't be added at all.
  */
 export function ImportOrders() {
   const [step, setStep] = useState<Step>('start');
   const [rows, setRows] = useState<Row[]>([]);
+  const [sports, setSports] = useState<Row[]>([]); // left out: CrowdNote is for music
+  const [photos, setPhotos] = useState<string[]>([]);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [error, setError] = useState('');
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -58,6 +78,7 @@ export function ImportOrders() {
       return;
     }
     setProgress({ done: 0, total: orders.length });
+    setPhotos([]);
     const found: Row[] = [];
     try {
       for (let i = 0; i < orders.length; i += BATCH) {
@@ -67,6 +88,7 @@ export function ImportOrders() {
           const same = found.some((f) => f.kind === e.kind && f.date === e.date && f.name.toLowerCase() === e.name.toLowerCase());
           if (!same) found.push({ ...e, checked: (e.kind === 'concert' || e.kind === 'festival') && !e.duplicate });
         }
+        setPhotos(Array.from(new Set(found.map((f) => f.thumb).filter(Boolean))));
         setProgress({ done: Math.min(i + BATCH, orders.length), total: orders.length });
       }
     } catch (err: any) {
@@ -74,7 +96,8 @@ export function ImportOrders() {
       setError(err.response?.data?.message ?? "Couldn't look up your events. Please try again.");
       return;
     }
-    setRows(found);
+    setRows(found.filter((r) => r.kind !== 'sport'));
+    setSports(found.filter((r) => r.kind === 'sport'));
     setStep('review');
   };
 
@@ -119,6 +142,7 @@ export function ImportOrders() {
     const chosen = rows.filter((r) => r.checked);
     setStep('saving');
     setProgress({ done: 0, total: chosen.length });
+    setPhotos([]);
     const done = { concerts: 0, festivals: 0, failed: [] as string[] };
     for (let i = 0; i < chosen.length; i++) {
       const r = chosen[i];
@@ -134,6 +158,7 @@ export function ImportOrders() {
         console.error(err);
         done.failed.push(`${r.name} (${formatDate(r.date)})`);
       }
+      if (r.thumb) setPhotos((p) => [...p, r.thumb]);
       setProgress({ done: i + 1, total: chosen.length });
     }
     setResult(done);
@@ -142,7 +167,6 @@ export function ImportOrders() {
 
   const checkedCount = rows.filter((r) => r.checked).length;
   const counts = rows.reduce((c, r) => ({ ...c, [r.kind]: (c[r.kind] ?? 0) + 1 }), {} as Partial<Record<Kind, number>>);
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
   return (
     <div className="import-orders">
@@ -191,20 +215,31 @@ export function ImportOrders() {
       )}
 
       {step === 'reading' && (
-        <p className="import-orders-status" role="status">
-          {progress.total ? `Looking up ${progress.done} of ${progress.total} events…` : 'Reading your orders…'}
-        </p>
+        <ImportProgress
+          title={progress.total ? 'Finding your shows' : 'Reading your orders'}
+          detail={progress.total ? `Looked up ${progress.done} of ${plural(progress.total, 'event')}` : 'This only takes a moment'}
+          {...progress}
+          photos={photos}
+        />
       )}
 
-      {step === 'review' && (
+      {step === 'review' && rows.length === 0 && (
+        <div className="import-orders-start glass-panel">
+          <p className="import-orders-summary">There are only sports events in there, and CrowdNote is for concerts and festivals.</p>
+          <button type="button" className="import-orders-primary glass glass-primary" onClick={() => setStep('start')}>Try another file</button>
+          <LeftOut sports={sports} />
+        </div>
+      )}
+
+      {step === 'review' && rows.length > 0 && (
         <>
           <p className="import-orders-summary">
             Found {plural(rows.length, 'event')}: {plural(counts.concert ?? 0, 'concert')}, {plural(counts.festival ?? 0, 'festival')}
-            {counts.sport ? `, ${counts.sport} sports` : ''}{counts.other ? `, ${counts.other} other` : ''}.
-            Concerts and festivals are ticked; tick anything else you want to keep.
+            {counts.other ? `, ${counts.other} other` : ''}.
+            {counts.other ? ' Concerts and festivals are ticked; tick anything else you want to keep.' : ' Untick anything you don’t want to add.'}
           </p>
           <div className="import-orders-select">
-            Select: <button type="button" className="glass" onClick={() => select('music')}>Music only</button>
+            Select: {counts.other ? <button type="button" className="glass" onClick={() => select('music')}>Music only</button> : null}
             <button type="button" className="glass" onClick={() => select('all')}>All</button>
             <button type="button" className="glass" onClick={() => select('none')}>None</button>
           </div>
@@ -230,6 +265,7 @@ export function ImportOrders() {
               </li>
             ))}
           </ul>
+          <LeftOut sports={sports} />
           <div className="import-orders-actions">
             <button type="button" className="import-orders-primary glass glass-primary" onClick={save} disabled={!checkedCount}>
               Add {plural(checkedCount, 'event')}
@@ -239,7 +275,12 @@ export function ImportOrders() {
       )}
 
       {step === 'saving' && (
-        <p className="import-orders-status" role="status">Adding {progress.done} of {progress.total}…</p>
+        <ImportProgress
+          title="Adding your shows"
+          detail={`Added ${progress.done} of ${progress.total}`}
+          {...progress}
+          photos={photos}
+        />
       )}
 
       {step === 'done' && (

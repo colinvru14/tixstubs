@@ -2,7 +2,7 @@
 /**
  * Turns rows of a Ticketmaster "My Tickets → Past Events" page (event title, date, venue) into concerts
  * and festivals. The page lists every kind of event, so each row is also sorted into concert, festival,
- * sport or other, and the person picks what to keep.
+ * sport or other. The person picks what to keep, except sports, which the app leaves out.
  */
 require_once __DIR__ . '/ticketmaster.php';
 
@@ -27,8 +27,7 @@ function tm_order_to_events(string $title, string $date, string $venue, ?string 
     $event = ['kind' => 'other', 'name' => tm_title_case($title), 'date' => $date, 'end_date' => $date,
               'location' => $location, 'cover_img' => '', 'thumb' => '', 'shared_with' => []];
 
-    // Team names either side of "vs."/"at", and a few other sports titles.
-    if (preg_match('/\s(vs\.?|v\.|at)\s|\bpanda game\b|^(first|second|conference|final) round\b|\bplayoffs?\b|\bface-off\b/i', $title)) {
+    if (tm_title_is_sport($title)) {
         $event['kind'] = 'sport';
         return [$event];
     }
@@ -54,6 +53,12 @@ function tm_order_to_events(string $title, string $date, string $venue, ?string 
         return [tm_with_photo($event, $artist)];
     }
     if (!$artist) {
+        // Not a music act: a team or a league by its own name ("Montreal Canadiens") is still sport.
+        // One-word names are too easily something else.
+        [$team, $n] = $key && count($words) > 1 ? tm_find_artist($words, $key, 'sports') : [null, 0];
+        if ($team && $n > 1) {
+            $event['kind'] = 'sport';
+        }
         return [$event];
     }
 
@@ -68,6 +73,24 @@ function tm_order_to_events(string $title, string $date, string $venue, ?string 
         ]), $act['attraction']);
     }
     return $events;
+}
+
+/**
+ * Whether a title alone says it's sport: teams either side of "vs."/"at", or a sports word. Sports can't
+ * be picked in the app, so anything that reads like a show ("Panic! At The Disco", "MUSE AT THE BELL
+ * CENTRE", "STAR WARS VS. STAR TREK IN CONCERT") isn't called sport here.
+ */
+function tm_title_is_sport(string $title): bool
+{
+    if (preg_match('/\b(in concert|concerts?|tour|orchestra|symphony|symphonique|fest(ival)?|live (at|from|in))\b/i', $title)) {
+        return false;
+    }
+    if (preg_match('/\s(vs\.?|v\.)\s|\bpanda game\b|^(first|second|conference|final) round\b|\bplayoffs?\b|\bface-off\b'
+        . '|\b(NHL|NBA|WNBA|NFL|CFL|MLB|MLS|AHL|OHL|WHL|QMJHL|PWHL|UFC|WWE)\b|\bmonster jam\b|\bgrand prix\b|\bhome opener\b/i', $title)) {
+        return true;
+    }
+    return preg_match('/\sat\s+(.+)$/i', $title, $m)
+        && !preg_match('/^the\b|\b(arena|stadium|stade|cent(re|er)|theat(re|er)|hall|park|parc|place|garden|gardens|amphitheat(re|er)|club|casino|bowl|night|sea)\b/i', $m[1]);
 }
 
 function tm_with_photo(array $event, ?array $attraction): array

@@ -88,6 +88,7 @@ function delete_account(int $userId): void
         media_delete_where('user_id = ?', [$userId]);
         $run('DELETE FROM rating_comments WHERE user_id = ? OR concert_id IN (SELECT id FROM concerts WHERE user_id = ?)', [$userId, $userId]);
         $run('DELETE FROM stub_invites WHERE from_user = ? OR to_user = ?', [$userId, $userId]);
+        $run('DELETE FROM email_invites WHERE from_user = ? OR to_user = ?', [$userId, $userId]);
         $run('DELETE FROM friendships WHERE from_user = ? OR to_user = ?', [$userId, $userId]);
         $run('DELETE FROM concerts WHERE user_id = ?', [$userId]);
         foreach (array_unique(array_filter(array_map(fn ($c) => (int) $c['stub_id'], $concerts))) as $stubId) {

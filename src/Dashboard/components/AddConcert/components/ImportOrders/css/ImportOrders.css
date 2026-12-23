@@ -96,7 +96,6 @@
   color: #f59a9a;
 }
 
-.import-orders-status,
 .import-orders-summary {
   font-size: 1.05rem;
   line-height: 1.5;
@@ -177,7 +176,6 @@
   color: #c8d2f8;
 }
 
-.import-orders-badge.sport,
 .import-orders-badge.other {
   background: rgba(160, 168, 189, 0.15);
   color: #a0a8bd;
@@ -211,5 +209,163 @@
 
   .import-orders-name {
     white-space: normal;
+  }
+}
+
+/* ---- Sports that were left out ---- */
+.import-orders-left-out {
+  margin-top: 18px;
+  color: #a0a8bd;
+  font-size: 0.92rem;
+}
+
+.import-orders-left-out summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.import-orders-left-out summary:hover {
+  color: #dfe5ff;
+}
+
+.import-orders-left-out ul {
+  margin: 10px 0;
+  padding-left: 1.4em;
+  line-height: 1.7;
+}
+
+.import-orders-left-out li span {
+  margin-left: 6px;
+  color: #7f86a8;
+  font-size: 0.85rem;
+}
+
+/* ---- Looking up and adding ---- */
+.import-progress {
+  max-width: 620px;
+  padding: 30px 34px 28px;
+}
+
+.import-progress-photos {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+  margin-bottom: 26px;
+}
+
+.import-progress-photos span {
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  background: #2b3274 center / cover no-repeat;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 18px -8px rgba(0, 0, 0, 0.7);
+  animation: import-photo-in 0.5s var(--glass-spring) both;
+}
+
+.import-progress-photos .empty {
+  background: var(--glass-sunken);
+  box-shadow: var(--glass-sunken-shadow);
+  animation: import-waiting 1.6s ease-in-out infinite alternate;
+}
+
+.import-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.import-progress-head h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 1.3rem;
+  font-weight: 750;
+}
+
+.import-progress-percent {
+  color: #c8d2f8;
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-progress-bar {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--glass-sunken);
+  box-shadow: var(--glass-sunken-shadow);
+}
+
+/* events are looked up ten at a time, so the bar glides to each step, with a sheen while it waits */
+.import-progress-bar span {
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #5b6fe0, #93a8ff);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: width 1.2s var(--glass-ease);
+}
+
+.import-progress-bar span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  animation: import-sheen 1.7s ease-in-out infinite;
+}
+
+.import-progress-bar.waiting span {
+  width: 35%;
+  animation: import-busy 1.3s ease-in-out infinite alternate;
+}
+
+.import-progress-detail {
+  margin: 14px 0 0;
+  color: #a0a8bd;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes import-photo-in {
+  from { opacity: 0; transform: scale(0.7); }
+}
+
+@keyframes import-waiting {
+  to { opacity: 0.45; }
+}
+
+@keyframes import-sheen {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+@keyframes import-busy {
+  from { transform: translateX(-20%); }
+  to { transform: translateX(205%); }
+}
+
+@media (max-width: 480px) {
+  .import-progress {
+    padding: 22px 20px;
+  }
+
+  .import-progress-photos {
+    gap: 6px;
+  }
+
+  .import-progress-photos span {
+    border-radius: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-progress-photos span,
+  .import-progress-bar span,
+  .import-progress-bar span::after {
+    animation: none;
+    transition: none;
   }
 }

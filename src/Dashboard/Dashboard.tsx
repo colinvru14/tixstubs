@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useMatch, useNavigate } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faEnvelopeOpen, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { Footer, NavItem, Navbar } from "../CrowdNote";
 import { AccountPage, AddConcert, AddEventButton, BandPage, BandSearch, Discover, Feed, Festivals, FriendsPage, Home, OpenBandContext, PostPage, bandPath, useFriends, useInvites } from "./components";
 import type { SpotifyResult } from "./components/Discover";
 import { ConcertForm, EventType, FestivalForm } from "./components/AddConcert/components";
 import { EditEventContext, EditTarget } from "./components/EventDetails";
 import { daysFromToday } from "./components/EventTile";
+import { api } from "../api";
 import { useAuth, useUser } from "../auth";
+import { takePendingInvite } from "../Invite";
 import './css/Dashboard.css';
 
 const SUBTITLES: Record<NavItem, string> = {
@@ -58,6 +60,21 @@ export function Dashboard() {
   const [reopen, setReopen] = useState<number | null>(null);
   const { invites, reload: reloadInvites } = useInvites();
   const { data: friends, reload: reloadFriends } = useFriends();
+  // came in through an emailed invite: use it, and show what it left on the Friends page
+  const [inviteNotice, setInviteNotice] = useState("");
+  useEffect(() => {
+    const invite = takePendingInvite();
+    if (!invite) return;
+    setCurrentNav("friends");
+    window.scrollTo(0, 0); // the signup page may have been scrolled
+    api
+      .post<{ name: string; show: boolean }>("email-invite/accept/", { token: invite.token })
+      .then(({ data }) => {
+        setInviteNotice(`You and ${data.name} are now friends.${data.show && invite.show ? ` Accept ${invite.show} below to add the stub to your shows.` : ""}`);
+        return Promise.all([reloadInvites(), reloadFriends()]);
+      })
+      .catch((error) => setInviteNotice(error.response?.data?.message ?? "Couldn’t open your invite. Try the link again."));
+  }, [reloadInvites, reloadFriends]);
   const waiting = (invites?.length ?? 0) + (friends?.incoming.length ?? 0);
 
   const handleNavItemClick = (navItem: NavItem) => {
@@ -65,6 +82,7 @@ export function Dashboard() {
     setEditing(null);
     setReopen(null);
     setCurrentNav(navItem);
+    setInviteNotice("");
     if (covered) navigate("/");
   };
 
@@ -129,13 +147,24 @@ export function Dashboard() {
         return <AccountPage />;
       case "friends":
         return (
-          <FriendsPage
-            invites={invites}
-            friends={friends}
-            reloadInvites={reloadInvites}
-            reloadFriends={reloadFriends}
-            onGoTo={handleNavItemClick}
-          />
+          <>
+            {inviteNotice && (
+              <div className="invite-banner" role="status">
+                <FontAwesomeIcon icon={faEnvelopeOpen} />
+                <span>{inviteNotice}</span>
+                <button type="button" className="person-cancel" onClick={() => setInviteNotice("")} aria-label="Dismiss">
+                  <FontAwesomeIcon icon={faXmark} />
+                </button>
+              </div>
+            )}
+            <FriendsPage
+              invites={invites}
+              friends={friends}
+              reloadInvites={reloadInvites}
+              reloadFriends={reloadFriends}
+              onGoTo={handleNavItemClick}
+            />
+          </>
         );
       default:
         return null;

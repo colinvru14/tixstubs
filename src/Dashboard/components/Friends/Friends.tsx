@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCheck, faCopy, faUserGroup, faUserPlus } from '@fortawesome/free-solid-svg-icons';
+import { faCheck, faCopy, faEnvelope, faUserGroup, faUserPlus } from '@fortawesome/free-solid-svg-icons';
 import { api } from '../../../api';
 import { NavItem } from '../../../CrowdNote';
 import { useUser } from '../../../auth';
 import { Invite, ShowInvites } from '../Invites';
 import { Avatar, fullName, timeAgo } from '../People';
-import { FriendRequest, FriendsData, sendFriendRequest } from './useFriends';
+import { EmailInvite, FriendRequest, FriendsData, cancelEmailInvite, looksLikeEmail, sendEmailInvite, sendFriendRequest } from './useFriends';
 import './css/Friends.css';
 
 interface Props {
@@ -49,7 +49,7 @@ export function FriendsPage({ invites, friends, reloadInvites, reloadFriends, on
         )}
       </div>
       <div className="friends-side">
-        <AddFriend outgoing={friends.outgoing} reload={reloadFriends} />
+        <AddFriend outgoing={friends.outgoing} emailed={friends.emailed} reload={reloadFriends} />
         <FriendList friends={friends} reload={() => Promise.all([reloadFriends(), reloadInvites()]).then(() => undefined)} />
       </div>
     </div>
@@ -119,20 +119,23 @@ function Requests({ requests, reload }: { requests: FriendRequest[]; reload: () 
   );
 }
 
-/** Add someone by their exact username; your own username to share; requests you've sent. */
-function AddFriend({ outgoing, reload }: { outgoing: FriendRequest[]; reload: () => Promise<void> }) {
+/** Add someone by their exact username, or by email if they're not here yet; your own username to share; what you've sent. */
+function AddFriend({ outgoing, emailed, reload }: { outgoing: FriendRequest[]; emailed: EmailInvite[]; reload: () => Promise<void> }) {
   const user = useUser();
   const [username, setUsername] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const byEmail = looksLikeEmail(username);
+  const typingEmail = username.includes('@');
+
   const send = (event: React.FormEvent) => {
     event.preventDefault();
     if (!username.trim() || busy) return;
     setBusy(true);
     setMessage(null);
-    sendFriendRequest(username)
+    (byEmail ? sendEmailInvite(username) : sendFriendRequest(username))
       .then((data) => {
         setMessage({ text: data.message, ok: true });
         setUsername('');
@@ -154,24 +157,24 @@ function AddFriend({ outgoing, reload }: { outgoing: FriendRequest[]; reload: ()
   return (
     <section className="friends-panel">
       <h2 className="friends-panel-title"><FontAwesomeIcon icon={faUserPlus} /> Add a friend</h2>
-      <p className="friends-panel-hint">Ask for their username. It has to match exactly, so nobody can browse who’s on CrowdNote.</p>
+      <p className="friends-panel-hint">Type their exact username. Not on CrowdNote yet? Type their email and we’ll send them an invite.</p>
       <form className="add-friend-form" onSubmit={send}>
-        <div className="username-input">
-          <span aria-hidden="true">@</span>
+        <div className={`username-input${typingEmail ? ' email' : ''}`}>
+          {!typingEmail && <span aria-hidden="true">@</span>}
           <input
             className="glass-input"
             value={username}
             onChange={(e) => setUsername(e.target.value.replace(/^@/, ''))}
-            placeholder="username"
-            aria-label="Their username"
+            placeholder="username or email"
+            aria-label="Their username or email"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            maxLength={32}
+            maxLength={100}
           />
         </div>
-        <button type="submit" className="glass glass-primary" disabled={busy || !username.trim()}>
-          {busy ? 'Sending…' : 'Send request'}
+        <button type="submit" className="glass glass-primary" disabled={busy || !username.trim() || (typingEmail && !byEmail)}>
+          {busy ? 'Sending…' : typingEmail ? 'Email invite' : 'Send request'}
         </button>
       </form>
       {message && <p className={`friend-message${message.ok ? ' ok' : ''}`} role="status">{message.text}</p>}
@@ -195,6 +198,26 @@ function AddFriend({ outgoing, reload }: { outgoing: FriendRequest[]; reload: ()
                   <span className="person-sub">@{r.username}</span>
                 </span>
                 <button type="button" className="text-button" onClick={() => cancel(r)}>Cancel</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {emailed.length > 0 && (
+        <div className="sent-requests">
+          <h3>Invited by email</h3>
+          <ul>
+            {emailed.map((e) => (
+              <li key={e.id}>
+                <span className="email-bubble" style={{ width: 30, height: 30 }} aria-hidden="true"><FontAwesomeIcon icon={faEnvelope} size="sm" /></span>
+                <span className="person-text">
+                  <span className="person-name">{e.email}</span>
+                  <span className="person-sub">{e.show ? `${e.show} · ` : ''}{timeAgo(e.created_at)}</span>
+                </span>
+                <button type="button" className="text-button" onClick={() => cancelEmailInvite(e.id).then(reload).catch((error) => console.error(error))} aria-label={`Cancel the invite to ${e.email}`}>
+                  Cancel
+                </button>
               </li>
             ))}
           </ul>

@@ -55,7 +55,8 @@ export const TERMS: LegalDoc = {
             they're on a show, they'll see everyone's ratings, notes and comments for it.</p>
           <p>Shows you rate, with your note and favourite song, are visible to everyone on CrowdNote, and your friends can
             comment on them. Notes, and comments there and on shared shows, are a place to talk about the show. Don't post anything hateful, harassing, threatening, sexually
-            explicit, illegal, or anyone's private information, and don't spam people with friend requests.</p>
+            explicit, illegal, or anyone's private information, and don't spam people with friend requests
+            or invites. Only invite someone you know who'd want it.</p>
         </>
       ),
     },

@@ -4,6 +4,7 @@ import { faAt, faEnvelope, faLock, faUser } from '@fortawesome/free-solid-svg-ic
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { AuthField, AuthLayout, PROVIDER_NAMES, Provider, SocialButtons, SocialProfile } from '../SignIn';
+import { InviteNotice, pendingInvite } from '../Invite';
 
 interface Social {
   provider: Provider;
@@ -15,11 +16,12 @@ export function Signup() {
   const { refresh } = useAuth();
   // back from Google or Apple as someone new: only a username (and the name) left to pick
   const [social, setSocial] = useState<Social | null>((useLocation().state as { social?: Social } | null)?.social ?? null);
+  const [invite] = useState(pendingInvite); // came from an emailed invite
   const [fields, setFields] = useState({
     fname: social?.profile.fname ?? '',
     lname: social?.profile.lname ?? '',
     username: social?.profile.username ?? '',
-    email: '',
+    email: invite?.email ?? '',
     password: '',
   });
   const [error, setError] = useState('');
@@ -71,6 +73,7 @@ export function Signup() {
         title="Almost there"
         subtitle={<>You’re signing up with {PROVIDER_NAMES[social.provider]}{social.profile.email && <> as <strong>{social.profile.email}</strong></>}. Pick the username your friends will find you by.</>}
       >
+        {invite && <InviteNotice invite={invite} />}
         <form className="auth-form" onSubmit={submit}>
           <div className="auth-row">
             <AuthField id="fname" icon={faUser} label="First name" placeholder="First name" autoComplete="given-name" value={fields.fname} onChange={set('fname')} required />
@@ -91,6 +94,7 @@ export function Signup() {
 
   return (
     <AuthLayout page="signup" title="Join CrowdNote" subtitle="Keep every show you’ve been to, rate them, and see what your friends thought.">
+      {invite && <InviteNotice invite={invite} />}
       <form className="auth-form" onSubmit={submit}>
         <div className="auth-row">
           <AuthField id="fname" icon={faUser} label="First name" placeholder="First name" autoComplete="given-name" value={fields.fname} onChange={set('fname')} required autoFocus />

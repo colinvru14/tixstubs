@@ -1,3 +1,3 @@
 export { FriendsPage } from './Friends';
-export { useFriends, loadFriends, sendFriendRequest, matchesPerson } from './useFriends';
-export type { Friend, FriendRequest, FriendsData } from './useFriends';
+export { useFriends, loadFriends, sendFriendRequest, matchesPerson, looksLikeEmail, sendEmailInvite, cancelEmailInvite } from './useFriends';
+export type { EmailInvite, Friend, FriendRequest, FriendsData } from './useFriends';

@@ -5,6 +5,7 @@ import { faCircleInfo, faLock, faUser } from '@fortawesome/free-solid-svg-icons'
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { AuthField, AuthLayout, PROVIDER_NAMES, Provider, SocialButtons } from '../SignIn';
+import { InviteNotice, pendingInvite } from '../Invite';
 
 interface LoginState {
   /** Back from Google or Apple with the email of a password account: log in once to connect them. */
@@ -16,6 +17,7 @@ export function Login() {
   const navigate = useNavigate();
   const { refresh } = useAuth();
   const state = (useLocation().state ?? {}) as LoginState;
+  const [invite] = useState(pendingInvite); // came from an emailed invite
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(state.authError ?? '');
@@ -40,6 +42,7 @@ export function Login() {
 
   return (
     <AuthLayout page="login" title="Welcome back" subtitle="Log in to your shows, your ratings and what your friends thought.">
+      {invite && <InviteNotice invite={invite} />}
       {state.link && (
         <p className="auth-notice">
           <FontAwesomeIcon icon={faCircleInfo} />

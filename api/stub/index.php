@@ -4,7 +4,7 @@
  * comments. A concert that hasn't been shared yet has just you and no comments.
  */
 require __DIR__ . '/../lib/bootstrap.php';
-require __DIR__ . '/../lib/stubs.php';
+require __DIR__ . '/../lib/email-invites.php';
 
 method('GET');
 $userId = require_user();
@@ -52,5 +52,6 @@ respond([
         'rating_note' => $m['rating_note'],
     ] + person($m), $members),
     'invited' => $invited,
+    'emailed' => $stubId === null ? [] : sent_email_invites($userId, $stubId), // only your own: the others don't see the addresses
     'comments' => $comments,
 ]);
