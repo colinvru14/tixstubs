@@ -9,7 +9,7 @@
  * Looks up rows read from a Ticketmaster "My Tickets → Past Events" or StubHub "Orders" page (the app
  * reads the PDF or the pasted page text in the browser and sends only these fields; city is optional,
  * StubHub gives it and Ticketmaster rows get it looked up). kind is concert, festival, sport
- * or other. Nothing is saved: the app shows a checklist and adds the chosen ones through concerts/ and
+ * or other. Nothing is saved: the app shows a checklist (without the sports) and adds the chosen ones through concerts/ and
  * festivals/.
  */
 require __DIR__ . '/../lib/bootstrap.php';

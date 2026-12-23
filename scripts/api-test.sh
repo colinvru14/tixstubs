@@ -11,7 +11,7 @@ D=$(mktemp -d); pass=0; fail=0
 # The checks expect no Spotify, Google or Apple app on the main test server (they get mock ones further
 # down), so leave out any real ones set up for trying the app.
 FFMPEG=$(awk -F= '$1 == "ffmpeg_path" { print $2 }' "$CROWDNOTE_CONFIG"); FFPROBE=$(awk -F= '$1 == "ffprobe_path" { print $2 }' "$CROWDNOTE_CONFIG")
-(umask 077; grep -vE '^(spotify|google|apple|setlistfm)_|^(upload_dir|ffmpeg_path|ffprobe_path)=' "$CROWDNOTE_CONFIG" > "$D/test.cnf"; echo "upload_dir=$D/uploads" >> "$D/test.cnf")
+(umask 077; grep -vE '^(spotify|google|apple|setlistfm)_|^(mail_dir|mail_from|site_url|upload_dir|ffmpeg_path|ffprobe_path)=' "$CROWDNOTE_CONFIG" > "$D/test.cnf"; printf "upload_dir=%s/uploads\nmail_dir=%s/mail\n" "$D" "$D" >> "$D/test.cnf")
 export CROWDNOTE_CONFIG="$D/test.cnf"
 TEST_PORT=8788
 start_api "$TEST_PORT"
@@ -35,6 +35,8 @@ delete_test_accounts() {
     DELETE FROM stub_media WHERE user_id IN ($test_users);
     DELETE FROM rating_comments WHERE user_id IN ($test_users) OR concert_id IN (SELECT id FROM concerts WHERE user_id IN ($test_users));
     DELETE FROM stub_invites WHERE from_user IN ($test_users) OR to_user IN ($test_users);
+    DELETE FROM email_optouts WHERE email_hash IN (SELECT email_hash FROM email_invites WHERE from_user IN ($test_users));
+    DELETE FROM email_invites WHERE from_user IN ($test_users) OR to_user IN ($test_users);
     DELETE FROM friendships WHERE from_user IN ($test_users) OR to_user IN ($test_users);
     DELETE FROM concerts WHERE user_id IN ($test_users);
     DELETE FROM festivals WHERE user_id IN ($test_users);
@@ -51,6 +53,7 @@ delete_test_accounts() {
     DELETE i FROM stub_invites i LEFT JOIN stubs s ON s.id = i.stub_id WHERE s.id IS NULL;
     DELETE r FROM rating_comments r LEFT JOIN concerts c ON c.id = r.concert_id WHERE c.id IS NULL;"
 }
+delete_test_accounts
 t "me logged out = 401"        ' 401' a GET me/
 t "signup validation"           'Password must be at least 8' a POST signup/ "{\"username\":\"$U\",\"password\":\"short\",\"fname\":\"Te\",\"lname\":\"St\",\"email\":\"t@example.com\"}"
 t "signup ok"                   '"status":1' a POST signup/ "{\"username\":\"$U\",\"password\":\"p@ss word!\",\"fname\":\"Anne-Marie\",\"lname\":\"O'Neil\",\"email\":\"t@example.com\"}"
@@ -117,7 +120,7 @@ t "festival gone"               ' 404' a GET "festival/?id=$FID"
 R=$(req a POST concerts/ '{"artist":"Arkells","date":"2024-06-15","location":"Budweiser Stage, Toronto","rating":4}'); SID=$(echo "$R" | sed -E 's/.*"id":([0-9]+).*/\1/')
 t "stub: alone at first"        '"stub_id":null,"members":[{"me":true' a GET "stub/?id=$SID"
 # friends: search and invites only work between friends
-t "friends: none yet"           '{"friends":[],"incoming":[],"outgoing":[]} 200' a GET friends/
+t "friends: none yet"           '{"friends":[],"incoming":[],"outgoing":[],"emailed":[]} 200' a GET friends/
 t "friends: can't invite"       'only add friends' a POST "stub-invite/?id=$SID" "{\"username\":\"$V\"}"
 t "friends: unknown username"   "no one with that username" a POST friends/ '{"username":"nobody-here-xyz"}'
 t "friends: partial username"   "no one with that username" a POST friends/ "{\"username\":\"${V:0:5}\"}"
@@ -130,7 +133,7 @@ t "friends: they see it"        "\"incoming\":[{\"id\"" b GET friends/
 FRQ=$(req b GET friends/ | grep -o '"incoming":\[{"id":[0-9]*' | grep -o '[0-9]*$')
 t "friends: sender can't accept" ' 404' a POST "friend-request/?id=$FRQ" '{"action":"accept"}'
 t "friends: decline"            'Request declined' b POST "friend-request/?id=$FRQ" '{"action":"decline"}'
-t "friends: declined gone"      '{"friends":[],"incoming":[],"outgoing":[]} 200' a GET friends/
+t "friends: declined gone"      '{"friends":[],"incoming":[],"outgoing":[],"emailed":[]} 200' a GET friends/
 t "friends: ask again"          ' 201' a POST friends/ "{\"username\":\"$V\"}"
 FRQ=$(req a GET friends/ | grep -o '"outgoing":\[{"id":[0-9]*' | grep -o '[0-9]*$')
 t "friends: they can't cancel"  ' 404' b DELETE "friend-request/?id=$FRQ"
@@ -303,6 +306,9 @@ t "orders: empty list"             ' 422' a POST import-orders/ '{"events":[]}'
 t "orders: bad date"               ' 422' a POST import-orders/ '{"events":[{"title":"MUSE","date":"2023-15-03","venue":"Centre Bell"}]}'
 t "orders: too many"               'between 1 and 10' a POST import-orders/ "{\"events\":[$(printf '{"title":"X","date":"2023-01-01"},%.0s' {1..10}){\"title\":\"X\",\"date\":\"2023-01-01\"}]}"
 t "orders: sport detected"         '"kind":"sport"' a POST import-orders/ '{"events":[{"title":"OTTAWA SENATORS VS. SAN JOSE SHARKS","date":"2022-12-03","venue":"Canadian Tire Centre"}]}'
+t "orders: sport, team at team"    '"kind":"sport"' a POST import-orders/ '{"events":[{"title":"Toronto Raptors at Boston Celtics","date":"2022-12-03","venue":""}]}'
+R=$(req a POST import-orders/ '{"events":[{"title":"PANIC! AT THE DISCO","date":"2022-09-13","venue":""},{"title":"METRIC AT MASSEY HALL","date":"2022-09-14","venue":""},{"title":"BILLY JOEL AT ROGERS CENTRE","date":"2022-09-15","venue":""}]}')
+check "orders: shows with at aren't sport" '0' "$(grep -c '"kind":"sport"' <<<"$R" || true)"
 t "orders: festival pass days"     '"end_date":"2026-08-02"' a POST import-orders/ '{"events":[{"title":"OSHEAGA 2026 - 3-JOURS","date":"2026-07-31","venue":"Parc Jean Drapeau"}]}'
 if grep -Eq '^ticketmaster_key=.+' "$CROWDNOTE_CONFIG"; then
   t "orders: concert + city"       '"kind":"concert","name":"Muse","date":"2023-03-15","end_date":"2023-03-15","location":"Centre Bell, Montreal"' a POST import-orders/ '{"events":[{"title":"MUSE: WILL OF THE PEOPLE TOUR","date":"2023-03-15","venue":"Centre Bell"}]}'
@@ -390,8 +396,10 @@ t "auth: not signed in yet"         ' 401' g GET me/
 t "auth: finish form"               '"email":"'"$FAN"'@example.com"' g GET auth/complete/
 t "auth: username checked"          'Username must be 6 to 20' g POST auth/complete/ '{"username":"no","fname":"Fan","lname":"Tester"}'
 t "auth: username taken"            'That username is taken' g POST auth/complete/ "{\"username\":\"$U\",\"fname\":\"Fan\",\"lname\":\"Tester\"}"
+t "email invite: to a Google address" ' 201' a POST email-invite/ "{\"email\":\"$FAN@example.com\"}"
 t "auth: account made"              '"status":1' g POST auth/complete/ "{\"username\":\"$GU\",\"fname\":\"Fan\",\"lname\":\"Tester\"}"
 t "auth: signed in"                 "\"username\":\"$GU\"" g GET me/
+check "email invite: Google vouches"  "\"incoming\":[{\"id\"" "$(req g GET friends/)"
 t "auth: nothing left to finish"    ' 404' g GET auth/complete/
 t "auth: no password to guess"      '"status":0' z POST login/ "{\"username\":\"$GU\",\"password\":\"\"}"
 req g POST logout/ >/dev/null
@@ -626,6 +634,90 @@ t "rename: moves to its new band"  'Concert updated' s POST "concert/?id=$BC1" '
 t "rename: page follows"           '"average":4,"count":1' a GET "band/?name=zzband+renamed"
 t "rating cleared: song too"       '"favourite_song":""' a POST "rating/?id=$BA" '{"rating":null}'
 t "rating cleared: off the page"   '"count":0' a GET "band/?name=zzband+and+co"
+
+# Invites by email. Emails are written to $D/mail; n, m and q are people who get them.
+mail_new() { ls -t "$D/mail"/*.txt | head -1; }
+mail_token() { grep -o 'invite#[0-9a-f]*' "$(mail_new)" | head -1 | cut -d'#' -f2; }
+EI() { echo "email-invite/${1:-}"; }
+mysql_cli "$DB_NAME" -e "DELETE FROM email_invites WHERE from_user = (SELECT id FROM users WHERE username = '$U')"
+EC=$(req a POST concerts/ '{"artist":"ZZBand http://evil.example <b>","date":"2024-07-01","location":"Hall, Toronto","rating":4}' | newid2)
+t "email invite: needs login"       ' 401' nobody POST "$(EI)" '{"email":"new@example.com"}'
+t "email invite: not an address"    ' 422' a POST "$(EI)" '{"email":"nope"}'
+t "email invite: two addresses"     ' 422' a POST "$(EI)" '{"email":"a@example.com, b@example.com"}'
+t "email invite: extra headers"     ' 422' a POST "$(EI)" '{"email":"a@example.com\r\nBcc: b@example.com"}'
+t "email invite: your own"          'your own address' a POST "$(EI)" '{"email":"T@Example.com"}'
+t "email invite: not your show"     ' 404' b POST "$(EI)" "{\"email\":\"new@example.com\",\"concert_id\":$EC}"
+t "email invite: onto a show"       ' 201' a POST "$(EI)" "{\"email\":\"New@example.com\",\"concert_id\":$EC}"
+TK=$(mail_token); TK1=$TK
+check "email: to them"              'To: New@example.com' "$(cat "$(mail_new)")"
+check "email: whose stub"           'saved your ZZBand' "$(grep Subject "$(mail_new)")"
+check "email: typed links taken out" '0' "$(grep -c 'evil\.example\|http://evil' "$(mail_new)" || true)"
+H="$(mail_new)"; check "email: markup taken out" '0' "$(grep -c '<b>' "${H%.txt}.html" || true)"
+t "email invite: twice"             'already emailed' a POST "$(EI)" "{\"email\":\"new@example.com\",\"concert_id\":$EC}"
+t "email invite: friends too"       ' 201' a POST "$(EI)" '{"email":"new@example.com"}'
+t "email invite: on the stub"       '"emailed":[{"id":' a GET "stub/?id=$EC"
+t "email invite: on Friends"        '"email":"New@example.com"' a GET friends/
+t "email open: who and what"        '"from":{"fname":"' nobody POST "$(EI open/)" "{\"token\":\"$TK\"}"
+t "email open: the show"            '"date":"2024-07-01"' nobody POST "$(EI open/)" "{\"token\":\"$TK\"}"
+t "email open: made up"             ' 410' nobody POST "$(EI open/)" "{\"token\":\"$(printf 'a%.0s' {1..64})\"}"
+t "email accept: needs login"       ' 401' nobody POST "$(EI accept/)" "{\"token\":\"$TK\"}"
+t "email accept: not your own"      ' 409' a POST "$(EI accept/)" "{\"token\":\"$TK\"}"
+NU=tester$RANDOM$RANDOM
+req n POST signup/ "{\"username\":\"$NU\",\"password\":\"password-five\",\"fname\":\"Nia\",\"lname\":\"N\",\"email\":\"new@example.com\"}" >/dev/null
+t "email: address alone isn't proof" '"incoming":[]' n GET friends/
+t "email accept"                    '"show":true' n POST "$(EI accept/)" "{\"token\":\"$TK\"}"
+t "email accept: friends now"       "\"friends\":[{\"username\":\"$U\"" n GET friends/
+R=$(req n GET invites/); check "email accept: stub waiting" '"date":"2024-07-01"' "$R"
+t "email accept: no longer pending" '"emailed":[]' a GET "stub/?id=$EC"
+t "email accept: stub accepted"     'Added to your shows' n POST "invites/?id=$(echo "$R" | sed -E 's/^\[\{"id":([0-9]+).*/\1/')" '{"action":"accept"}'
+t "email accept: on the stub"       "\"username\":\"$NU\"" a GET "stub/?id=$EC"
+t "email accept: again is fine"     '"status":1' n POST "$(EI accept/)" "{\"token\":\"$TK\"}"
+req n DELETE "friends/?username=$U" >/dev/null; req n POST "$(EI accept/)" "{\"token\":\"$TK\"}" >/dev/null
+t "email accept: can't undo unfriending" '"friends":[]' n GET friends/
+t "email accept: someone else"      ' 410' s POST "$(EI accept/)" "{\"token\":\"$TK\"}"
+check "email accept: address deleted" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM email_invites WHERE status <> 'pending' AND email <> ''")"
+R=$(req a POST "$(EI)" '{"email":"cancel@example.com"}'); TK=$(mail_token)
+t "email cancel: only yours"        ' 404' b DELETE "email-invite/?id=$(echo "$R" | sed -E 's/.*"id":([0-9]+).*/\1/')"
+t "email cancel"                    'Invite cancelled' a DELETE "email-invite/?id=$(echo "$R" | sed -E 's/.*"id":([0-9]+).*/\1/')"
+t "email cancel: link is dead"      ' 410' nobody POST "$(EI open/)" "{\"token\":\"$TK\"}"
+req a POST "$(EI)" '{"email":"old@example.com"}' >/dev/null; TK=$(mail_token)
+mysql_cli "$DB_NAME" -e "UPDATE email_invites SET created_at = '2020-01-01' WHERE email = 'old@example.com'"
+t "email: runs out"                 ' 410' nobody POST "$(EI open/)" "{\"token\":\"$TK\"}"
+req a POST "$(EI)" '{"email":"stop@example.com"}' >/dev/null; TK=$(mail_token)
+check "email: old ones deleted"     '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM email_invites WHERE email = 'old@example.com'")"
+t "email stop"                      '"status":1' nobody POST "$(EI stop/)" "{\"token\":\"$TK\"}"
+R=$(req b POST "$(EI)" '{"email":"STOP@example.com"}'); check "email stop: from anyone" ' 409' "$R"
+for i in 1 2 3; do mysql_cli "$DB_NAME" -e "INSERT INTO email_invites (token_hash, from_user, email, email_hash, status, created_at) SELECT SHA2(CONCAT(RAND(), $i), 256), id, '', SHA2('busy@example.com', 256), 'cancelled', UTC_TIMESTAMP() FROM users WHERE username = '$V'"; done
+t "email limit: 4th to an address"  ' 201' a POST "$(EI)" '{"email":"busy@example.com"}'
+t "email limit: 5th isn't sent"     ' 409' b POST "$(EI)" '{"email":"busy@example.com"}'
+mysql_cli "$DB_NAME" -e "INSERT INTO email_invites (token_hash, from_user, email, email_hash, status, created_at) SELECT SHA2(CONCAT(RAND(), u.id), 256), (SELECT id FROM users WHERE username = '$U'), '', SHA2(u.COLUMN_NAME, 256), 'cancelled', UTC_TIMESTAMP() FROM (SELECT COLUMN_NAME, ORDINAL_POSITION AS id FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'information_schema' LIMIT 20) u"
+t "email limit: 20 a day"           ' 429' a POST "$(EI)" '{"email":"more@example.com"}'
+# Links to send yourself, from the iPhone app. They share the table, but not the limits or the lists of emailed ones.
+link_token() { grep -o 'invite#[0-9a-f]*' <<<"$1" | cut -d'#' -f2; }
+link_id() { sed -E 's/.*"id":([0-9]+).*/\1/' <<<"$1"; }
+LC=$(req a POST concerts/ '{"artist":"ZZLinks","date":"2024-08-01","location":"Hall, Toronto"}' | newid2)
+t "invite link: needs login"        ' 401' nobody POST invite-link/ '{}'
+t "invite link: not your show"      ' 404' b POST invite-link/ "{\"concert_id\":$LC}"
+R=$(req a POST invite-link/ "{\"concert_id\":$LC}"); check "invite link: past the email limit" ' 201' "$R"; TK=$(link_token "$R")
+t "invite link: listed"             "\"links\":[{\"id\":$(link_id "$R"),\"concert_id\":$LC," a GET invite-link/
+t "invite link: only yours"         '{"links":[]}' b GET invite-link/
+t "invite link: not an emailed one" '"emailed":[]' a GET "stub/?id=$LC"
+t "invite link: opens"              '"email":"","show":{"artist":"ZZLinks"' nobody POST "$(EI open/)" "{\"token\":\"$TK\"}"
+t "invite link: accept"             '"show":true' s POST "$(EI accept/)" "{\"token\":\"$TK\"}"
+t "invite link: friends now"        "\"username\":\"$U\"" s GET friends/
+t "invite link: stub waiting"       '"date":"2024-08-01"' s GET invites/
+t "invite link: works once"         ' 410' n POST "$(EI accept/)" "{\"token\":\"$TK\"}"
+R=$(req b POST invite-link/ '{}'); TK=$(link_token "$R"); check "invite link: just friends" ' 201' "$R"
+t "invite link: no address to stop" ' 410' nobody POST "$(EI stop/)" "{\"token\":\"$TK\"}"
+t "invite link: others not cancelled" "\"id\":$(link_id "$R")," b GET invite-link/
+t "invite link: take back, not theirs" ' 404' a DELETE "email-invite/?id=$(link_id "$R")"
+t "invite link: take back"          'Invite cancelled' b DELETE "email-invite/?id=$(link_id "$R")"
+t "invite link: dead then"          ' 410' nobody POST "$(EI open/)" "{\"token\":\"$TK\"}"
+mysql_cli "$DB_NAME" -e "INSERT INTO email_invites (token_hash, from_user, email, email_hash, status, created_at) SELECT SHA2(CONCAT(RAND(), u.id), 256), (SELECT id FROM users WHERE username = '$V'), '', '', 'cancelled', UTC_TIMESTAMP() FROM (SELECT ORDINAL_POSITION AS id FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'information_schema' LIMIT 50) u"
+t "invite link: 50 a day"           ' 429' b POST invite-link/ '{}'
+t "invite link: emails still go"    ' 201' b POST "$(EI)" '{"email":"after-links@example.com"}'
+sed -i '' '/^mail_dir=/d' "$D/test.cnf"
+t "email: not set up"               ' 503' b POST "$(EI)" '{"email":"more@example.com"}'
 
 # Videos made smaller in the background. Needs an ffmpeg with H.264 (ffmpeg_path and ffprobe_path in the config).
 if [ -x "$FFMPEG" ] && [ -x "$FFPROBE" ]; then

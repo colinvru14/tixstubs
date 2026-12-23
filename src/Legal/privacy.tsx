@@ -47,6 +47,10 @@ export const PRIVACY: LegalDoc = {
           <p><strong>Friends and shared shows.</strong> Who you're friends with, friend requests you send or receive, the
             shows you add friends to (and whether they said yes), and the comments you post on shared shows and on
             friends' ratings.</p>
+          <p><strong>Email addresses you invite.</strong> If you invite someone by email, we use the address to send them that
+            one invite, with your name and the show if there is one. We don't use it for anything else.</p>
+          <p><strong>Your contacts stay on your phone.</strong> In the iPhone app you can pick a contact to invite. The app only gets the
+            contact you pick, uses their name to write the message, and keeps the name on your phone. It isn't sent to us.</p>
           <p><strong>Discover.</strong> The area you want shows suggested in: a city you type, or your location if you
             choose to share it, which we round to about a kilometre before keeping it. Also how far you'll travel.</p>
           <p><strong>Spotify, if you connect it.</strong> Your Spotify display name and user id, the artists you play most
@@ -101,7 +105,8 @@ export const PRIVACY: LegalDoc = {
           <p><strong>Your Discover page</strong>, your area and your Spotify artists are only for you. Friends don't see
             them.</p>
           <p><strong>Finding you.</strong> There's no public directory. Someone can only send you a friend request by typing your exact
-            username, which people who aren't your friends don't see on your ratings. When they send you a friend request, they see your name, username and profile photo.</p>
+            username, which people who aren't your friends don't see on your ratings. When they send you a friend request, they see your name, username and profile photo.
+            Someone who invites you by email isn't told whether that address has an account.</p>
           <p><strong>Your profile photo</strong> shows wherever your name does: to friends, in the Feed, on bands' pages, on shared shows
             and comments, and with friend requests. It's only shown to people who are logged in to CrowdNote.</p>
           <p><strong>Friends</strong> see your name, username, profile photo and rated shows, and can add you to a show. You
@@ -161,6 +166,8 @@ export const PRIVACY: LegalDoc = {
             delete the keys and the artists we read from it straight away. You can also remove CrowdNote's access from
             your Spotify account settings. Clearing your area in Discover deletes it. If you sign in with Google or Apple, you
             can remove CrowdNote from your Google or Apple account settings at any time.</p>
+          <p>The address on an email invite is deleted when the invite is used or taken back, and after 60 days at most. If
+            someone asks for no more invites, we keep a scrambled form of their address, only so we can keep that promise.</p>
           <p>When your account is deleted, we delete your account, profile photo, the photos and videos you added, shows, ratings, friendships, comments, area and
             anything from Spotify, along with the link to your Google or Apple sign-in. Server logs
             and backups are kept by our host for a limited time before they're overwritten.</p>

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCommentDots, faUserPlus, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faCommentDots, faEnvelope, faUserPlus, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { api } from '../../../api';
 import { Concert } from '../Home';
 import { Stars, ratingWords } from '../StarRating';
 import { Avatar, Person, fullName } from '../People';
 import { SheetEmpty, SheetSection } from './EventSheet';
-import { FriendsData, loadFriends, matchesPerson, sendFriendRequest } from '../Friends';
+import { EmailInvite, FriendsData, cancelEmailInvite, loadFriends, looksLikeEmail, matchesPerson, sendEmailInvite, sendFriendRequest } from '../Friends';
 import { CommentThread, ThreadComment } from '../Comments';
 import './css/StubPanels.css';
 
@@ -26,6 +26,8 @@ export interface Stub {
   stub_id: number | null;
   members: Member[];
   invited: Invited[];
+  /** Invites you emailed that haven't been used. Only yours. */
+  emailed: EmailInvite[];
   comments: ThreadComment[];
 }
 
@@ -89,15 +91,15 @@ export function WentWith({ concert, stub, failed, reload, upcoming }: WentWithPr
         )
       ) : (
         <div className="went-with">
-          {others.length === 0 && stub.invited.length === 0 && !adding && (
+          {others.length === 0 && stub.invited.length === 0 && stub.emailed.length === 0 && !adding && (
             <p className="went-with-hint">
               {upcoming
                 ? 'Going with friends? Add them and this show lands in their CrowdNote too.'
-                : 'Went with friends? Add them to share this stub: you’ll see each other’s ratings and can talk about the show. Only your CrowdNote friends can be added.'}
+                : 'Went with friends? Add them to share this stub: you’ll see each other’s ratings and can talk about the show. Not on CrowdNote yet? Invite them by email.'}
             </p>
           )}
 
-          {(others.length > 0 || stub.invited.length > 0) && (
+          {(others.length > 0 || stub.invited.length > 0 || stub.emailed.length > 0) && (
             <ul className="people-list">
               {stub.members
                 .slice()
@@ -121,6 +123,24 @@ export function WentWith({ concert, stub, failed, reload, upcoming }: WentWithPr
                       <FontAwesomeIcon icon={faXmark} />
                     </button>
                   )}
+                </li>
+              ))}
+              {stub.emailed.map((e) => (
+                <li key={`email${e.id}`} className="person invited">
+                  <span className="email-bubble" style={{ width: 38, height: 38 }} aria-hidden="true"><FontAwesomeIcon icon={faEnvelope} /></span>
+                  <div className="person-text">
+                    <span className="person-name">{e.email}</span>
+                    <span className="person-sub">Invited by email, waiting for them to join</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="person-cancel"
+                    onClick={() => cancelEmailInvite(e.id).then(reload).catch((error) => console.error(error))}
+                    aria-label={`Cancel the invite to ${e.email}`}
+                    title="Cancel invite"
+                  >
+                    <FontAwesomeIcon icon={faXmark} />
+                  </button>
                 </li>
               ))}
             </ul>
@@ -170,7 +190,8 @@ function MemberRow({ member, upcoming }: { member: Member; upcoming: boolean }) 
 
 /**
  * Pick a friend to add: your friends (not already on it) show straight away, and typing filters them.
- * Someone who isn't a friend yet can be sent a friend request here by their exact username.
+ * Someone who isn't a friend yet can be sent a friend request here by their exact username, or, if they're
+ * not on CrowdNote, an email with this show waiting for them.
  */
 function FriendSearch({ concertId, exclude, onInvited, onClose }: {
   concertId: number;
@@ -221,6 +242,21 @@ function FriendSearch({ concertId, exclude, onInvited, onClose }: {
       .finally(() => setSending(null));
   };
 
+  const emailInvite = () => {
+    setSending('@email');
+    setMessage(null);
+    sendEmailInvite(query, concertId)
+      .then((data) => onInvited().then(() => {
+        setMessage({ text: `${data.message} This show will be waiting for them when they join.`, ok: true });
+        setQuery('');
+        input.current?.focus();
+      }))
+      .catch((error) => setMessage({ text: error.response?.data?.message ?? 'Couldn’t send the invite. Try again.', ok: false }))
+      .finally(() => setSending(null));
+  };
+
+  const byEmail = looksLikeEmail(query);
+  const typingEmail = /\S@/.test(query.trim());
   const q = query.trim().replace(/^@/, '');
   const available = (friends?.friends ?? []).filter((f) => !exclude.includes(f.username));
   const shown = available.filter((f) => matchesPerson(f, q)).slice(0, q ? 8 : 6);
@@ -237,16 +273,19 @@ function FriendSearch({ concertId, exclude, onInvited, onClose }: {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && shown[0]) invite(shown[0]);
+            if (e.key === 'Enter' && sending === null) {
+              if (byEmail) emailInvite();
+              else if (shown[0]) invite(shown[0]);
+            }
             if (e.key === 'Escape') {
               e.stopPropagation(); // close the search, not the pop-up
               onClose();
             }
           }}
-          placeholder={available.length ? 'Search your friends' : 'Their username'}
+          placeholder={available.length ? 'Search your friends, or type an email' : 'Their username or email'}
           aria-label="Find a friend"
           autoCapitalize="none"
-          maxLength={64}
+          maxLength={100}
         />
         <button type="button" className="glass friend-search-done" onClick={onClose}>Done</button>
       </div>
@@ -264,10 +303,20 @@ function FriendSearch({ concertId, exclude, onInvited, onClose }: {
               </button>
             </li>
           ))}
-          {shown.length === 0 && (
+          {typingEmail && (
+            <li className="friend-request-row">
+              <span className="person-sub">{byEmail ? 'We’ll email them this show. It’ll be waiting when they join.' : 'Keep typing their email address…'}</span>
+              {byEmail && (
+                <button type="button" className="glass glass-primary friend-invite" onClick={emailInvite} disabled={sending !== null}>
+                  {sending === '@email' ? 'Sending…' : 'Email invite'}
+                </button>
+              )}
+            </li>
+          )}
+          {shown.length === 0 && !typingEmail && (
             <li className="friend-none">
               {friends.friends.length === 0
-                ? 'Only friends can be added to shows, and you haven’t added any yet. Type a friend’s exact username to send them a request.'
+                ? 'Only friends can be added to shows, and you haven’t added any yet. Type a friend’s exact username to send them a request, or their email if they’re not on CrowdNote.'
                 : available.length === 0 && !q
                   ? 'All your friends are already on this show.'
                   : q

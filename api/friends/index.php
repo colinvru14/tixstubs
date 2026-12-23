@@ -1,13 +1,14 @@
 <?php
 /**
- * GET → {"friends": [...], "incoming": [...requests to you], "outgoing": [...requests you sent]}
+ * GET → {"friends": [...], "incoming": [...requests to you], "outgoing": [...requests you sent],
+ *        "emailed": [...invites you emailed that haven't been used: {id, email, created_at, show}]}
  * POST {"username": "..."} → sends a friend request (needs their exact username). If they'd
  *   already asked you, you're friends straight away.
  * DELETE ?username=... → unfriends them (and takes back invites to shows between you).
  */
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/stubs.php';
-require __DIR__ . '/../lib/friends.php';
+require __DIR__ . '/../lib/email-invites.php';
 
 $method = method('GET', 'POST', 'DELETE');
 $userId = require_user();
@@ -31,7 +32,7 @@ if ($method === 'GET') {
     }
     usort($out['incoming'], fn ($a, $b) => $b['id'] <=> $a['id']);
     usort($out['outgoing'], fn ($a, $b) => $b['id'] <=> $a['id']);
-    respond($out);
+    respond($out + ['emailed' => sent_email_invites($userId)]);
 }
 
 if ($method === 'DELETE') {

@@ -202,9 +202,9 @@ function tm_concert_from_words(array $link, ?string $key): array
 
 /**
  * Finds the music artist whose name is the longest run of words at the start of the slug.
- * Returns [attraction or null, number of slug words it covers].
+ * Returns [attraction or null, number of slug words it covers]. $kind can also be 'sports', for teams.
  */
-function tm_find_artist(array $words, string $key): array
+function tm_find_artist(array $words, string $key, string $kind = 'music'): array
 {
     $keywords = [array_slice($words, 0, 2), array_slice($words, 0, 1), array_slice($words, 0, 3)];
     $tried = [];
@@ -215,7 +215,7 @@ function tm_find_artist(array $words, string $key): array
         }
         $tried[$kw] = true;
         $data = tm_get('attractions.json', [
-            'apikey' => $key, 'keyword' => $kw, 'classificationName' => 'music', 'size' => 100,
+            'apikey' => $key, 'keyword' => $kw, 'classificationName' => $kind, 'size' => 100,
         ]);
         $best = null;
         $bestLen = 0;

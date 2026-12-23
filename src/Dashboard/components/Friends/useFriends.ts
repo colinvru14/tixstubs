@@ -11,12 +11,22 @@ export interface FriendRequest extends Person {
   created_at: string;
 }
 
+/** An invite you emailed that hasn't been used yet. */
+export interface EmailInvite {
+  id: number;
+  email: string;
+  created_at: string;
+  /** The artist, if it's for a show. */
+  show: string | null;
+}
+
 export interface FriendsData {
   friends: Friend[];
   /** Requests to you. */
   incoming: FriendRequest[];
   /** Requests you sent that haven't been answered. */
   outgoing: FriendRequest[];
+  emailed: EmailInvite[];
 }
 
 export const loadFriends = () => api.get<FriendsData>('friends/').then(({ data }) => data);
@@ -26,6 +36,16 @@ export const sendFriendRequest = (username: string) =>
   api
     .post<{ message: string; friends: boolean }>('friends/', { username: username.trim().replace(/^@/, '') })
     .then(({ data }) => data);
+
+export const looksLikeEmail = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(text.trim());
+
+/** Emails someone an invite to be friends, or onto one of your shows too. Resolves with the server's message. */
+export const sendEmailInvite = (email: string, concertId?: number) =>
+  api
+    .post<{ message: string }>('email-invite/', { email: email.trim(), ...(concertId ? { concert_id: concertId } : {}) })
+    .then(({ data }) => data);
+
+export const cancelEmailInvite = (id: number) => api.delete('email-invite/', { params: { id } });
 
 /** Matches a friend by the start of their first or last name, full name, or username. */
 export function matchesPerson(person: Person, query: string): boolean {

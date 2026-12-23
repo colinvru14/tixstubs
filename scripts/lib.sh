@@ -40,6 +40,8 @@ socket=$MAMP/tmp/mysql/mysql.sock
 session_dir=$(dirname "$CROWDNOTE_CONFIG")/dev-sessions
 # Profile photos are kept here (outside the repo, like the sessions).
 upload_dir=$(dirname "$CROWDNOTE_CONFIG")/dev-uploads
+# Invites by email are written here instead of being sent.
+mail_dir=$(dirname "$CROWDNOTE_CONFIG")/dev-mail
 # Optional: API keys for setlists and artist photos. Leave blank to skip those features.
 setlistfm_key=
 ticketmaster_key=

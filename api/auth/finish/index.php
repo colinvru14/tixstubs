@@ -43,7 +43,7 @@ if ($who['email_verified'] && user_with_email($who['email']) !== null) {
 // Apple gives the name only the first time, alongside the code rather than in the token
 $fname = $who['fname'] ?: mb_substr($in['fname'] ?? '', 0, 30);
 $lname = $who['lname'] ?: mb_substr($in['lname'] ?? '', 0, 30);
-$_SESSION['oauth_signup'] = ['provider' => $provider, 'sub' => $who['sub'], 'email' => $who['email'], 'fname' => $fname, 'lname' => $lname, 'at' => time()];
+$_SESSION['oauth_signup'] = ['provider' => $provider, 'sub' => $who['sub'], 'email' => $who['email'], 'email_verified' => $who['email_verified'], 'fname' => $fname, 'lname' => $lname, 'at' => time()];
 session_write_close();
 respond(['status' => 'new', 'provider' => $provider, 'profile' => pending_profile($_SESSION['oauth_signup'])]);
 

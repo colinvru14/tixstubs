@@ -255,3 +255,29 @@ CREATE TABLE IF NOT EXISTS `band_setlists` (
   `checked_at` datetime NOT NULL COMMENT 'UTC',
   PRIMARY KEY (`artist_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: invites by email (see api/lib/email-invites.php).
+CREATE TABLE IF NOT EXISTS `email_invites` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `token_hash` char(64) NOT NULL COMMENT 'sha256 of the secret in the link',
+  `from_user` int NOT NULL,
+  `email` varchar(100) NOT NULL COMMENT 'emptied once the invite is used or taken back',
+  `email_hash` char(64) NOT NULL COMMENT 'sha256 of the address in lower case; empty for a link they send themselves',
+  `stub_id` int DEFAULT NULL COMMENT 'null: just an invite to be friends',
+  `concert_id` int DEFAULT NULL COMMENT 'the inviter''s concert',
+  `to_user` int DEFAULT NULL COMMENT 'who used it',
+  `status` enum('pending','accepted','cancelled') NOT NULL DEFAULT 'pending',
+  `created_at` datetime NOT NULL COMMENT 'UTC; deleted 60 days later',
+  `responded_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `token_hash` (`token_hash`),
+  KEY `from_user` (`from_user`, `status`),
+  KEY `email_hash` (`email_hash`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Addresses that asked for no more invites.
+CREATE TABLE IF NOT EXISTS `email_optouts` (
+  `email_hash` char(64) NOT NULL,
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`email_hash`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
