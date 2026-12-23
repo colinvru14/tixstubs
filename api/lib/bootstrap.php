@@ -197,6 +197,16 @@ function log_in(int $userId): void
     start_session();
     session_regenerate_id(true);
     $_SESSION['user_id'] = $userId;
+    $_SESSION['login_version'] = login_version($userId);
+}
+
+/** Goes up when an account's password changes, which ends the sessions from before. Null if the account is gone. */
+function login_version(int $userId): ?int
+{
+    $stmt = db()->prepare('SELECT login_version FROM users WHERE id = ?');
+    $stmt->execute([$userId]);
+    $version = $stmt->fetchColumn();
+    return $version === false ? null : (int) $version;
 }
 
 /** Returns the logged-in user's id, or answers 401. */
@@ -215,7 +225,7 @@ function require_user(): int
         respond(['status' => 0, 'message' => 'Not logged in'], 401);
     }
     $id = $_SESSION['user_id'] ?? null;
-    if (!is_int($id)) {
+    if (!is_int($id) || login_version($id) !== ($_SESSION['login_version'] ?? 0)) {
         respond(['status' => 0, 'message' => 'Not logged in'], 401);
     }
     session_write_close(); // release the session lock so parallel requests don't queue

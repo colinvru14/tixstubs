@@ -7,6 +7,7 @@ import { Signup } from './Signup';
 import { LegalPage } from './Legal';
 import { AuthCallback } from './SignIn';
 import { InvitePage } from './Invite';
+import { ForgotPassword, ResetPassword } from './PasswordReset';
 import { AuthProvider, GuestOnly, RequireAuth } from './auth';
 
 function App() {
@@ -16,6 +17,8 @@ function App() {
         <Routes>
           <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
           <Route path="/signup" element={<GuestOnly><Signup /></GuestOnly>} />
+          <Route path="/forgot" element={<ForgotPassword />} />
+          <Route path="/reset" element={<ResetPassword />} />
           <Route path="/auth/:provider" element={<AuthCallback />} />
           <Route path="/invite" element={<InvitePage />} />
           <Route path="/terms" element={<LegalPage doc="terms" />} />

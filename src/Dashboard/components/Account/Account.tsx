@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCamera, faKey, faLock, faTrashCan, faUser, faAt } from '@fortawesome/free-solid-svg-icons';
 import { FaApple } from 'react-icons/fa';
@@ -272,7 +273,7 @@ function PasswordForm() {
   return (
     <section className="account-panel">
       <h2 className="account-panel-title"><FontAwesomeIcon icon={faKey} /> Change password</h2>
-      <p className="account-panel-sub">At least 8 characters.</p>
+      <p className="account-panel-sub">At least 8 characters. Your other devices will be logged out. <Link to="/forgot">Forgot your current one?</Link></p>
       <form className="account-form" onSubmit={submit}>
         <AuthField id="account-current" type="password" icon={faLock} label="Current password" placeholder="Current password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
         <div className="account-row">

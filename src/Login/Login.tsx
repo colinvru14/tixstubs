@@ -34,8 +34,8 @@ export function Login() {
         setError('That username and password don’t match.');
         setBusy(false);
       })
-      .catch(() => {
-        setError('Something went wrong on our end. Please try again in a moment.');
+      .catch((e) => {
+        setError(e.response?.status === 429 ? e.response.data.message : 'Something went wrong on our end. Please try again in a moment.');
         setBusy(false);
       });
   };
@@ -61,6 +61,7 @@ export function Login() {
           id="password" icon={faLock} label="Password" type="password" placeholder="Password" autoComplete="current-password"
           value={password} onChange={(e) => setPassword(e.target.value)} required
         />
+        <Link to="/forgot" state={{ who: username }} className="auth-forgot">Forgot your password?</Link>
         {error && <p className="auth-error" role="alert">{error}</p>}
         <button type="submit" className="glass glass-primary auth-submit" disabled={busy}>
           {busy ? 'Logging in…' : 'Log in'}

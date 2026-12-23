@@ -309,3 +309,31 @@ SET @step := (SELECT IF(COUNT(*) = 0,
 PREPARE step FROM @step;
 EXECUTE step;
 DEALLOCATE PREPARE step;
+
+-- 2026-12: resetting a forgotten password.
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE users ADD COLUMN login_version int NOT NULL DEFAULT 0',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'login_version');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+CREATE TABLE IF NOT EXISTS `password_resets` (
+  `token_hash` char(64) NOT NULL COMMENT 'sha256 of the secret in the link',
+  `user_id` int NOT NULL,
+  `created_at` datetime NOT NULL COMMENT 'UTC; works for an hour',
+  PRIMARY KEY (`token_hash`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Recent tries at logging in and asking for resets, to limit them (see api/lib/limits.php). Kept for a day.
+CREATE TABLE IF NOT EXISTS `attempts` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `attempt_key` char(64) NOT NULL COMMENT 'keyed hash of what was tried and by whom',
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`id`),
+  KEY `attempt_key` (`attempt_key`, `created_at`),
+  KEY `created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

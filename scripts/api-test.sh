@@ -31,6 +31,7 @@ U=tester$RANDOM; V=other$RANDOM; W=tester$RANDOM$RANDOM
 delete_test_accounts() {
   local test_users="SELECT id FROM users WHERE username REGEXP '^(tester|other)[0-9]+\$'"
   mysql_cli "$DB_NAME" -e "
+    DELETE FROM password_resets WHERE user_id IN ($test_users) OR user_id NOT IN (SELECT id FROM users);
     DELETE FROM stub_comments WHERE user_id IN ($test_users);
     DELETE FROM stub_media WHERE user_id IN ($test_users);
     DELETE FROM rating_comments WHERE user_id IN ($test_users) OR concert_id IN (SELECT id FROM concerts WHERE user_id IN ($test_users));
@@ -515,6 +516,55 @@ t "password: changed"               'Password changed' a POST account/password/ 
 t "password: still logged in"       "\"username\":\"$U\"" a GET me/
 t "password: old one refused"       'Incorrect username or password' z POST login/ "{\"username\":\"$U\",\"password\":\"p@ss word!\"}"
 t "password: new one works"         '"status":1' z POST login/ "{\"username\":\"$U\",\"password\":\"new-pass-123\"}"
+
+# Forgotten passwords: the emailed link, what it says to strangers, and what a new password does to other sessions
+RMAIL="reset$RANDOM@example.com"; DBQ() { mysql_cli "$DB_NAME" -N -e "$1"; }
+OLDMAIL=$(DBQ "SELECT email FROM users WHERE username = '$U'")
+DBQ "UPDATE users SET email = '$RMAIL' WHERE username = '$U'"
+mails_to() { grep -l "^To: $1" "$D"/mail/*.txt 2>/dev/null | wc -l | tr -d ' '; }
+newest_token() { grep -h -o "reset#[0-9a-f]\{64\}" $(grep -l "^To: $1" "$D"/mail/*.txt | xargs ls -t) /dev/null | head -1 | cut -d'#' -f2; }
+OKMSG='If that matches an account'
+t "reset: nothing typed"            ' 422' z POST password-reset/ '{"who":""}'
+t "reset: unknown looks the same"   "$OKMSG" z POST password-reset/ '{"who":"nobody000"}'
+check "reset: unknown gets no email" '0' "$(DBQ "SELECT COUNT(*) FROM password_resets")"
+t "reset: by username"              "$OKMSG" z POST password-reset/ "{\"who\":\"@$U\"}"
+check "reset: emailed"              '1' "$(mails_to "$RMAIL")"
+T1=$(newest_token "$RMAIL")
+check "reset: only the hash is kept" '0' "$(DBQ "SELECT COUNT(*) FROM password_resets WHERE token_hash = '$T1'")"
+t "reset: link says whose"          "\"username\":\"$U\"" z POST password-reset/check/ "{\"token\":\"$T1\"}"
+t "reset: made-up link"             ' 410' z POST password-reset/check/ "{\"token\":\"$(printf 'a%.0s' $(seq 64))\"}"
+t "reset: not a link"               ' 410' z POST password-reset/finish/ '{"token":"x","password":"long-enough-1"}'
+t "reset: too short"                'at least 8' z POST password-reset/finish/ "{\"token\":\"$T1\",\"password\":\"short\"}"
+t "reset: old password still works" '"status":1' y POST login/ "{\"username\":\"$U\",\"password\":\"new-pass-123\"}"
+t "reset: finished"                 'Password changed' x POST password-reset/finish/ "{\"token\":\"$T1\",\"password\":\"reset-pass-1\"}"
+t "reset: logged in by it"          "\"username\":\"$U\"" x GET me/
+t "reset: other sessions ended"     ' 401' a GET me/
+t "reset: and this one"             ' 401' y GET concerts/
+t "reset: only once"                ' 410' z POST password-reset/finish/ "{\"token\":\"$T1\",\"password\":\"again-pass-1\"}"
+t "reset: old one refused"          'Incorrect username or password' z POST login/ "{\"username\":\"$U\",\"password\":\"new-pass-123\"}"
+check "reset: told by email"        '1' "$(grep -l "password was changed" $(grep -l "^To: $RMAIL" "$D"/mail/*.txt) | wc -l | tr -d ' ')"
+t "reset: by email, any case"       "$OKMSG" z POST password-reset/ "{\"who\":\"$(echo "$RMAIL" | tr a-z A-Z)\"}"
+DBQ "UPDATE password_resets SET created_at = created_at - INTERVAL 61 MINUTE"
+check "reset: too old"              ' 410' "$(req z POST password-reset/check/ "{\"token\":\"$(newest_token "$RMAIL")\"}")"
+t "reset: third in an hour"         "$OKMSG" z POST password-reset/ "{\"who\":\"$U\"}"
+t "reset: fourth looks the same"    "$OKMSG" z POST password-reset/ "{\"who\":\"$U\"}"
+check "reset: but isn't sent"       '3' "$(grep -l "Subject: Reset" $(grep -l "^To: $RMAIL" "$D"/mail/*.txt) | wc -l | tr -d ' ')"
+DBQ "DELETE FROM attempts; UPDATE users SET password = '' WHERE username = '$U'"
+t "reset: Google/Apple account"     "$OKMSG" z POST password-reset/ "{\"who\":\"$U\"}"
+check "reset: is told how to log in" '1' "$(grep -l "Subject: How to log in" $(grep -l "^To: $RMAIL" "$D"/mail/*.txt) | wc -l | tr -d ' ')"
+for i in $(seq 9); do req z POST password-reset/ '{"who":"nobody000"}' >/dev/null & done; wait $(jobs -p | tail -9)
+t "reset: one place asking a lot"   ' 429' z POST password-reset/ '{"who":"nobody000"}'
+DBQ "UPDATE users SET password = '$("$PHP" -r 'echo password_hash("new-pass-123", PASSWORD_DEFAULT);')', email = '$OLDMAIL' WHERE username = '$U'; DELETE FROM attempts"
+
+# Guessing a password: ten wrong ones, then a wait, for that username only
+for i in $(seq 10); do req g$i POST login/ "{\"username\":\"$U\",\"password\":\"guess-$i\"}" >/dev/null & done; wait $(jobs -p | tail -10)
+t "limit: eleventh refused"         ' 429' z POST login/ "{\"username\":\"$U\",\"password\":\"guess-11\"}"
+t "limit: even the right one"       ' 429' z POST login/ "{\"username\":\"$U\",\"password\":\"new-pass-123\"}"
+t "limit: other people can log in"  'Incorrect username' z POST login/ '{"username":"nobody000","password":"whatever1"}'
+DBQ "UPDATE attempts SET created_at = created_at - INTERVAL 16 MINUTE"
+t "limit: over after 15 minutes"    '"status":1' a POST login/ "{\"username\":\"$U\",\"password\":\"new-pass-123\"}"
+check "limit: no names or addresses" '0' "$(DBQ "SELECT COUNT(*) FROM attempts WHERE attempt_key NOT REGEXP '^[0-9a-f]{64}\$'")"
+DBQ "DELETE FROM attempts"
 
 # Photos and videos on a stub: chunked uploads, who sees what, removing, and cleaning up
 fsize() { wc -c < "$1" | tr -d ' '; }
