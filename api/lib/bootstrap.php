@@ -251,7 +251,7 @@ function valid_url_or_empty(string $value): bool
 }
 
 /** GETs a JSON document from a third-party API. Returns null on any failure. */
-function fetch_json(string $url, array $headers = []): ?array
+function fetch_json(string $url, array $headers = [], ?int &$code = null): ?array
 {
     $ch = curl_init($url);
     curl_setopt_array($ch, [

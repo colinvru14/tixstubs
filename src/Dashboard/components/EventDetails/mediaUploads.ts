@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../../api';
 import { Person } from '../People';
+import { StubRef, stubParams } from './stubRef';
 
 export interface MediaItem {
   id: number;
@@ -27,7 +28,7 @@ export interface MediaLimits {
 /** A file on its way up, shown as a tile with its progress until it's ready. */
 export interface Upload {
   key: string;
-  concertId: number;
+  stub: StubRef;
   name: string;
   kind: 'photo' | 'video';
   preview: string | null; // an object URL, for photos
@@ -48,7 +49,7 @@ const errorText = (e: unknown, fallback: string) =>
  */
 let uploads: Upload[] = [];
 const listeners = new Set<() => void>();
-const doneListeners = new Set<(concertId: number, item: MediaItem) => void>();
+const doneListeners = new Set<(stub: StubRef, item: MediaItem) => void>();
 let running = false;
 const files = new Map<string, File>();
 
@@ -95,8 +96,8 @@ function videoSeconds(file: File): Promise<number | null> {
   });
 }
 
-/** Queues files for a concert. Ones that are too big or long get a failed tile saying so. */
-export async function addUploads(concertId: number, chosen: File[], limit: MediaLimits) {
+/** Queues files for a concert or festival. Ones that are too big or long get a failed tile saying so. */
+export async function addUploads(stub: StubRef, chosen: File[], limit: MediaLimits) {
   for (const file of chosen) {
     const kind = file.type.startsWith('video/') || /\.(mov|mp4|m4v|webm)$/i.test(file.name) ? 'video' : 'photo';
     const key = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -112,7 +113,7 @@ export async function addUploads(concertId: number, chosen: File[], limit: Media
       ...uploads,
       {
         key,
-        concertId,
+        stub,
         name: file.name,
         kind,
         preview: kind === 'photo' && !error ? URL.createObjectURL(file) : null,
@@ -147,7 +148,7 @@ async function run() {
 async function send(upload: Upload, file: File) {
   try {
     set(upload.key, { state: 'sending' });
-    const { data } = await api.post<{ id: number; chunk: number }>('stub-media/', { kind: upload.kind, size: file.size }, { params: { id: upload.concertId } });
+    const { data } = await api.post<{ id: number; chunk: number }>('stub-media/', { kind: upload.kind, size: file.size }, { params: stubParams(upload.stub) });
     let offset = 0;
     let tries = 0;
     while (offset < file.size) {
@@ -176,7 +177,7 @@ async function send(upload: Upload, file: File) {
     }
     set(upload.key, { state: 'processing' });
     const { data: done } = await api.post<{ item: MediaItem }>('stub-media/finish/', {}, { params: { media: data.id } });
-    doneListeners.forEach((l) => l(upload.concertId, done.item));
+    doneListeners.forEach((l) => l(upload.stub, done.item));
     remove(upload.key);
   } catch (e) {
     set(upload.key, { state: 'failed', error: errorText(e, 'The upload didn’t go through. Please try again.') });
@@ -184,8 +185,8 @@ async function send(upload: Upload, file: File) {
   }
 }
 
-/** The uploads for one concert, kept up to date. */
-export function useUploads(concertId: number): Upload[] {
+/** The uploads for one concert or festival, kept up to date. */
+export function useUploads(stub: StubRef): Upload[] {
   const [, rerender] = useState(0);
   useEffect(() => {
     const listener = () => rerender((n) => n + 1);
@@ -194,11 +195,11 @@ export function useUploads(concertId: number): Upload[] {
       listeners.delete(listener);
     };
   }, []);
-  return uploads.filter((u) => u.concertId === concertId);
+  return uploads.filter((u) => u.stub === stub);
 }
 
-/** Calls back when an upload for any concert finishes. */
-export function useUploadDone(callback: (concertId: number, item: MediaItem) => void) {
+/** Calls back when an upload anywhere finishes. */
+export function useUploadDone(callback: (stub: StubRef, item: MediaItem) => void) {
   useEffect(() => {
     doneListeners.add(callback);
     return () => {

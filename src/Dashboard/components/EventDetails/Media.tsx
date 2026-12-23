@@ -8,6 +8,7 @@ import { api } from '../../../api';
 import { Avatar, fullName, timeAgo } from '../People';
 import { SheetEmpty, SheetSection } from './EventSheet';
 import { MediaItem, MediaLimits, Upload, addUploads, dismissUpload, mediaUrl, useUploadDone, useUploads } from './mediaUploads';
+import { StubRef, isFestivalRef, stubParams } from './stubRef';
 import './css/Media.css';
 
 interface MediaData {
@@ -26,23 +27,23 @@ const clock = (seconds: number | null) => {
  * Photos and videos from the show, shared by everyone on its stub: you see everyone's and add your
  * own. Refreshed every 20 seconds while the pop-up is open, so friends' uploads turn up.
  */
-export function MediaSection({ concertId, onShared }: { concertId: number; onShared: () => void }) {
+export function MediaSection({ stub, onShared }: { stub: StubRef; onShared: () => void }) {
   const [data, setData] = useState<MediaData | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<number | null>(null); // index into the ready items
   const input = useRef<HTMLInputElement>(null);
-  const uploads = useUploads(concertId);
+  const uploads = useUploads(stub);
 
   const reload = useCallback(
     () =>
       api
-        .get<MediaData>('stub-media/', { params: { id: concertId } })
+        .get<MediaData>('stub-media/', { params: stubParams(stub) })
         .then(({ data }) => {
           setData(data);
           setFailed(false);
         })
         .catch(() => setFailed(true)),
-    [concertId],
+    [stub],
   );
 
   useEffect(() => {
@@ -53,12 +54,12 @@ export function MediaSection({ concertId, onShared }: { concertId: number; onSha
 
   useUploadDone(
     useCallback(
-      (id: number, item: MediaItem) => {
-        if (id !== concertId) return;
+      (from: StubRef, item: MediaItem) => {
+        if (from !== stub) return;
         setData((d) => (d ? { ...d, items: [...d.items.filter((i) => i.id !== item.id), item] } : d));
-        onShared(); // the first one shares the concert, so the stub may be new
+        onShared(); // the first one shares it, so the stub may be new
       },
-      [concertId, onShared],
+      [stub, onShared],
     ),
   );
 
@@ -70,7 +71,7 @@ export function MediaSection({ concertId, onShared }: { concertId: number; onSha
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const chosen = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (chosen.length && data) addUploads(concertId, chosen, data.limits);
+    if (chosen.length && data) addUploads(stub, chosen, data.limits);
   };
 
   const removeItem = (item: MediaItem) =>
@@ -94,8 +95,8 @@ export function MediaSection({ concertId, onShared }: { concertId: number; onSha
             <button type="button" className="media-empty" onClick={() => input.current?.click()} disabled={!data.available}>
               <span className="media-empty-icon" aria-hidden="true"><FontAwesomeIcon icon={faCamera} /></span>
               <span>
-                <strong>Add photos and videos from the show</strong>
-                Everyone on this show sees them, and friends you add later too. Videos up to 2 minutes.
+                <strong>Add photos and videos from the {isFestivalRef(stub) ? 'festival' : 'show'}</strong>
+                Everyone on this {isFestivalRef(stub) ? 'festival' : 'show'} sees them, and friends you add later too. Videos up to 2 minutes.
               </span>
             </button>
           ) : (

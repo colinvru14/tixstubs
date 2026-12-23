@@ -7,6 +7,8 @@ export interface Invite {
   from: Person;
   created_at: string;
   concert: { artist: string; shared_with: string; date: string; location: string; cover_img: string };
+  /** For a festival (concert then has its name as the artist): its last day, and the artists the person who added you saw. */
+  festival?: { end_date: string; saw: { id: number; artist: string; date: string }[] };
   /** Everyone on the stub now. */
   members: Person[];
   /** You already have this show: accepting links your copy instead of adding another. */

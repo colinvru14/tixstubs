@@ -1,6 +1,6 @@
 <?php
 /**
- * POST {"email": "..."[, "concert_id": <yours>]} → emails someone an invite: to be friends, or (with
+ * POST {"email": "..."[, "concert_id": <yours> or "festival_id": <yours>]} → emails someone an invite: to be friends, or (with
  *   concert_id) onto that concert's stub too. See lib/email-invites.php. The answer is the same whether or
  *   not the address has an account.
  * DELETE ?id=<invite you sent> → takes it back; its link stops working.
@@ -24,10 +24,8 @@ $email = $in['email'] ?? '';
 if (strlen($email) > 100 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
     respond(['status' => 0, 'message' => 'That doesn’t look like an email address.'], 422);
 }
-$concert = null;
-if (isset($in['concert_id'])) {
-    $concert = my_concert((int) $in['concert_id'], $userId);
-}
+$concert = my_event_in($in, $userId);
+$concertId = $concert && !isset($concert['kind']) ? $concert['id'] : null;
 if (!mail_ready()) {
     respond(['status' => 0, 'message' => 'Email invites aren’t set up yet.'], 503);
 }
@@ -65,7 +63,7 @@ if ($concert) {
 }
 $token = bin2hex(random_bytes(32));
 db()->prepare('INSERT INTO email_invites (token_hash, from_user, email, email_hash, stub_id, concert_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    ->execute([hash('sha256', $token), $userId, $email, $hash, $stubId, $concert['id'] ?? null, utc_now()]);
+    ->execute([hash('sha256', $token), $userId, $email, $hash, $stubId, $concertId, utc_now()]);
 $id = (int) db()->lastInsertId();
 if (!send_invite_email($email, $me['fname'], $me['lname'], $concert, $token)) {
     db()->prepare('DELETE FROM email_invites WHERE id = ?')->execute([$id]);

@@ -80,9 +80,9 @@ function delete_account(int $userId): void
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $stmt = $pdo->prepare('SELECT id, stub_id FROM concerts WHERE user_id = ?');
-        $stmt->execute([$userId]);
-        $concerts = $stmt->fetchAll();
+        $stmt = $pdo->prepare('SELECT stub_id FROM concerts WHERE user_id = ? UNION SELECT stub_id FROM festivals WHERE user_id = ?');
+        $stmt->execute([$userId, $userId]);
+        $stubs = $stmt->fetchAll(PDO::FETCH_COLUMN);
         $run = fn (string $sql, array $args) => $pdo->prepare($sql)->execute($args);
         $run('DELETE FROM stub_comments WHERE user_id = ?', [$userId]);
         media_delete_where('user_id = ?', [$userId]);
@@ -91,10 +91,11 @@ function delete_account(int $userId): void
         $run('DELETE FROM email_invites WHERE from_user = ? OR to_user = ?', [$userId, $userId]);
         $run('DELETE FROM friendships WHERE from_user = ? OR to_user = ?', [$userId, $userId]);
         $run('DELETE FROM concerts WHERE user_id = ?', [$userId]);
-        foreach (array_unique(array_filter(array_map(fn ($c) => (int) $c['stub_id'], $concerts))) as $stubId) {
-            tidy_stub($stubId);
+        $run('DELETE FROM festivals WHERE user_id = ?', [$userId]);
+        foreach (array_filter($stubs) as $stubId) {
+            tidy_stub((int) $stubId);
         }
-        foreach (['festivals', 'spotify_artists', 'spotify_links', 'user_areas', 'discover_cache', 'user_identities'] as $table) {
+        foreach (['spotify_artists', 'spotify_links', 'user_areas', 'discover_cache', 'user_identities'] as $table) {
             $run("DELETE FROM $table WHERE user_id = ?", [$userId]);
         }
         $run('DELETE FROM users WHERE id = ?', [$userId]);

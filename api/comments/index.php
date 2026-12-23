@@ -1,6 +1,6 @@
 <?php
 /**
- * POST ?id=<your concert id> {"body": "..."} → comments on the concert's stub (everyone on it sees it).
+ * POST ?id=<your concert id> (or ?festival=<your festival id>) {"body": "..."} → comments on the concert's stub (everyone on it sees it).
  * DELETE ?id=<comment id> → deletes a comment of yours.
  */
 require __DIR__ . '/../lib/bootstrap.php';
@@ -8,9 +8,9 @@ require __DIR__ . '/../lib/stubs.php';
 
 $method = method('POST', 'DELETE');
 $userId = require_user();
-$id = query_id();
 
 if ($method === 'DELETE') {
+    $id = query_id();
     $stmt = db()->prepare('DELETE FROM stub_comments WHERE id = ? AND user_id = ?');
     $stmt->execute([$id, $userId]);
     $stmt->rowCount()
@@ -18,7 +18,7 @@ if ($method === 'DELETE') {
         : respond(['status' => 0, 'message' => 'Comment not found'], 404);
 }
 
-$concert = my_concert($id, $userId);
+$concert = my_event($userId);
 if ($concert['stub_id'] === null) {
     respond(['status' => 0, 'message' => 'Add the friends you went with first, then you can talk about it here.'], 422);
 }

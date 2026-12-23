@@ -47,7 +47,7 @@ delete_test_accounts() {
     DELETE FROM discover_cache WHERE user_id IN ($test_users);
     DELETE FROM band_setlists WHERE artist_key LIKE 'zzband%';
     DELETE FROM users WHERE id IN (SELECT id FROM ($test_users) AS t);
-    DELETE s FROM stubs s LEFT JOIN concerts c ON c.stub_id = s.id WHERE c.id IS NULL;
+    DELETE s FROM stubs s LEFT JOIN concerts c ON c.stub_id = s.id LEFT JOIN festivals f ON f.stub_id = s.id WHERE c.id IS NULL AND f.id IS NULL;
     DELETE m FROM stub_comments m LEFT JOIN stubs s ON s.id = m.stub_id WHERE s.id IS NULL;
     DELETE m FROM stub_media m LEFT JOIN stubs s ON s.id = m.stub_id WHERE s.id IS NULL;
     DELETE i FROM stub_invites i LEFT JOIN stubs s ON s.id = i.stub_id WHERE s.id IS NULL;
@@ -630,6 +630,126 @@ check "setlist: kept"              '1' "$(mysql_cli "$DB_NAME" -N -e "SELECT COU
 t "setlist: unknown band"          '{"setlist":null}' a GET "band/setlist/?name=ZZBand+Nobody"
 t "setlist: one show, no tape"     '{"songs":[{"name":"Opener"' a GET "setlist/?artist=ZZBand&date=2024-05-01"
 t "search: from setlist.fm"        '"name":"zzband new"' a GET "bands/?q=zzband+new"
+
+# Who played at a festival, and which of them you saw.
+fest() { req a POST festivals/ "{\"festival\":\"ZZ Fest\",\"start_date\":\"2024-08-02\",\"end_date\":\"2024-08-04\",\"location\":\"$1\"}" | sed -E 's/.*"id":([0-9]+).*/\1/'; }
+mysql_cli "$DB_NAME" -e "DELETE FROM festival_lineups WHERE payload LIKE '%ZZ %' OR payload = '[]'"
+ZF=$(fest "Zz Park, Zzcity")
+R=$(req a GET "festival/lineup/?id=$ZF&date=2024-08-02")
+check "lineup: second page too"     '"artist":"ZZ Act 18","stage":"Sc\u00e8ne Verte"' "$R"
+check "lineup: the stage over the site" '"artist":"ZZ Headliner","stage":"Main Stage"' "$R"
+check "lineup: each artist once"    '1' "$(grep -o 'ZZ Headliner' <<< "$R" | wc -l | tr -d ' ')"
+check "lineup: a club is elsewhere" '"artist":"ZZ Club Act","stage":"Zz Club","url":"https:\/\/www.setlist.fm\/setlist\/' "$R"
+check "lineup: only the club"       '1' "$(grep -o '"here":false' <<< "$R" | wc -l | tr -d ' ')"
+check "lineup: no Various Artists"  '0' "$(grep -c 'Various Artists' <<< "$R")"
+t "lineup: not one of its days"     ' 422' a GET "festival/lineup/?id=$ZF&date=2024-08-05"
+t "lineup: not yours"               ' 404' b GET "festival/lineup/?id=$ZF&date=2024-08-02"
+t "lineup: needs login"             ' 401' nobody GET "festival/lineup/?id=$ZF&date=2024-08-02"
+t "lineup: town and state"          '"artist":"ZZ Tennessee"' a GET "festival/lineup/?id=$(fest "Zzchester, TN")&date=2024-08-02"
+t "lineup: no one listed"           '{"artists":[],"available":true}' a GET "festival/lineup/?id=$(fest "Zznowhere")&date=2024-08-02"
+t "lineup: setlist.fm is down"      '{"artists":[],"available":false}' a GET "festival/lineup/?id=$(fest "Zzbroken")&date=2024-08-02"
+FS="festival/sets/?id=$ZF"
+set_id() { grep -o "\"id\":[0-9]*,\"artist\":\"$1\"" <<< "$2" | grep -o '[0-9]*' | head -1; }
+t "festival sets: none yet"         '{"sets":[]}' a GET "$FS"
+HAND=$(req a POST concerts/ '{"artist":"The ZZ Act 2","date":"2024-08-03","location":"By hand"}' | sed -E 's/.*"id":([0-9]+).*/\1/')
+R=$(req a POST "$FS" '{"add":[{"artist":"ZZ Act 1","date":"2024-08-02","stage":"Main Stage","cover_img":"https://example.com/a.jpg"},{"artist":"zz act 1","date":"2024-08-02"},{"artist":"ZZ Act 2","date":"2024-08-03","stage":"Tent"}]}')
+S1=$(set_id "ZZ Act 1" "$R")
+check "festival sets: pick"         "\"id\":$S1,\"artist\":\"ZZ Act 1\",\"date\":\"2024-08-02\",\"stage\":\"Main Stage\",\"cover_img\":\"https:\\/\\/example.com\\/a.jpg\"" "$R"
+check "festival sets: each once"    '2' "$(grep -o '"artist"' <<< "$R" | wc -l | tr -d ' ')"
+check "festival sets: uses your own" "\"id\":$HAND,\"artist\":\"The ZZ Act 2\",\"date\":\"2024-08-03\",\"stage\":\"Tent\"" "$R"
+R=$(req a GET "concert/?id=$S1")
+check "festival sets: a concert"    '"location":"Zz Park, Zzcity"' "$R"
+check "festival sets: says where"   "\"festival_id\":$ZF,\"stage\":\"Main Stage\",\"festival\":\"ZZ Fest\"" "$R"
+t "festival sets: in the list"      "\"id\":$S1,\"artist\":\"ZZ Act 1\"" a GET concerts/
+t "festival sets: rate it"          '"status":1' a POST "rating/?id=$S1" '{"rating":4.5}'
+t "festival sets: rating shown"     '"rating":4.5' a GET "$FS"
+t "festival sets: on the band page" '"average":4.5,"count":1' a GET "band/?name=ZZ+Act+1"
+t "festival sets: adding again"     '"rating":4.5' a POST "$FS" '{"add":[{"artist":"ZZ Act 1","date":"2024-08-02"}]}'
+t "festival sets: bad date"         ' 422' a POST "$FS" '{"add":[{"artist":"X","date":"2024-02-31"}]}'
+t "festival sets: another day"      'one of the festival' a POST "$FS" '{"add":[{"artist":"X","date":"2024-08-09"}]}'
+t "festival sets: no name"          ' 422' a POST "$FS" '{"add":[{"artist":" ","date":"2024-08-02"}]}'
+t "festival sets: bad photo"        'http(s) link' a POST "$FS" '{"add":[{"artist":"X","date":"2024-08-02","cover_img":"javascript:alert(1)"}]}'
+t "festival sets: not a list"       ' 422' a POST "$FS" '{"add":"X"}'
+t "festival sets: not yours"        ' 404' b POST "$FS" "{\"remove\":[$S1]}"
+t "festival sets: only yours seen"  ' 404' b GET "$FS"
+R=$(req a POST "$FS" "{\"remove\":[$CID,$S1]}")
+check "festival sets: remove one"   "{\"sets\":[{\"rating\":null,\"id\":$HAND," "$R"
+t "festival sets: its concert goes" ' 404' a GET "concert/?id=$S1"
+req a DELETE "festival/?id=$ZF" >/dev/null
+t "festival gone: concerts stay"    '"festival_id":null,"stage":"","festival":null' a GET "concert/?id=$HAND"
+# Sharing a festival: friends, comments, photos, and the artists you both saw. (a and b are friends.)
+sid() { sed -E 's/.*"id":([0-9]+).*/\1/' <<< "$1"; }
+UA=$(req a GET me/ | sed -E 's/.*"username":"([^"]+)".*/\1/'); UB=$(req b GET me/ | sed -E 's/.*"username":"([^"]+)".*/\1/')
+mysql_cli "$DB_NAME" -e "DELETE FROM friendships WHERE (from_user = (SELECT id FROM users WHERE username='$UA') AND to_user = (SELECT id FROM users WHERE username='$UB')) OR (from_user = (SELECT id FROM users WHERE username='$UB') AND to_user = (SELECT id FROM users WHERE username='$UA'));
+  INSERT INTO friendships (from_user, to_user, status) SELECT a.id, b.id, 'accepted' FROM users a, users b WHERE a.username='$UA' AND b.username='$UB'"
+SF=$(fest "Zz Park, Zzshare")
+R=$(req a POST "festival/sets/?id=$SF" '{"add":[{"artist":"ZS One","date":"2024-08-02","stage":"Main Stage"},{"artist":"ZS Two","date":"2024-08-03"},{"artist":"ZS Three","date":"2024-08-04"}]}')
+A1=$(set_id "ZS One" "$R"); A2=$(set_id "ZS Two" "$R"); A3=$(set_id "ZS Three" "$R")
+req a POST "rating/?id=$A1" '{"rating":4}' >/dev/null
+t "festival stub: just you"         "\"stub_id\":null,\"members\":[{\"me\":true" a GET "stub/?festival=$SF"
+t "festival stub: what you saw"     "\"saw\":[{\"id\":$A1,\"artist\":\"ZS One\"" a GET "stub/?festival=$SF"
+t "festival stub: not yours"        ' 404' b GET "stub/?festival=$SF"
+t "festival comment: not shared"    ' 422' a POST "comments/?festival=$SF" '{"body":"hi"}'
+t "festival invite: not a friend"   ' 403' a POST "stub-invite/?festival=$SF" '{"username":"demouser"}'
+t "festival invite: not yours"      ' 404' b POST "stub-invite/?festival=$SF" "{\"username\":\"$UA\"}"
+t "festival invite: sent"           ' 201' a POST "stub-invite/?festival=$SF" "{\"username\":\"$UB\"}"
+t "festival invite: once"           ' 409' a POST "stub-invite/?festival=$SF" "{\"username\":\"$UB\"}"
+R=$(req b GET invites/); FI=$(sed -E 's/^\[\{"id":([0-9]+).*/\1/' <<< "$R")
+check "festival invite: what it is" '"concert":{"artist":"ZZ Fest","shared_with":"","date":"2024-08-02"' "$R"
+check "festival invite: who they saw" "\"festival\":{\"end_date\":\"2024-08-04\",\"saw\":[{\"id\":$A1," "$R"
+check "festival invite: don't have it" '"have_it":false' "$R"
+R=$(req b POST "invites/?id=$FI" "{\"action\":\"accept\",\"sets\":[$A1,$A3,$CID]}"); BF=$(sed -E 's/.*"festival_id":([0-9]+).*/\1/' <<< "$R")
+check "festival invite: accepted"   '"linked":false' "$R"
+R=$(req b GET "festival/sets/?id=$BF"); B1=$(set_id "ZS One" "$R")
+check "festival invite: picked two" '2' "$(grep -o '"artist"' <<< "$R" | wc -l | tr -d ' ')"
+check "festival invite: not the other" '0' "$(grep -c 'ZS Two' <<< "$R")"
+t "festival stub: both on it"       "\"username\":\"$UB\"" a GET "stub/?festival=$SF"
+t "festival list: friends"          "\"friends\":[{\"username\":\"$UA\"" b GET festivals/
+t "festival: an artist you both saw" '"rating":4,' b GET "stub/?id=$B1"
+t "festival: one only they saw"     "\"stub_id\":null" a GET "stub/?id=$A2"
+R=$(req b POST "festival/sets/?id=$BF" '{"add":[{"artist":"zs two","date":"2024-08-03"}]}')
+t "festival: shared once picked"    "\"username\":\"$UB\"" a GET "stub/?id=$A2"
+t "festival comment"                ' 201' b POST "comments/?festival=$BF" '{"body":"What a weekend"}'
+t "festival comment: seen"          'What a weekend' a GET "stub/?festival=$SF"
+t "festival media: list"            '"items":[]' b GET "stub-media/?festival=$BF"
+t "festival media: not yours"       ' 404' b GET "stub-media/?festival=$SF"
+/Applications/MAMP/bin/php/php8.2.0/bin/php -r '$i=imagecreatetruecolor(40,30);imagejpeg($i,$argv[1]);' "$D/fest.jpg"; FB=$(stat -f %z "$D/fest.jpg")
+R=$(req a POST "stub-media/?festival=$SF" "{\"kind\":\"photo\",\"size\":$FB}"); FM=$(sid "$R"); check "festival media: start" ' 201' "$R"
+curl -s -b "$D/a" -X PUT -H 'Content-Type: application/octet-stream' --data-binary "@$D/fest.jpg" "$B/stub-media/chunk/?media=$FM&offset=0" >/dev/null
+t "festival media: finish"          '"status":"ready"' a POST "stub-media/finish/?media=$FM" '{}'
+R=$(req b GET "stub-media/?festival=$BF"); FF=$(sed -E 's/.*"file":"([^"]+)".*/\1/' <<< "$R")
+check "festival media: friend sees" "\"id\":$FM," "$R"
+check "festival media: friend opens" '200' "$(curl -s -o /dev/null -w '%{http_code}' -b "$D/b" "$B/media/?f=$FF")"
+check "festival media: others can't" '404' "$(curl -s -o /dev/null -w '%{http_code}' -b "$D/s" "$B/media/?f=$FF")"
+# someone who has it already, as a day ticket with photos of their own, and a show shared with someone else
+SG=$(fest "Zz Park, Zzshare"); R=$(req a POST "festival/sets/?id=$SG" '{"add":[{"artist":"ZS Four","date":"2024-08-02"},{"artist":"ZS Five","date":"2024-08-04"}]}')
+A4=$(set_id "ZS Four" "$R"); A5=$(set_id "ZS Five" "$R")
+req b DELETE "festival/?id=$BF" >/dev/null
+t "festival left: photos stay"      "\"id\":$FM," a GET "stub-media/?festival=$SF"
+t "festival left: can't see them"   ' 404' b GET "stub-media/?festival=$BF"
+DAY=$(req b POST festivals/ '{"festival":"Zz Fest 2024","start_date":"2024-08-02","end_date":"2024-08-02","location":"Elsewhere"}'); DAY=$(sid "$DAY")
+req b POST "stub-media/?festival=$DAY" '{"kind":"photo","size":100}' >/dev/null
+R=$(req b POST "festival/sets/?id=$DAY" '{"add":[{"artist":"ZS Four","date":"2024-08-02"}]}'); B4=$(set_id "ZS Four" "$R")
+mysql_cli "$DB_NAME" -e "INSERT INTO stubs (created_by) SELECT id FROM users WHERE username='$UB'; SET @s = LAST_INSERT_ID(); UPDATE concerts SET stub_id = @s WHERE id = $B4; INSERT INTO concerts (artist, date, location, cover_img, stub_id, user_id) SELECT 'ZS Four', '2024-08-02', '', '', @s, id FROM users WHERE username = '$V'  LIMIT 1"
+mysql_cli "$DB_NAME" -e "UPDATE concerts SET user_id = (SELECT id FROM (SELECT id FROM users WHERE username REGEXP '^(tester|other)[0-9]+\$' AND username NOT IN ('$UA','$UB') LIMIT 1) x) WHERE artist = 'ZS Four' AND location = '' AND id <> $B4"
+req a POST "stub-invite/?festival=$SG" "{\"username\":\"$UB\"}" >/dev/null
+R=$(req b GET invites/); FI=$(sed -E 's/^\[\{"id":([0-9]+).*/\1/' <<< "$R"); check "festival invite: have it" '"have_it":true' "$R"
+t "festival invite: same artists"   "\"festival_id\":$DAY,\"linked\":true" b POST "invites/?id=$FI" '{"action":"accept","sets":"all"}'
+t "festival: day ticket stretched"  '"start_date":"2024-08-02","end_date":"2024-08-04"' b GET "festival/?id=$DAY"
+check "festival: all their artists" '2' "$(req b GET "festival/sets/?id=$DAY" | grep -o '"artist"' | wc -l | tr -d ' ')"
+t "festival: shared with others, left alone" '"stub_id":null' a GET "stub/?id=$A4"
+t "festival: the other one shared"  "\"username\":\"$UB\"" a GET "stub/?id=$A5"
+R=$(req b POST email-invite/ "{\"email\":\"fest.friend@example.com\",\"festival_id\":$DAY}"); check "festival email invite" ' 201' "$R"
+M=$(ls -t "$D"/mail/*.txt | head -1); check "festival email: dates" 'August 2 to August 4, 2024' "$(cat "$M")"
+TK=$(grep -o 'invite#[0-9a-f]*' "$M" | head -1 | cut -d'#' -f2)
+t "festival email: its page"        '"artist":"Zz Fest 2024","shared_with":"","date":"2024-08-02","end_date":"2024-08-04"' nobody POST email-invite/open/ "{\"token\":\"$TK\"}"
+t "festival email: listed"          'fest.friend@example.com' b GET "stub/?festival=$DAY"
+t "festival email: accept"          '"show":true' a POST email-invite/accept/ "{\"token\":\"$TK\"}"
+t "festival link"                   ' 201' a POST invite-link/ "{\"festival_id\":$SG}"
+ST=$(mysql_cli "$DB_NAME" -N -e "SELECT stub_id FROM festivals WHERE id = $SG")
+req b DELETE "festival/?id=$DAY" >/dev/null; req a DELETE "festival/?id=$SG" >/dev/null; req a DELETE "festival/?id=$SF" >/dev/null
+check "festival gone: stub too"     '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT (SELECT COUNT(*) FROM stubs WHERE id = $ST) + (SELECT COUNT(*) FROM stub_media WHERE stub_id = $ST)")"
+mysql_cli "$DB_NAME" -e "DELETE FROM festival_lineups WHERE payload LIKE '%ZZ %' OR payload = '[]'"
 t "rename: moves to its new band"  'Concert updated' s POST "concert/?id=$BC1" '{"artist":"ZZBand Renamed","date":"2024-05-02"}'
 t "rename: page follows"           '"average":4,"count":1' a GET "band/?name=zzband+renamed"
 t "rating cleared: song too"       '"favourite_song":""' a POST "rating/?id=$BA" '{"rating":null}'

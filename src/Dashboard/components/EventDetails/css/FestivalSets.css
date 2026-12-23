@@ -1,0 +1,280 @@
+/* The artists you saw at a festival, and the line-up to pick them from */
+.lineup-group + .lineup-group {
+  margin-top: 16px;
+}
+
+.lineup-group h4 {
+  margin: 0 4px 8px;
+  color: #8f96b8;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.lineup-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lineup-chip,
+.lineup-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 38px;
+  padding: 7px 14px;
+  border: 1px solid rgba(164, 188, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(164, 188, 255, 0.07);
+  color: #dfe5ff;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lineup-chip:hover,
+.lineup-day:hover {
+  background: rgba(164, 188, 255, 0.15);
+}
+
+.lineup-chip.on,
+.lineup-day.on {
+  border-color: transparent;
+  background: #5b6fe0;
+  color: #fff;
+}
+
+.lineup-chip svg {
+  font-size: 0.75em;
+}
+
+.lineup-chip:focus-visible,
+.lineup-day:focus-visible,
+.lineup-more:focus-visible {
+  outline: 2px solid #a8b8ff;
+  outline-offset: 2px;
+}
+
+.lineup-days {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lineup-day {
+  flex: none;
+}
+
+.lineup-day span {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.lineup-search {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.lineup-search .glass-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.lineup-search button,
+.lineup-open,
+.lineup-actions button {
+  padding: 11px 18px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.lineup-list {
+  padding: 2px 0 8px;
+}
+
+.lineup-list + .lineup-group {
+  margin-top: 14px;
+}
+
+.lineup-note,
+.lineup-error {
+  margin: 4px 4px 14px;
+  color: #a3aacb;
+  font-size: 0.88rem;
+}
+
+.lineup-error {
+  color: #ffb4b4;
+}
+
+.lineup-note button,
+.lineup-more {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #a8b8ff;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.lineup-more {
+  margin: 16px 4px 4px;
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+/* stays in view while the line-up scrolls */
+.lineup-actions {
+  position: sticky;
+  bottom: -26px; /* down over .sheet-body's padding */
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 14px 0 16px;
+  background: linear-gradient(transparent, #13162b 14px);
+}
+
+.lineup-loading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lineup-loading span {
+  width: 110px;
+  height: 38px;
+  border-radius: 999px;
+  background: rgba(164, 188, 255, 0.1);
+  animation: lineup-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.lineup-loading span:nth-child(even) {
+  width: 150px;
+}
+
+@keyframes lineup-pulse {
+  to { opacity: 0.4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lineup-loading span { animation: none; }
+}
+
+.lineup-actions p {
+  flex: 1 1 100%;
+  margin: 0;
+  color: #ffd9d9;
+  font-size: 0.88rem;
+}
+
+/* the concert stubs, on the festival */
+.lineup-stubs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lineup-stub {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 14px 8px 8px;
+  border: 1px solid rgba(164, 188, 255, 0.12);
+  border-radius: 16px;
+  background: rgba(164, 188, 255, 0.06);
+  color: #dfe5ff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lineup-stub:hover {
+  background: rgba(164, 188, 255, 0.13);
+}
+
+.lineup-stub:focus-visible {
+  outline: 2px solid #a8b8ff;
+  outline-offset: 2px;
+}
+
+.lineup-photo {
+  flex: none;
+  width: 72px;
+  height: 46px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2b3270, #5b6fe0);
+}
+
+.lineup-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lineup-stub-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lineup-stub-text span {
+  color: #8f96b8;
+  font-size: 0.8rem;
+}
+
+.lineup-stub .stars {
+  flex: none;
+  font-size: 0.8rem;
+}
+
+.lineup-rate {
+  color: #a8b8ff;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.lineup-stub > svg {
+  flex: none;
+  color: #6f7699;
+  font-size: 0.75rem;
+}
+
+.lineup-group + .lineup-open {
+  margin-top: 14px;
+}
+
+/* the same artists as a friend */
+.lineup-same {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.lineup-same .lineup-chip {
+  padding-left: 8px;
+  border-color: rgba(164, 188, 255, 0.45);
+}

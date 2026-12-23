@@ -6,7 +6,7 @@ import { Footer, NavItem, Navbar } from "../CrowdNote";
 import { AccountPage, AddConcert, AddEventButton, BandPage, BandSearch, Discover, Feed, Festivals, FriendsPage, Home, OpenBandContext, PostPage, bandPath, useFriends, useInvites } from "./components";
 import type { SpotifyResult } from "./components/Discover";
 import { ConcertForm, EventType, FestivalForm } from "./components/AddConcert/components";
-import { EditEventContext, EditTarget } from "./components/EventDetails";
+import { EditEventContext, EditTarget, OpenEventContext, OpenTarget } from "./components/EventDetails";
 import { daysFromToday } from "./components/EventTile";
 import { api } from "../api";
 import { useAuth, useUser } from "../auth";
@@ -89,6 +89,12 @@ export function Dashboard() {
   const startEditing = useCallback((target: EditTarget) => {
     setAdding(null);
     setEditing(target);
+    window.scrollTo(0, 0);
+  }, []);
+  /** From a festival to one of its concerts, or back. */
+  const openEvent = useCallback((target: OpenTarget) => {
+    setReopen(target.id);
+    setCurrentNav(target.kind === "festival" ? "festivals" : (daysFromToday(target.date) ?? -1) >= 0 ? "upcoming" : "home");
     window.scrollTo(0, 0);
   }, []);
   /** Back to the list the event is in (its date may have moved it), with its pop-up open. */
@@ -174,6 +180,7 @@ export function Dashboard() {
   return (
     <OpenBandContext.Provider value={openBandFixed}>
     <EditEventContext.Provider value={startEditing}>
+    <OpenEventContext.Provider value={openEvent}>
       <div className="app-shell">
         <Navbar
           currentNav={currentNav}
@@ -259,6 +266,7 @@ export function Dashboard() {
         <Footer nav={{ current: currentNav, onClick: handleNavItemClick }} username={user.username} />
       </div>
     {finding && <BandSearch onOpen={openBand} onClose={() => setFinding(false)} />}
+    </OpenEventContext.Provider>
     </EditEventContext.Provider>
     </OpenBandContext.Provider>
   );

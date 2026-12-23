@@ -2,11 +2,15 @@
 /**
  * GET → your pending invites: who added you, the concert, who else is on it, and whether you already
  *   have that show (accepting then links your copy instead of adding another).
- * POST ?id=<invite id> {"action": "accept" | "decline"}
+ *   For a festival, concert has its name as the artist and its first day, and there's also
+ *   festival: {end_date, saw: [{id, artist, date, stage, cover_img}]}, the artists the person who added you saw.
+ * POST ?id=<invite id> {"action": "accept" | "decline"[, "sets": "all" | [<id from saw>, ...]]}
+ *   sets, for a festival: the artists you saw too, added to your concerts. Without it you just join.
  */
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/events.php';
 require __DIR__ . '/../lib/stubs.php';
+require __DIR__ . '/../lib/festival-sets.php';
 
 $method = method('GET', 'POST');
 $userId = require_user();
@@ -29,7 +33,7 @@ function my_copy(array $concert, int $userId): ?array
 
 if ($method === 'GET') {
     $stmt = db()->prepare(
-        "SELECT i.id, i.stub_id, i.concert_id, i.created_at, u.username, u.fname, u.lname, u.photo
+        "SELECT i.id, i.stub_id, i.concert_id, i.from_user, i.created_at, u.username, u.fname, u.lname, u.photo
            FROM stub_invites i JOIN users u ON u.id = i.from_user
           WHERE i.to_user = ? AND i.status = 'pending' ORDER BY i.id DESC"
     );
@@ -37,10 +41,12 @@ if ($method === 'GET') {
     $out = [];
     foreach ($stmt->fetchAll() as $invite) {
         $concert = invite_concert($invite);
+        $festival = $concert ? null : stub_festival((int) $invite['stub_id'], (int) $invite['from_user']);
+        $concert ??= $festival;
         if (!$concert) {
             continue; // everyone left the stub
         }
-        $copy = my_copy($concert, $userId);
+        $copy = $festival ? my_festival_copy($festival, $userId) : my_copy($concert, $userId);
         $out[] = [
             'id' => (int) $invite['id'],
             'from' => person($invite),
@@ -48,7 +54,7 @@ if ($method === 'GET') {
             'concert' => array_intersect_key($concert, array_flip(['artist', 'shared_with', 'date', 'location', 'cover_img'])),
             'members' => array_map('person', stub_members((int) $invite['stub_id'])),
             'have_it' => $copy !== null,
-        ];
+        ] + ($festival ? ['festival' => ['end_date' => $festival['end_date'], 'saw' => festival_artists((int) $festival['id'])]] : []);
     }
     respond($out);
 }
@@ -58,7 +64,7 @@ $action = json_body()['action'] ?? '';
 if (!in_array($action, ['accept', 'decline'], true)) {
     respond(['status' => 0, 'message' => 'action must be accept or decline'], 422);
 }
-$stmt = db()->prepare("SELECT id, stub_id, concert_id FROM stub_invites WHERE id = ? AND to_user = ? AND status = 'pending'");
+$stmt = db()->prepare("SELECT id, stub_id, concert_id, from_user FROM stub_invites WHERE id = ? AND to_user = ? AND status = 'pending'");
 $stmt->execute([$id, $userId]);
 $invite = $stmt->fetch();
 if (!$invite) {
@@ -72,6 +78,10 @@ if ($action === 'decline') {
 }
 
 $concert = invite_concert($invite);
+$festival = $concert ? null : stub_festival($stubId, (int) $invite['from_user']);
+if ($festival) {
+    join_festival($festival, $stubId, $userId, json_body_raw()['sets'] ?? []);
+}
 if (!$concert) {
     db()->prepare("UPDATE stub_invites SET status = 'cancelled', responded_at = NOW() WHERE id = ?")->execute([$id]);
     respond(['status' => 0, 'message' => 'Everyone on this stub has removed it.'], 410);
@@ -95,3 +105,46 @@ $pdo->prepare("UPDATE stub_invites SET status = 'accepted', responded_at = NOW()
     ->execute([$userId, $stubId]);
 $pdo->commit();
 respond(['status' => 1, 'message' => 'Added to your shows', 'concert_id' => $concertId, 'linked' => $copy !== null]);
+
+/** Accepts an invite to a festival: yours if you have it already, or a copy, with the artists you saw too. */
+function join_festival(array $festival, int $stubId, int $userId, mixed $picks): never
+{
+    $saw = festival_artists((int) $festival['id']);
+    if ($picks !== 'all') {
+        $picks = is_array($picks) ? $picks : [];
+        $saw = array_filter($saw, fn ($s) => in_array($s['id'], $picks, true));
+    }
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $copy = my_festival_copy($festival, $userId);
+        $own = $copy && $copy['stub_id'] !== null ? (int) $copy['stub_id'] : null;
+        if ($own !== null && $own !== $stubId) {
+            if (count(stub_members($own)) === 1) {
+                merge_stub($own, $stubId); // only you were on it: your photos come along
+            } else {
+                $copy = null; // shared with other people already
+            }
+        }
+        if ($copy) {
+            $id = (int) $copy['id'];
+            // yours may be a day ticket, and you've now said you saw someone on another day
+            $dates = array_column($saw, 'date');
+            $pdo->prepare('UPDATE festivals SET stub_id = ?, start_date = ?, end_date = ? WHERE id = ?')
+                ->execute([$stubId, min([$copy['start_date'], ...$dates]), max([$copy['end_date'], ...$dates]), $id]);
+        } else {
+            $pdo->prepare('INSERT INTO festivals (festival, start_date, end_date, location, cover_img, stub_id, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
+                ->execute([$festival['artist'], $festival['date'], $festival['end_date'], $festival['location'], $festival['cover_img'], $stubId, $userId]);
+            $id = (int) $pdo->lastInsertId();
+        }
+        add_festival_sets($id, $userId, array_map(fn ($s) => $s + ['location' => $festival['location']], $saw));
+        share_festival_concerts($stubId);
+        $pdo->prepare("UPDATE stub_invites SET status = 'accepted', responded_at = NOW() WHERE to_user = ? AND stub_id = ? AND status = 'pending'")
+            ->execute([$userId, $stubId]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+    respond(['status' => 1, 'message' => 'Added to your festivals', 'festival_id' => $id, 'linked' => $copy !== null]);
+}

@@ -1,14 +1,15 @@
 <?php
 /**
- * GET ?id=<your concert id> → who's on its stub (with their ratings), who's been invited, and the
+ * GET ?id=<your concert id> (or ?festival=<your festival id>) → who's on its stub (with their ratings), who's been invited, and the
  * comments. A concert that hasn't been shared yet has just you and no comments.
+ * For a festival each member also has "saw": [{id, artist, date, stage, cover_img}], and rating is null.
  */
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/email-invites.php';
 
 method('GET');
 $userId = require_user();
-$concert = my_concert(query_id(), $userId);
+$concert = my_event($userId);
 $stubId = $concert['stub_id'] === null ? null : (int) $concert['stub_id'];
 
 if ($stubId === null) {
@@ -17,6 +18,9 @@ if ($stubId === null) {
     $me = $stmt->fetch();
     $me['rating'] = $concert['rating'] === null ? null : (float) $concert['rating'];
     $me['rating_note'] = $concert['rating_note'];
+    if (isset($concert['kind'])) {
+        $me['saw'] = festival_artists((int) $concert['id']);
+    }
     $members = [$me];
     $invited = [];
     $comments = [];
@@ -50,7 +54,7 @@ respond([
         'me' => (int) $m['user_id'] === $userId,
         'rating' => $m['rating'],
         'rating_note' => $m['rating_note'],
-    ] + person($m), $members),
+    ] + person($m) + (isset($m['saw']) ? ['saw' => $m['saw']] : []), $members),
     'invited' => $invited,
     'emailed' => $stubId === null ? [] : sent_email_invites($userId, $stubId), // only your own: the others don't see the addresses
     'comments' => $comments,

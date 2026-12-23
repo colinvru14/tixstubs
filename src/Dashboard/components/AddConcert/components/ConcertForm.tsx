@@ -159,6 +159,7 @@ export function ConcertForm({ concert, onDone, onCancel, onImportHistory }: Prop
       <aside className="add-preview">
         <p className="add-preview-label">Preview</p>
         <EventTile
+          festival={concert?.festival}
           preview
           title={fields.artist || SAMPLE.artist}
           sharedWith={fields.shared_with}

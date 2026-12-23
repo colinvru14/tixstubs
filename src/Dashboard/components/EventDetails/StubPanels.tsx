@@ -2,18 +2,29 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCommentDots, faEnvelope, faUserPlus, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { api } from '../../../api';
-import { Concert } from '../Home';
 import { Stars, ratingWords } from '../StarRating';
 import { Avatar, Person, fullName } from '../People';
 import { SheetEmpty, SheetSection } from './EventSheet';
 import { EmailInvite, FriendsData, cancelEmailInvite, loadFriends, looksLikeEmail, matchesPerson, sendEmailInvite, sendFriendRequest } from '../Friends';
 import { CommentThread, ThreadComment } from '../Comments';
+import { StubRef, isFestivalRef, stubBody, stubParams } from './stubRef';
 import './css/StubPanels.css';
 
 interface Member extends Person {
   me: boolean;
   rating: number | null;
   rating_note: string;
+  /** On a festival: the artists they saw there. */
+  saw?: SeenArtist[];
+}
+
+export interface SeenArtist {
+  /** Their concert. */
+  id: number;
+  artist: string;
+  date: string;
+  stage: string;
+  cover_img: string;
 }
 
 interface Invited extends Person {
@@ -32,17 +43,17 @@ export interface Stub {
 }
 
 /**
- * The concert's stub (who went, their ratings, the comments), refreshed every 20 seconds while the
+ * A concert's or festival's stub (who went, their ratings, the comments), refreshed every 20 seconds while the
  * pop-up is open and the page is visible, so a conversation keeps up.
  */
-export function useStub(concertId: number) {
+export function useStub(ref: StubRef) {
   const [stub, setStub] = useState<Stub | null>(null);
   const [failed, setFailed] = useState(false);
 
   const reload = useCallback(
     () =>
       api
-        .get<Stub>('stub/', { params: { id: concertId } })
+        .get<Stub>('stub/', { params: stubParams(ref) })
         .then(({ data }) => {
           setStub(data);
           setFailed(false);
@@ -51,7 +62,7 @@ export function useStub(concertId: number) {
           console.error(error);
           setFailed(true);
         }),
-    [concertId],
+    [ref],
   );
 
   useEffect(() => {
@@ -64,7 +75,9 @@ export function useStub(concertId: number) {
 }
 
 interface WentWithProps {
-  concert: Concert;
+  of: StubRef;
+  /** For a concert: your rating as it is now, which can be newer than the stub's. */
+  mine?: { rating: number | null; rating_note: string };
   stub: Stub | null;
   failed: boolean;
   reload: () => Promise<void>;
@@ -72,10 +85,12 @@ interface WentWithProps {
 }
 
 /** Who went: you and the friends on the stub with their ratings, people invited, and adding more. */
-export function WentWith({ concert, stub, failed, reload, upcoming }: WentWithProps) {
+export function WentWith({ of, mine, stub, failed, reload, upcoming }: WentWithProps) {
   const [adding, setAdding] = useState(false);
+  const festival = isFestivalRef(of);
+  const what = festival ? 'festival' : 'show';
   const others = stub?.members.filter((m) => !m.me) ?? [];
-  const rated = upcoming ? [] : (stub?.members ?? []).map((m) => (m.me ? concert.rating : m.rating)).filter((r): r is number => r !== null);
+  const rated = upcoming ? [] : (stub?.members ?? []).map((m) => (m.me && mine ? mine.rating : m.rating)).filter((r): r is number => r !== null);
   const average = rated.length > 1 ? Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10 : null;
 
   const cancel = (invite: Invited) =>
@@ -85,7 +100,7 @@ export function WentWith({ concert, stub, failed, reload, upcoming }: WentWithPr
     <SheetSection title={upcoming ? 'Going with' : 'Went with'} badge={average !== null ? `Group ${average.toFixed(1)} ★` : undefined}>
       {stub === null ? (
         failed ? (
-          <SheetEmpty icon={<FontAwesomeIcon icon={faUserPlus} />}>Couldn't load who went. Try reopening this show.</SheetEmpty>
+          <SheetEmpty icon={<FontAwesomeIcon icon={faUserPlus} />}>Couldn't load who went. Try reopening this {what}.</SheetEmpty>
         ) : (
           <div className="people-loading" aria-label="Loading who went"><span /><span /></div>
         )
@@ -94,7 +109,9 @@ export function WentWith({ concert, stub, failed, reload, upcoming }: WentWithPr
           {others.length === 0 && stub.invited.length === 0 && stub.emailed.length === 0 && !adding && (
             <p className="went-with-hint">
               {upcoming
-                ? 'Going with friends? Add them and this show lands in their CrowdNote too.'
+                ? `Going with friends? Add them and this ${what} lands in their CrowdNote too.`
+                : festival
+                ? 'Went with friends? Add them to share this festival: they can say which artists they saw, and you’ll see each other’s photos and videos. Not on CrowdNote yet? Invite them by email.'
                 : 'Went with friends? Add them to share this stub: you’ll see each other’s ratings and can talk about the show. Not on CrowdNote yet? Invite them by email.'}
             </p>
           )}
@@ -107,7 +124,7 @@ export function WentWith({ concert, stub, failed, reload, upcoming }: WentWithPr
                 .map((m) => (
                   <MemberRow
                     key={m.username}
-                    member={m.me ? { ...m, rating: concert.rating, rating_note: concert.rating_note } : m}
+                    member={m.me && mine ? { ...m, ...mine } : m}
                     upcoming={upcoming}
                   />
                 ))}
@@ -148,7 +165,7 @@ export function WentWith({ concert, stub, failed, reload, upcoming }: WentWithPr
 
           {adding ? (
             <FriendSearch
-              concertId={concert.id}
+              of={of}
               exclude={[...stub.members, ...stub.invited].map((p) => p.username)}
               onInvited={reload}
               onClose={() => setAdding(false)}
@@ -164,6 +181,8 @@ export function WentWith({ concert, stub, failed, reload, upcoming }: WentWithPr
   );
 }
 
+const sawText = (n: number) => (n === 0 ? 'Hasn’t picked any artists yet' : `Saw ${n} artist${n === 1 ? '' : 's'}`);
+
 function MemberRow({ member, upcoming }: { member: Member; upcoming: boolean }) {
   return (
     <li className={`person${member.me ? ' me' : ''}`}>
@@ -178,7 +197,7 @@ function MemberRow({ member, upcoming }: { member: Member; upcoming: boolean }) 
             <span className="person-rating-words">{member.rating} · {ratingWords(member.rating)}</span>
           </span>
         ) : (
-          <span className="person-sub">{member.me ? `@${member.username}` : upcoming ? `@${member.username}` : 'Hasn’t rated it yet'}</span>
+          <span className="person-sub">{member.me && !member.saw ? `@${member.username}` : upcoming ? `@${member.username}` : member.saw ? sawText(member.saw.length) : 'Hasn’t rated it yet'}</span>
         )}
         {!upcoming && member.rating !== null && member.rating_note && !member.me && (
           <q className="person-note">{member.rating_note}</q>
@@ -193,12 +212,13 @@ function MemberRow({ member, upcoming }: { member: Member; upcoming: boolean }) 
  * Someone who isn't a friend yet can be sent a friend request here by their exact username, or, if they're
  * not on CrowdNote, an email with this show waiting for them.
  */
-function FriendSearch({ concertId, exclude, onInvited, onClose }: {
-  concertId: number;
+function FriendSearch({ of, exclude, onInvited, onClose }: {
+  of: StubRef;
   exclude: string[];
   onInvited: () => Promise<void>;
   onClose: () => void;
 }) {
+  const what = isFestivalRef(of) ? 'festival' : 'show';
   const [query, setQuery] = useState('');
   const [friends, setFriends] = useState<FriendsData | null>(null);
   const [sending, setSending] = useState<string | null>(null);
@@ -216,7 +236,7 @@ function FriendSearch({ concertId, exclude, onInvited, onClose }: {
     setSending(person.username);
     setMessage(null);
     api
-      .post('stub-invite/', { username: person.username }, { params: { id: concertId } })
+      .post('stub-invite/', { username: person.username }, { params: stubParams(of) })
       .then(() => onInvited())
       .then(() => {
         setMessage({ text: `Invite sent to ${person.fname || person.username}. It’ll show up on their Friends page.`, ok: true });
@@ -233,7 +253,7 @@ function FriendSearch({ concertId, exclude, onInvited, onClose }: {
     sendFriendRequest(username)
       .then((data) => {
         setMessage({
-          text: data.friends ? `${data.message} You can add them now.` : `${data.message} Once they accept, you can add them to this show.`,
+          text: data.friends ? `${data.message} You can add them now.` : `${data.message} Once they accept, you can add them to this ${what}.`,
           ok: true,
         });
         return refresh();
@@ -245,9 +265,9 @@ function FriendSearch({ concertId, exclude, onInvited, onClose }: {
   const emailInvite = () => {
     setSending('@email');
     setMessage(null);
-    sendEmailInvite(query, concertId)
+    sendEmailInvite(query, stubBody(of))
       .then((data) => onInvited().then(() => {
-        setMessage({ text: `${data.message} This show will be waiting for them when they join.`, ok: true });
+        setMessage({ text: `${data.message} This ${what} will be waiting for them when they join.`, ok: true });
         setQuery('');
         input.current?.focus();
       }))
@@ -305,7 +325,7 @@ function FriendSearch({ concertId, exclude, onInvited, onClose }: {
           ))}
           {typingEmail && (
             <li className="friend-request-row">
-              <span className="person-sub">{byEmail ? 'We’ll email them this show. It’ll be waiting when they join.' : 'Keep typing their email address…'}</span>
+              <span className="person-sub">{byEmail ? `We’ll email them this ${what}. It’ll be waiting when they join.` : 'Keep typing their email address…'}</span>
               {byEmail && (
                 <button type="button" className="glass glass-primary friend-invite" onClick={emailInvite} disabled={sending !== null}>
                   {sending === '@email' ? 'Sending…' : 'Email invite'}
@@ -318,7 +338,7 @@ function FriendSearch({ concertId, exclude, onInvited, onClose }: {
               {friends.friends.length === 0
                 ? 'Only friends can be added to shows, and you haven’t added any yet. Type a friend’s exact username to send them a request, or their email if they’re not on CrowdNote.'
                 : available.length === 0 && !q
-                  ? 'All your friends are already on this show.'
+                  ? `All your friends are already on this ${what}.`
                   : q
                     ? `None of your friends match “${q}”.`
                     : 'Type a name to find a friend.'}
@@ -346,22 +366,23 @@ function FriendSearch({ concertId, exclude, onInvited, onClose }: {
 }
 
 /** The conversation on the stub: everyone on it can read and post. */
-export function Comments({ concertId, stub, reload }: { concertId: number; stub: Stub | null; reload: () => Promise<void> }) {
+export function Comments({ of, stub, reload }: { of: StubRef; stub: Stub | null; reload: () => Promise<void> }) {
   if (!stub) return null;
   const count = stub.comments.length;
+  const what = isFestivalRef(of) ? 'festival' : 'show';
 
   return (
     <SheetSection title="Comments" badge={count > 0 ? String(count) : undefined}>
       {stub.stub_id === null ? (
         <SheetEmpty icon={<FontAwesomeIcon icon={faCommentDots} />}>
-          Add the friends you went with and you can talk about the show here.
+          Add the friends you went with and you can talk about the {what} here.
         </SheetEmpty>
       ) : (
         <CommentThread
           comments={stub.comments}
-          onPost={(body) => api.post('comments/', { body }, { params: { id: concertId } }).then(reload)}
+          onPost={(body) => api.post('comments/', { body }, { params: stubParams(of) }).then(reload)}
           onDelete={(c) => api.delete('comments/', { params: { id: c.id } }).then(reload)}
-          placeholder="Say something about the show…"
+          placeholder={`Say something about the ${what}…`}
           emptyText="No comments yet. Start the conversation."
         />
       )}

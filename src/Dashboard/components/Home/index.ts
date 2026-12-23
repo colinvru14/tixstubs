@@ -16,6 +16,10 @@ export interface Concert {
   favourite_song: string;
   /** Set once the concert is shared with friends who went. */
   stub_id: number | null;
+  /** Your festival it was at (with its name), and the stage. */
+  festival_id: number | null;
+  festival: string | null;
+  stage: string;
   /** The other people on the stub. */
   friends: Person[];
 }

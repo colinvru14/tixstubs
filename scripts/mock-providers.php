@@ -61,7 +61,26 @@ if (str_starts_with($path, '/setlistfm/')) {
             ['mbid' => 'real', 'name' => $name, 'url' => 'https://www.setlist.fm/setlists/real.html'],
         ]]);
     } elseif ($path === '/setlistfm/search/setlists') {
-        out(200, ['setlist' => [$shows[0]]]);
+        $city = $_GET['cityName'] ?? '';
+        $set = fn (string $artist, string $venue) => ['artist' => ['name' => $artist], 'venue' => ['name' => $venue], 'url' => 'https://www.setlist.fm/setlist/' . md5($artist) . '.html'];
+        if ($city === 'Zzcity') { // a festival: two pages, two stages, a club, one artist listed twice
+            $all = [$set('ZZ Headliner', 'Zz Park'), $set('ZZ Headliner', 'Main Stage'), $set('Various Artists', 'Main Stage'), $set('ZZ Club Act', 'Zz Club')];
+            for ($i = 1; $i <= 18; $i++) {
+                $all[] = $set("ZZ Act $i", $i % 2 ? 'Main Stage' : 'Scène Verte');
+            }
+            $page = (int) ($_GET['p'] ?? 1);
+            out(200, ['itemsPerPage' => 20, 'total' => count($all), 'setlist' => array_slice($all, 20 * ($page - 1), 20)]);
+        } elseif ($city === 'Zzbroken') {
+            out(500, ['message' => 'oops']);
+        } elseif ($city !== '') {
+            ($_GET['state'] ?? '') === 'Tennessee'
+                ? out(200, ['itemsPerPage' => 20, 'total' => 1, 'setlist' => [$set('ZZ Tennessee', 'Zz Farm')]])
+                : out(404, ['message' => 'not found']);
+        } elseif (isset($_GET['venueName'])) {
+            out(404, ['message' => 'not found']);
+        } else {
+            out(200, ['setlist' => [$shows[0]]]);
+        }
     } elseif ($path === '/setlistfm/artist/real/setlists' && ($_GET['p'] ?? '1') === '1') {
         out(200, ['itemsPerPage' => 20, 'page' => 1, 'total' => 5, 'setlist' => $shows]);
     } else {
