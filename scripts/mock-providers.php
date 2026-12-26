@@ -12,6 +12,9 @@
  * Someone's attended shows: "zz fan" has 21 on two pages, "zzempty" none, "zzbroken" fails; nobody else exists.
  * Each has the same five shows (one of them empty), and the first of them for any date.
  *
+ * Apple's push service (apns_url = http://this/apns/production, apns_sandbox_url = .../sandbox): takes what's signed with
+ * the key, and writes it to the file MOCK_APNS_LOG. A phone of all a's is only known to the sandbox, one of all d's has deleted the app.
+ *
  * Google and Apple: the sign-in pages say yes straight away, as the person named in the `mock_who`
  * cookie on this host (set it with /set-who?who=...), "alex" by default. A code is that person and the
  * nonce, so tests can also make one up: base64url({"who": "...", "nonce": "..."}). The person "dupe" has
@@ -40,6 +43,15 @@ function artist(string $name): array
 $mockOrigin = 'http://' . $_SERVER['HTTP_HOST'];
 $b64 = fn (string $s) => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
 $unb64 = fn (string $s) => base64_decode(strtr($s, '-_', '+/'));
+/** Whether an ES256 signature (64 bytes) is by the key MOCK_APPLE_PUBLIC_KEY belongs to. */
+$signed = function (string $text, string $sig): bool {
+    if (strlen($sig) !== 64) {
+        return false;
+    }
+    $int = function (string $n) { $n = ltrim($n, "\0"); if (ord($n[0] ?? "\0") & 0x80) { $n = "\0" . $n; } return "\x02" . chr(strlen($n)) . $n; };
+    $seq = $int(substr($sig, 0, 32)) . $int(substr($sig, 32));
+    return openssl_verify($text, "\x30" . chr(strlen($seq)) . $seq, (string) file_get_contents(getenv('MOCK_APPLE_PUBLIC_KEY')), OPENSSL_ALGO_SHA256) === 1;
+};
 
 if (str_starts_with($path, '/setlistfm/')) {
     $songs = fn (array $names, bool $encore = false) => ['song' => array_map(fn ($n) => ['name' => $n], $names)] + ($encore ? ['encore' => 1] : []);
@@ -104,6 +116,24 @@ if (str_starts_with($path, '/setlistfm/')) {
     return;
 }
 
+if (preg_match('#^/apns/(production|sandbox)/3/device/([0-9a-f]+)$#', $path, $m)) {
+    $jwt = explode('.', substr($_SERVER['HTTP_AUTHORIZATION'] ?? '', 7));
+    $claims = count($jwt) === 3 ? json_decode($unb64($jwt[1]), true) : [];
+    $sig = count($jwt) === 3 ? $unb64($jwt[2]) : '';
+    $payload = json_decode((string) file_get_contents('php://input'), true);
+    [$code, $reason] = match (true) {
+        ($claims['iss'] ?? '') !== 'TEAMID1234' || abs(time() - ($claims['iat'] ?? 0)) > 3600 || !$signed($jwt[0] . '.' . $jwt[1], $sig) => [403, 'InvalidProviderToken'],
+        ($_SERVER['HTTP_APNS_TOPIC'] ?? '') !== 'com.example.crowdnote.app' => [400, 'BadTopic'],
+        !isset($payload['aps']['alert']['title'], $payload['open']) => [400, 'PayloadEmpty'],
+        $m[2][0] === 'd' => [410, 'Unregistered'],
+        $m[2][0] === 'a' && $m[1] === 'production' => [400, 'BadDeviceToken'],
+        default => [200, ''],
+    };
+    file_put_contents((string) getenv('MOCK_APNS_LOG'), "$m[1] $m[2] $code $reason " . json_encode($payload) . "\n", FILE_APPEND);
+    $code === 200 ? http_response_code(200) : out($code, ['reason' => $reason]);
+    return;
+}
+
 if ($path === '/set-who') {
     setcookie('mock_who', $_GET['who'] ?? 'alex', ['path' => '/']);
     out(200, ['who' => $_GET['who'] ?? 'alex']);
@@ -143,14 +173,8 @@ if ($path === '/google/token' || $path === '/apple/token') {
         $parts = explode('.', $_POST['client_secret'] ?? '');
         $claims = count($parts) === 3 ? json_decode($unb64($parts[1]), true) : null;
         $sig = count($parts) === 3 ? $unb64($parts[2]) : '';
-        $ok = is_array($claims) && strlen($sig) === 64 && ($claims['iss'] ?? '') === 'TEAMID1234' && ($claims['sub'] ?? '') === $clientId
-            && ($claims['aud'] ?? '') === $issuer && ($claims['exp'] ?? 0) > time();
-        if ($ok) {
-            $int = function (string $n) { $n = ltrim($n, "\0"); if (ord($n[0] ?? "\0") & 0x80) { $n = "\0" . $n; } return "\x02" . chr(strlen($n)) . $n; };
-            $seq = $int(substr($sig, 0, 32)) . $int(substr($sig, 32));
-            $der = "\x30" . chr(strlen($seq)) . $seq;
-            $ok = openssl_verify("$parts[0].$parts[1]", $der, (string) file_get_contents(getenv('MOCK_APPLE_PUBLIC_KEY')), OPENSSL_ALGO_SHA256) === 1;
-        }
+        $ok = is_array($claims) && ($claims['iss'] ?? '') === 'TEAMID1234' && ($claims['sub'] ?? '') === $clientId
+            && ($claims['aud'] ?? '') === $issuer && ($claims['exp'] ?? 0) > time() && $signed("$parts[0].$parts[1]", $sig);
         if (!$ok) {
             out(400, ['error' => 'invalid_client']);
             return;

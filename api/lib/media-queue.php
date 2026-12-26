@@ -304,6 +304,8 @@ function media_shrink(array $row): ?string
     $done->execute([$file, $w, $h, filesize("$dir/$file"), utc_now(), $id]);
     if ($done->rowCount() === 0) {
         @unlink("$dir/$file"); // removed at the last moment
+    } else {
+        push_media((int) $row['stub_id'], (int) $row['user_id']);
     }
     media_clear_work($id);
     return null;

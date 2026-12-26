@@ -97,13 +97,14 @@ function delete_account(int $userId): void
         $run('DELETE FROM email_invites WHERE from_user = ? OR to_user = ?', [$userId, $userId]);
         $run('DELETE FROM friendships WHERE from_user = ? OR to_user = ?', [$userId, $userId]);
         $run('DELETE FROM blocks WHERE user_id = ? OR blocked_id = ?', [$userId, $userId]);
+        $run('DELETE FROM friend_alerts WHERE user_id = ? OR friend_id = ?', [$userId, $userId]);
         $run('DELETE FROM reports WHERE reporter_id = ? OR owner_id = ?', [$userId, $userId]);
         $run('DELETE FROM concerts WHERE user_id = ?', [$userId]);
         $run('DELETE FROM festivals WHERE user_id = ?', [$userId]);
         foreach (array_filter($stubs) as $stubId) {
             tidy_stub((int) $stubId);
         }
-        foreach (['password_resets', 'spotify_artists', 'spotify_links', 'user_areas', 'discover_cache', 'user_identities'] as $table) {
+        foreach (['password_resets', 'spotify_artists', 'spotify_links', 'user_areas', 'discover_cache', 'user_identities', 'push_devices', 'push_settings'] as $table) {
             $run("DELETE FROM $table WHERE user_id = ?", [$userId]);
         }
         $run('DELETE FROM users WHERE id = ?', [$userId]);

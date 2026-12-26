@@ -7,6 +7,7 @@
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/events.php';
 require __DIR__ . '/../lib/stubs.php';
+require __DIR__ . '/../lib/push.php';
 
 method('POST');
 $userId = require_user();
@@ -35,4 +36,7 @@ $changed = $before['rating'] === null || (float) $before['rating'] !== (float) $
 $ratedAt = $rating === null ? null : ($changed ? utc_now() : $before['rated_at']);
 db()->prepare('UPDATE concerts SET rating = ?, rating_note = ?, favourite_song = ?, rated_at = ? WHERE id = ? AND user_id = ?')
     ->execute([$rating === null ? null : number_format($rating, 1, '.', ''), $note, $song, $ratedAt, $id, $userId]);
+if ($rating !== null && $before['rating'] === null) {
+    push_rated($id, $userId);
+}
 respond(['status' => 1, 'message' => $rating === null ? 'Rating cleared' : 'Rating saved', 'rating' => $rating, 'note' => $note, 'favourite_song' => $song]);

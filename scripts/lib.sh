@@ -42,6 +42,8 @@ session_dir=$(dirname "$CROWDNOTE_CONFIG")/dev-sessions
 upload_dir=$(dirname "$CROWDNOTE_CONFIG")/dev-uploads
 # Invites by email are written here instead of being sent.
 mail_dir=$(dirname "$CROWDNOTE_CONFIG")/dev-mail
+# So are the iPhone app's notifications.
+push_dir=$(dirname "$CROWDNOTE_CONFIG")/dev-push
 # Optional: API keys for setlists and artist photos. Leave blank to skip those features.
 setlistfm_key=
 ticketmaster_key=

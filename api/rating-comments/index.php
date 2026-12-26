@@ -8,6 +8,7 @@
  */
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/feed.php';
+require __DIR__ . '/../lib/push.php';
 
 $method = method('GET', 'POST', 'DELETE');
 $userId = require_user();
@@ -49,6 +50,7 @@ if ($method === 'POST') {
     }
     db()->prepare('INSERT INTO rating_comments (concert_id, user_id, body, created_at) VALUES (?, ?, ?, ?)')
         ->execute([$id, $userId, $body, utc_now()]);
+    push_rating_comment($id, $rating['user_id'], $userId, $body);
     thread($id, $rating['user_id'], $userId, 201);
 }
 

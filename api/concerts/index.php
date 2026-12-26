@@ -3,6 +3,7 @@ require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/events.php';
 require __DIR__ . '/../lib/stubs.php';
 require __DIR__ . '/../lib/bands.php';
+require __DIR__ . '/../lib/push.php';
 
 $method = method('GET', 'POST');
 $userId = require_user();
@@ -29,4 +30,8 @@ db()->prepare('INSERT INTO concerts (artist, artist_key, shared_with, date, loca
         $v['artist'], band_key($v['artist']), $v['shared_with'], $v['date'], $v['location'], $v['cover_img'],
         $rating === null ? null : number_format($rating, 1, '.', ''), $note, $song, $rating === null ? null : utc_now(), $visibility, $userId,
     ]);
-respond(['status' => 1, 'message' => 'Concert added', 'id' => (int) db()->lastInsertId()], 201);
+$id = (int) db()->lastInsertId();
+if ($rating !== null) {
+    push_rated($id, $userId);
+}
+respond(['status' => 1, 'message' => 'Concert added', 'id' => $id], 201);

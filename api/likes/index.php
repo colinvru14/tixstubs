@@ -5,6 +5,7 @@
  */
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/feed.php';
+require __DIR__ . '/../lib/push.php';
 
 $method = method('POST', 'DELETE');
 $userId = require_user();
@@ -22,6 +23,10 @@ if ($method === 'DELETE') {
 } elseif ($owner === $userId) {
     respond(['status' => 0, 'message' => 'That’s yours.'], 422);
 } else {
-    db()->prepare('INSERT IGNORE INTO likes (user_id, kind, target_id, created_at) VALUES (?, ?, ?, ?)')->execute([$userId, $kind, $id, utc_now()]);
+    $stmt = db()->prepare('INSERT IGNORE INTO likes (user_id, kind, target_id, created_at) VALUES (?, ?, ?, ?)');
+    $stmt->execute([$userId, $kind, $id, utc_now()]);
+    if ($stmt->rowCount()) {
+        push_liked($kind, $id, $owner, $userId);
+    }
 }
 respond(['status' => 1] + likes_of($kind, [$id], $userId)[$id]);
