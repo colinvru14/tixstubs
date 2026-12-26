@@ -55,7 +55,7 @@ export function Navbar({ currentNav, onNavItemClick, user, onLogout, onProfile, 
       </nav>
 
       <div className="topbar-end">
-        <button className="search-button glass" onClick={onFindBand} aria-label="Find a band" title="Find a band">
+        <button className="search-button glass" onClick={onFindBand} aria-label="Find a friend or a band" title="Find a friend or a band">
           <FontAwesomeIcon icon={faMagnifyingGlass} />
         </button>
         <button

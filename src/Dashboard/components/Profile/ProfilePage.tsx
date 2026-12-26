@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faLock, faMagnifyingGlass, faRotateRight, faStar, faTicket } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faLock, faMagnifyingGlass, faRotateRight, faStar, faTicket, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { api } from '../../../api';
 import { useOpenBand } from '../Band/openBand';
 import { SheetSection } from '../EventDetails/EventSheet';
@@ -155,6 +155,8 @@ export function ProfilePage({ username, onBack, onOpenPost }: Props) {
 
   const { person, stats, top_artists: top, together, posts } = data;
   const first = person.fname || person.username;
+  /** The search came up empty, or didn't work. */
+  const nothing = found?.q === query && (found.failed || found.found.count === 0) ? found : null;
   const most = Math.max(...stats.spread, 1);
 
   return (
@@ -207,14 +209,19 @@ export function ProfilePage({ username, onBack, onOpenPost }: Props) {
                 </label>
               )}
             </div>
-            {query && (
+            {query && (nothing ? (
+              <div className="empty-state feed-empty profile-nothing" role="status">
+                <span className="feed-empty-icon" aria-hidden="true"><FontAwesomeIcon icon={faMagnifyingGlass} /></span>
+                <strong>{nothing.failed ? 'Couldn’t search just now' : `No results for “${query}” found`}</strong>
+                {nothing.failed ? 'Check your connection and try again.' : person.me ? 'There’s nothing by them on your profile. Check the spelling, or try another artist.' : `There’s nothing by them on ${first}’s profile. Check the spelling, or try another artist.`}
+                <button type="button" className="glass feed-empty-action" onClick={() => setSearch('')}><FontAwesomeIcon icon={faXmark} /> Clear search</button>
+              </div>
+            ) : (
               <p className="profile-found" role="status">
                 {found?.q !== query ? 'Searching…'
-                  : found.failed ? 'Couldn’t search just now. Please try again.'
-                  : found.found.count === 0 ? `No shows by “${query}” on ${person.me ? 'your' : `${first}’s`} profile.`
                   : <>{plural(found.found.count, 'show')}{found.found.average !== null ? <>, rated <strong>{found.found.average.toFixed(1)}</strong>{found.found.rated > 1 && ' on average'}</> : ', not rated yet'}</>}
               </p>
-            )}
+            ))}
             {posts.length === 0 ? (
               <p className="profile-none">No shows to see here yet.</p>
             ) : (
