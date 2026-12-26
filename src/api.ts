@@ -16,6 +16,8 @@ export interface CurrentUser {
   photo: string;
   /** They haven't been told yet that friends see shows they haven't rated (see UnratedNotice). */
   ask_unrated?: boolean;
+  /** Features they have before everyone does. */
+  beta?: 'setlistfm_import'[];
 }
 
 /**

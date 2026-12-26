@@ -117,8 +117,8 @@ function stub_media_list(int $stubId, int $userId): array
     $stmt = db()->prepare(
         "SELECT m.*, u.username, u.fname, u.lname, u.photo
            FROM stub_media m JOIN users u ON u.id = m.user_id
-          WHERE m.stub_id = ? AND (m.status IN ('ready', 'processing') OR m.user_id = ?)
-          ORDER BY m.created_at, m.id"
+          WHERE m.stub_id = ? AND (m.user_id = ? OR (m.status IN ('ready', 'processing') AND m.held = 0 AND m.user_id NOT IN (" . blocked_sql($userId) . ')))
+          ORDER BY m.created_at, m.id'
     );
     $stmt->execute([$stubId, $userId]);
     return array_map(fn ($r) => media_item($r, $userId), $stmt->fetchAll());

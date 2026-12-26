@@ -388,6 +388,7 @@ export function Comments({ of, stub, reload }: { of: StubRef; stub: Stub | null;
         </SheetEmpty>
       ) : (
         <CommentThread
+          kind="stub_comment"
           comments={stub.comments}
           onPost={(body) => api.post('comments/', { body }, { params: stubParams(of) }).then(reload)}
           onDelete={(c) => api.delete('comments/', { params: { id: c.id } }).then(reload)}

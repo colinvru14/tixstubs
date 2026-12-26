@@ -11,6 +11,7 @@ import { Avatar } from '../People';
 import { clearProfiles, profilePath } from '../Profile';
 import { PhotoCropper } from './PhotoCropper';
 import '../../../SignIn/css/Auth.css';
+import { BlockedPeople } from '../Safety';
 import './css/Account.css';
 
 interface AccountData {
@@ -92,6 +93,7 @@ export function AccountPage() {
       <div className="account-main">
         <NameForm account={account} onChange={update} />
         <PrivacyForm account={account} onChange={update} />
+        <BlockedPeople />
         {account.has_password && <PasswordForm />}
         <DeleteAccount account={account} />
       </div>

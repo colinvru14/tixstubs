@@ -1,0 +1,213 @@
+/* The "…" on what others post, and the report-or-block dialog it opens. */
+.safety-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: #8f96b8;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.safety-button:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.safety-button:focus-visible {
+  outline: 2px solid #a8b8ff;
+}
+
+.safety {
+  position: fixed;
+  inset: 0;
+  z-index: 12000; /* above the photo viewer (11000) */
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+  background: rgba(8, 9, 24, 0.66);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.safety-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  padding: 22px;
+  border-radius: 26px;
+  outline: none;
+  color: #dfe4fb;
+  text-align: left;
+  background: linear-gradient(160deg, #262a52, #14162f);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 34px 70px -18px rgba(0, 0, 0, 0.8);
+}
+
+.safety-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.safety-head h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.safety-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.safety-choices {
+  display: grid;
+  gap: 10px;
+}
+
+.safety-choices button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 15px 18px;
+  border-radius: 20px;
+  text-align: left;
+}
+
+.safety-choices svg {
+  width: 18px;
+  color: #a9b8f3;
+}
+
+.safety-choices strong,
+.safety-choices small {
+  display: block;
+}
+
+.safety-choices small {
+  margin-top: 3px;
+  color: #a9b0cc;
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.safety-reasons {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+
+.safety-reasons legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: #a9b0cc;
+}
+
+.safety-reasons label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.safety-reasons label:hover,
+.safety-reasons label.active {
+  color: #ffffff;
+  background: rgba(114, 140, 233, 0.18);
+}
+
+.safety-reasons input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #728ce9;
+}
+
+.safety-card textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+}
+
+.safety-points {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 1.2em;
+  line-height: 1.5;
+}
+
+.safety-done {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.safety-done svg {
+  margin-right: 6px;
+  color: #8fe3b0;
+}
+
+.safety-error {
+  margin: 12px 0 0;
+  color: #ff9d9d;
+}
+
+.safety-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.safety-actions button {
+  padding: 11px 20px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.blocked-people {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blocked-people li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #eef1ff;
+}
+
+.blocked-people li > span:not(.avatar-bubble) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.blocked-people button {
+  padding: 8px 16px;
+  border-radius: 999px;
+}

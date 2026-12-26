@@ -8,6 +8,7 @@
  */
 
 require_once __DIR__ . '/friends.php';
+require_once __DIR__ . '/likes.php';
 
 /** The user's own concert, or a 404. */
 function my_concert(int $concertId, int $userId): array
@@ -65,7 +66,7 @@ function stub_festival(int $stubId, int $userId): ?array
 function stub_members(int $stubId, int $viewer): array
 {
     $stmt = db()->prepare(
-        'SELECT u.id AS user_id, u.username, u.fname, u.lname, u.photo, c.rating, c.rating_note, c.visibility
+        'SELECT u.id AS user_id, u.username, u.fname, u.lname, u.photo, c.rating, c.rating_note, c.visibility, c.held
            FROM concerts c JOIN users u ON u.id = c.user_id
           WHERE c.stub_id = ? ORDER BY c.id'
     );
@@ -73,12 +74,12 @@ function stub_members(int $stubId, int $viewer): array
     $members = $stmt->fetchAll() ?: festival_members($stubId, $viewer);
     return array_map(function (array $m) use ($viewer): array {
         $m['rating'] = $m['rating'] === null ? null : (float) $m['rating'];
-        $m['rating_hidden'] = !may_see($m['visibility'] ?? 'public', (int) $m['user_id'], $viewer);
+        $m['rating_hidden'] = !may_see($m['visibility'] ?? 'public', (int) $m['user_id'], $viewer) || (!empty($m['held']) && (int) $m['user_id'] !== $viewer);
         if ($m['rating_hidden']) {
             $m['rating'] = null;
             $m['rating_note'] = '';
         }
-        unset($m['visibility']);
+        unset($m['visibility'], $m['held']);
         return $m;
     }, $members);
 }
@@ -86,6 +87,9 @@ function stub_members(int $stubId, int $viewer): array
 /** Whether $viewer may see something of $owner's with this visibility. */
 function may_see(string $visibility, int $owner, int $viewer): bool
 {
+    if ($owner !== $viewer && is_blocked($viewer, $owner)) {
+        return false;
+    }
     return $visibility === 'public' || $owner === $viewer || ($visibility === 'friends' && are_friends($owner, $viewer));
 }
 
@@ -191,6 +195,7 @@ function tidy_stub(?int $stubId): void
     if ($stmt->fetchColumn()) {
         return;
     }
+    drop_likes('stub_comment', 'SELECT id FROM stub_comments WHERE stub_id = ?', [$stubId]);
     db()->prepare('DELETE FROM stub_comments WHERE stub_id = ?')->execute([$stubId]);
     media_delete_where('stub_id = ?', [$stubId]); // lib/media.php: load it wherever a stub can empty
     db()->prepare("UPDATE stub_invites SET status = 'cancelled', responded_at = NOW() WHERE stub_id = ? AND status = 'pending'")->execute([$stubId]);
@@ -210,6 +215,8 @@ function delete_concert(int $concertId, int $userId): bool
         return false;
     }
     db()->prepare('DELETE FROM concerts WHERE id = ? AND user_id = ?')->execute([$concertId, $userId]);
+    drop_likes('rating', '?', [$concertId]);
+    drop_likes('comment', 'SELECT id FROM rating_comments WHERE concert_id = ?', [$concertId]);
     db()->prepare('DELETE FROM rating_comments WHERE concert_id = ?')->execute([$concertId]);
     tidy_stub($stubId === null ? null : (int) $stubId);
     return true;

@@ -70,6 +70,11 @@ export function useUser(): CurrentUser {
   return auth.user;
 }
 
+/** Whether they have the import from setlist.fm, which only some people do for now. */
+export function useSetlistFmImport(): boolean {
+  return useUser().beta?.includes('setlistfm_import') ?? false;
+}
+
 /** Pages for logged-in users: nothing is drawn until the session is known. */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { auth } = useAuth();

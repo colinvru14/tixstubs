@@ -35,17 +35,19 @@ if ($stubId === null) {
     $invited = array_map(fn ($i) => ['id' => (int) $i['id'], 'mine' => (int) $i['from_user'] === $userId] + person($i), $stmt->fetchAll());
 
     $stmt = db()->prepare(
-        'SELECT c.id, c.user_id, c.body, c.created_at, u.username, u.fname, u.lname, u.photo
+        "SELECT c.id, c.user_id, c.body, c.created_at, u.username, u.fname, u.lname, u.photo
            FROM stub_comments c JOIN users u ON u.id = c.user_id
-          WHERE c.stub_id = ? ORDER BY c.created_at, c.id'
+          WHERE c.stub_id = ? AND (c.user_id = ? OR (c.held = 0 AND c.user_id NOT IN (" . blocked_sql($userId) . '))) ORDER BY c.created_at, c.id'
     );
-    $stmt->execute([$stubId]);
+    $stmt->execute([$stubId, $userId]);
+    $rows = $stmt->fetchAll();
+    $likes = likes_of('stub_comment', array_map(fn ($c) => (int) $c['id'], $rows), $userId);
     $comments = array_map(fn ($c) => [
         'id' => (int) $c['id'],
         'body' => $c['body'],
         'created_at' => utc_iso($c['created_at']),
         'mine' => (int) $c['user_id'] === $userId,
-    ] + person($c), $stmt->fetchAll());
+    ] + $likes[(int) $c['id']] + person($c), $rows);
 }
 
 respond([

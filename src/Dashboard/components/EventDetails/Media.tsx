@@ -6,6 +6,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { api } from '../../../api';
 import { Avatar, fullName, timeAgo } from '../People';
+import { SafetyButton } from '../Safety';
 import { SheetEmpty, SheetSection } from './EventSheet';
 import { MediaItem, MediaLimits, Upload, addUploads, dismissUpload, mediaUrl, useUploadDone, useUploads } from './mediaUploads';
 import { StubRef, isFestivalRef, stubParams } from './stubRef';
@@ -241,6 +242,7 @@ function Lightbox({ items, index, onIndex, onClose, onRemove }: LightboxProps) {
   useEffect(() => {
     // in the capture phase, so Escape closes this and not the concert pop-up under it
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('.safety')) return; // a report being written over it
       if (e.key === 'Escape') onClose();
       else if (e.key === 'ArrowRight') go(1);
       else if (e.key === 'ArrowLeft') go(-1);
@@ -295,6 +297,7 @@ function Lightbox({ items, index, onIndex, onClose, onRemove }: LightboxProps) {
               <button type="button" className="glass glass-danger" onClick={remove} disabled={busy}>{busy ? 'Removing…' : 'Remove'}</button>
             </>
           )}
+          {!item.mine && <SafetyButton person={item.by} target={{ kind: 'media', id: item.id, video: item.kind === 'video' }} className="glass lightbox-icon" />}
           <button type="button" className="glass lightbox-icon" onClick={onClose} aria-label="Close" title="Close">
             <FontAwesomeIcon icon={faXmark} />
           </button>

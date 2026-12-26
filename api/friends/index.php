@@ -10,6 +10,8 @@ require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/stubs.php';
 require __DIR__ . '/../lib/email-invites.php';
 
+const NOBODY = "There's no one with that username. Usernames are exact, so check it with them.";
+
 $method = method('GET', 'POST', 'DELETE');
 $userId = require_user();
 
@@ -55,10 +57,17 @@ if ($method === 'DELETE') {
 
 $friend = user_by_username((string) (json_body()['username'] ?? ''));
 if (!$friend) {
-    respond(['status' => 0, 'message' => "There's no one with that username. Usernames are exact, so check it with them."], 404);
+    respond(['status' => 0, 'message' => NOBODY], 404);
 }
 $friendId = (int) $friend['id'];
 $name = $friend['fname'] ?: $friend['username'];
+if (is_blocked($userId, $friendId)) {
+    $stmt = db()->prepare('SELECT 1 FROM blocks WHERE user_id = ? AND blocked_id = ?');
+    $stmt->execute([$userId, $friendId]);
+    $stmt->fetchColumn()
+        ? respond(['status' => 0, 'message' => "You’ve blocked $name. Unblock them on your Account page first."], 409)
+        : respond(['status' => 0, 'message' => NOBODY], 404); // they aren't told that they're blocked
+}
 if ($friendId === $userId) {
     respond(['status' => 0, 'message' => "That's you!"], 422);
 }

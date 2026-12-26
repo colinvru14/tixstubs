@@ -24,13 +24,13 @@ $friendsParams = [$key, ...($friends ?: [0])];
 if ($before !== '') {
     respond(($_GET['who'] ?? '') === 'friends'
         ? feed_page($friendsWhere, $friendsParams, $before, $userId, $friends)
-        : feed_page("c.visibility = 'public' AND c.artist_key = ?", [$key], $before, $userId, $friends));
+        : feed_page("c.visibility = 'public' AND c.held = 0 AND c.artist_key = ?", [$key], $before, $userId, $friends));
 }
-$stmt = db()->prepare("SELECT COUNT(*) AS n, AVG(c.rating) AS average FROM concerts c WHERE c.rating IS NOT NULL AND c.visibility <> 'private' AND $friendsWhere");
+$stmt = db()->prepare("SELECT COUNT(*) AS n, AVG(c.rating) AS average FROM concerts c WHERE c.rating IS NOT NULL AND c.visibility <> 'private' AND c.held = 0 AND $friendsWhere");
 $stmt->execute($friendsParams);
 $theirs = $stmt->fetch();
 respond([
     'band' => band_summary($name, $userId),
     'friends' => ['average' => $theirs['average'] === null ? null : round((float) $theirs['average'], 1), 'count' => (int) $theirs['n']]
         + feed_page($friendsWhere, $friendsParams, '', $userId, $friends),
-] + feed_page("c.visibility = 'public' AND c.artist_key = ?", [$key], '', $userId, $friends));
+] + feed_page("c.visibility = 'public' AND c.held = 0 AND c.artist_key = ?", [$key], '', $userId, $friends));

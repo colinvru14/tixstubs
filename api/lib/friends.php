@@ -3,6 +3,7 @@
  * Friends. A friendship is a request (from_user → to_user) that was accepted; either direction
  * counts. Only friends show up in people search and can add each other to shows.
  */
+require_once __DIR__ . '/safety.php';
 
 /** "SELECT friend_id FROM ..." for a user: their friends' ids, as a subquery taking two ? (the user id). */
 const FRIEND_IDS_SQL = "SELECT IF(from_user = ?, to_user, from_user) FROM friendships

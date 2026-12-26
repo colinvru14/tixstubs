@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowRight, faTicket } from "@fortawesome/free-solid-svg-icons";
+import { useSetlistFmImport } from '../../../../auth';
 import { api } from "../../../../api";
 import './css/ImportLink.css';
 
@@ -23,6 +24,7 @@ interface ImportResult {
  */
 export function ImportLink({ onImport, onImportHistory }: { onImport: (concert: ImportedConcert) => void; onImportHistory: () => void }) {
   const [text, setText] = useState('');
+  const setlistFm = useSetlistFmImport();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: 'ok' | 'check' | 'error'; message: string } | null>(null);
 
@@ -80,7 +82,7 @@ export function ImportLink({ onImport, onImportHistory }: { onImport: (concert: 
       </div>
       {note && <p className={`import-link-note ${note.kind}`} role="status">{note.message}</p>}
       <button type="button" className="import-link-history" onClick={onImportHistory}>
-        Lots of past shows? Import your whole Ticketmaster or StubHub history
+        Lots of past shows? Import them from {setlistFm && 'setlist.fm, '}Ticketmaster or StubHub
         <FontAwesomeIcon icon={faArrowRight} />
       </button>
     </section>

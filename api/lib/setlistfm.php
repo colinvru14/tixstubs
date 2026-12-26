@@ -9,7 +9,7 @@ const SETLIST_AVERAGE_SHOWS = 20;   // how many recent shows the average is made
 const SETLIST_CACHE_DAYS = 7;
 
 /** A setlist.fm answer, or null if there's no key, nothing found, or it didn't answer. */
-function setlistfm(string $path, array $query, ?int &$code = null): ?array
+function setlistfm(string $path, array $query, ?int &$code = null, ?array &$error = null): ?array
 {
     $code = 0; // the HTTP status, to tell "nothing found" (404) from trouble
     $key = config('crowdnote', 'setlistfm_key');
@@ -17,7 +17,7 @@ function setlistfm(string $path, array $query, ?int &$code = null): ?array
         return null;
     }
     $base = config('crowdnote', 'setlistfm_url', 'https://api.setlist.fm/rest/1.0');
-    return fetch_json("$base/$path?" . http_build_query($query), ['x-api-key: ' . $key], $code);
+    return fetch_json("$base/$path?" . http_build_query($query), ['x-api-key: ' . $key], $code, $error);
 }
 
 /** Artists by name, best match first; null if it couldn't be asked (or it knows none). */

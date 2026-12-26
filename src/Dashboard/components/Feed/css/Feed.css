@@ -253,7 +253,6 @@
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  margin-left: -6px;
   border: none;
   border-radius: 999px;
   background: none;
@@ -529,4 +528,21 @@
   color: #a9b8f3;
   font-size: 0.84rem;
   white-space: nowrap;
+}
+
+.post-held {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  color: #ffd9a0;
+  font-size: 0.9rem;
+  background: rgba(255, 190, 100, 0.1);
+}
+
+.post-actions > :first-child {
+  margin-left: -10px;
+}
+
+.post-actions .post-comment-button {
+  flex: none;
 }

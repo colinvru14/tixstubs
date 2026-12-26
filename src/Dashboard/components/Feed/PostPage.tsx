@@ -5,7 +5,7 @@ import { api } from '../../../api';
 import { CommentThread, ThreadComment } from '../Comments';
 import { SetlistSection } from '../EventDetails';
 import { PostCard, commentCount } from './Feed';
-import { FeedPost, noteCommentCount } from './useFeed';
+import { FeedPost, notePost } from './useFeed';
 
 /** Wide enough for the setlist to sit beside the post rather than inside it. */
 const SIDE_BY_SIDE = '(min-width: 1100px)';
@@ -50,7 +50,7 @@ export function PostPage({ postId, compose, onBack, backLabel }: PostPageProps) 
         .get<PostData>('feed/', { params: { id: postId } })
         .then(({ data }) => {
           setData(data);
-          noteCommentCount(postId, data.comments.length);
+          notePost(postId, { comment_count: data.comments.length, likes: data.post.likes, liked: data.post.liked, liked_by: data.post.liked_by });
         })
         .catch((error) => {
           if (error.response?.status === 404) setMissing(true);
@@ -73,7 +73,7 @@ export function PostPage({ postId, compose, onBack, backLabel }: PostPageProps) 
 
   const setComments = (comments: ThreadComment[]) => {
     setData((current) => (current ? { post: { ...current.post, comment_count: comments.length }, comments } : current));
-    noteCommentCount(postId, comments.length);
+    notePost(postId, { comment_count: comments.length });
   };
   const thread = (request: Promise<{ data: { comments: ThreadComment[] } }>) =>
     request.then(({ data }) => setComments(data.comments));
@@ -107,6 +107,7 @@ export function PostPage({ postId, compose, onBack, backLabel }: PostPageProps) 
             <section className="post-conversation" aria-labelledby="post-comments-title">
               <h2 id="post-comments-title">{commentCount(data.comments.length)}</h2>
               <CommentThread
+                kind="comment"
                 comments={data.comments}
                 autoFocus={compose}
                 onPost={(body) => thread(api.post('rating-comments/', { body }, { params: { id: postId } }))}

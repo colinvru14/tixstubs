@@ -9,6 +9,7 @@ import { EventTile, TileGrid, TileGridSkeleton } from '../EventTile';
 import { CoverImage } from '../EventTile/CoverImage';
 import { FeedPost } from '../Feed/useFeed';
 import { Avatar, Person, fullName } from '../People';
+import { SafetyButton } from '../Safety';
 import { Stars } from '../StarRating';
 import './css/Profile.css';
 
@@ -173,6 +174,7 @@ export function ProfilePage({ username, onBack, onOpenPost }: Props) {
             {person.me ? ' · This is what your friends see' : person.since && ` · Friends since ${new Date(person.since).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`}
           </p>
         </div>
+        {!person.me && <SafetyButton person={person} target={{ kind: 'person' }} className="glass profile-safety" />}
       </header>
 
       {stats.shows > 0 && (

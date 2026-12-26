@@ -66,12 +66,14 @@ export const PRIVACY: LegalDoc = {
     },
     {
       id: "imports",
-      title: "Importing your ticket history",
+      title: "Importing your past shows",
       body: (
         <>
           <p>When you import a Ticketmaster or StubHub order history, your browser reads the PDF or pasted text on your own
             device. Only the details of each show (its name, date, venue and city) are sent to us so we can look the shows
             up. The file itself is never uploaded or kept, and nothing is saved until you choose which shows to add.</p>
+          <p>When you import from setlist.fm (which only some people can do for now), we send it the username you type and get back the shows that person marked as
+            attended, which anyone can see there. We don't keep the username, and only the shows you choose are saved.</p>
           <p>When you paste a Ticketmaster event link, we use it to look up that event's details.</p>
         </>
       ),
@@ -126,6 +128,13 @@ export const PRIVACY: LegalDoc = {
           <p><strong>On a shared show</strong>, everyone on that show sees who else is on it, each person's rating and rating
             note for it, the comments, and the photos and videos. Comments, photos and videos you add there are
             visible to everyone on the show, including anyone who joins later.</p>
+          <p><strong>If you like a rating or a comment</strong>, everyone who can see it sees how many people like it. Only your
+            friends see that you're one of them.</p>
+          <p><strong>If you block someone</strong>, you stop seeing each other's ratings, comments, photos and videos, and you
+            aren't friends any more. They aren't told. On shows you already share, you each still see that the other is on it.</p>
+          <p><strong>If you report something</strong>, whoever runs CrowdNote gets an email with what you reported, whose it is, your
+            name and what you wrote. The person you reported isn't told it was you. When three people report the same
+            thing, it's hidden from everyone but its owner until it's been looked at.</p>
           <p>We may also share information if the law requires it, or to protect people's safety or the service.</p>
         </>
       ),
@@ -147,7 +156,7 @@ export const PRIVACY: LegalDoc = {
               CrowdNote read your top and followed artists. We never see your Spotify password.</li>
             <li><strong>Google and Apple</strong>, only if you sign in with them: you log in on their own site, and they
               tell us who you are (see above). We never see your Google or Apple password.</li>
-            <li><strong>setlist.fm</strong> receives artist names you look up, and a show's date, to find setlists, and a
+            <li><strong>setlist.fm</strong> receives your username there if you import your shows from it, artist names you look up, and a show's date, to find setlists, and a
               festival's place and dates, to find who played.</li>
             <li><strong>Images</strong> such as artist photos load directly from where they're hosted (usually Ticketmaster's
               image servers), so those servers see your IP address, as with any image on the web.</li>
@@ -179,9 +188,10 @@ export const PRIVACY: LegalDoc = {
             delete the keys and the artists we read from it straight away. You can also remove CrowdNote's access from
             your Spotify account settings. Clearing your area in Discover deletes it. If you sign in with Google or Apple, you
             can remove CrowdNote from your Google or Apple account settings at any time.</p>
+          <p>Reports are kept for up to a year, with a copy of what was reported. We keep the list of people you've blocked until you unblock them.</p>
           <p>The address on an email invite is deleted when the invite is used or taken back, and after 60 days at most. If
             someone asks for no more invites, we keep a scrambled form of their address, only so we can keep that promise.</p>
-          <p>When your account is deleted, we delete your account, profile photo, the photos and videos you added, shows, ratings, friendships, comments, area and
+          <p>When your account is deleted, we delete your account, profile photo, the photos and videos you added, shows, ratings, friendships, comments, likes, area and
             anything from Spotify, along with the link to your Google or Apple sign-in. Server logs
             and backups are kept by our host for a limited time before they're overwritten.</p>
         </>

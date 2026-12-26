@@ -57,6 +57,9 @@ export const TERMS: LegalDoc = {
             comment on them. Notes, and comments there and on shared shows, are a place to talk about the show. Don't post anything hateful, harassing, threatening, sexually
             explicit, illegal, or anyone's private information, and don't spam people with friend requests
             or invites. Only invite someone you know who'd want it.</p>
+          <p>If someone does, use the "…" on what they posted to report it or block them. We look at reports and may hide or
+            remove what breaks these terms. Something several people report is hidden until we've looked. Please don't
+            report things just because you disagree.</p>
         </>
       ),
     },
@@ -65,7 +68,7 @@ export const TERMS: LegalDoc = {
       title: "Imports and outside services",
       body: (
         <>
-          <p>Only import order history and links from your own Ticketmaster or StubHub account. You're responsible for
+          <p>Only import order history and links from your own Ticketmaster, StubHub or setlist.fm account. You're responsible for
             following those services' own terms.</p>
           <p>Event details, artist photos, setlists and suggested shows come from outside services such as Ticketmaster,
             setlist.fm and Spotify. We can't promise they're complete or correct, or that a suggested show still has

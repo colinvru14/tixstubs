@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/../lib/bootstrap.php';
+require __DIR__ . '/../lib/beta.php';
 
 method('GET');
 $userId = require_user();
@@ -13,4 +14,4 @@ if (!$user) { // the account was deleted while logged in
 // friends started seeing unrated shows after this account was made, and nobody has told them yet
 $ask = $user['hide_unrated'] === null;
 unset($user['hide_unrated']);
-respond(['status' => 1] + $user + ['ask_unrated' => $ask]);
+respond(['status' => 1] + $user + ['ask_unrated' => $ask, 'beta' => betas($user['username'])]);

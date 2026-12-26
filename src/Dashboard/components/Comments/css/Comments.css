@@ -130,3 +130,14 @@
 @media (prefers-reduced-motion: reduce) {
   .comment { animation: none; }
 }
+
+.comment-head .safety-button {
+  width: 26px;
+  height: 26px;
+  margin: -4px -6px -4px auto;
+  font-size: 0.82rem;
+}
+
+.comment-head .comment-delete + .safety-button {
+  margin-left: 0;
+}

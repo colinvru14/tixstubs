@@ -4,12 +4,14 @@ import { faChevronRight, faComment, faHeart, faMagnifyingGlass, faRotateRight, f
 import { NavItem } from '../../../CrowdNote';
 import { useStickyBubble } from '../../../CrowdNote/useStickyBubble';
 import { Avatar, fullName, namesList, timeAgo } from '../People';
+import { LikeButton } from '../Likes';
 import { PersonLink } from '../Profile/PersonLink';
 import { Stars, ratingWords } from '../StarRating';
+import { SafetyButton } from '../Safety';
 import { VisibilityMark } from '../Visibility';
 import { CoverImage } from '../EventTile/CoverImage';
 import { useOpenBand } from '../Band/openBand';
-import { FeedPost, FeedWho, useFeed } from './useFeed';
+import { FeedPost, FeedWho, notePost, useFeed } from './useFeed';
 import './css/Feed.css';
 
 interface FeedProps {
@@ -187,7 +189,9 @@ export function PostCard({ post, onOpen, compact, children }: PostCardProps) {
           )}
           <VisibilityMark value={post.visibility} words />
         </p>
+        {!post.by.me && <SafetyButton person={post.by} target={{ kind: 'rating', id: post.id }} />}
       </header>
+      {post.held && <p className="post-held">People reported this, so only you can see it while we take a look.</p>}
 
       {compact ? (
         <p className="post-show-line">
@@ -244,13 +248,16 @@ export function PostCard({ post, onOpen, compact, children }: PostCardProps) {
         <p className="post-song" title="Favourite song"><FontAwesomeIcon icon={faHeart} /> {post.favourite_song}</p>
       )}
 
-      {onOpen && post.can_comment && (
+      {(!post.by.me || post.likes > 0 || onOpen) && (
         <div className="post-actions">
-          <button type="button" className="post-comment-button" onClick={() => onOpen(count === 0)}>
-            <FontAwesomeIcon icon={faComment} />
-            {count === 0 ? 'Comment' : commentCount(count)}
-            <FontAwesomeIcon icon={faChevronRight} className="post-comment-go" />
-          </button>
+          <LikeButton kind="rating" id={post.id} likes={post.likes} liked={post.liked} liked_by={post.liked_by} mine={post.by.me} onChange={(now) => notePost(post.id, now)} />
+          {onOpen && post.can_comment && (
+            <button type="button" className="post-comment-button" onClick={() => onOpen(count === 0)}>
+              <FontAwesomeIcon icon={faComment} />
+              {count === 0 ? 'Comment' : commentCount(count)}
+              <FontAwesomeIcon icon={faChevronRight} className="post-comment-go" />
+            </button>
+          )}
         </div>
       )}
       {children}

@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { api } from "../../../../../api";
+import { useSetlistFmImport } from '../../../../../auth';
 import { ImportProgress } from "./ImportProgress";
 import { OrderRow, mergeOrders, parseOrders } from "./parseOrders";
+import { coverUrl } from '../../../EventTile/CoverImage';
 import './css/ImportOrders.css';
 
 type Kind = 'concert' | 'festival' | 'sport' | 'other';
@@ -16,6 +18,17 @@ interface FoundEvent {
   thumb: string;
   shared_with: string[]; // the other headliners of a co-headlined show, each added as its own concert
   duplicate: boolean;
+  /** Its page on setlist.fm, for shows from there. */
+  url?: string;
+}
+
+/** A page of what someone marked as attended on setlist.fm. */
+interface AttendedPage {
+  username: string;
+  url: string;
+  pages: number;
+  total: number;
+  events: FoundEvent[];
 }
 
 interface Row extends FoundEvent {
@@ -59,6 +72,8 @@ function LeftOut({ sports }: { sports: Row[] }) {
  * reads the files; only each event's title, date, venue and city go to our API, which finds the
  * artist, photo and city. Then the person ticks what to add; anything already added is left unticked,
  * and sports can't be added at all.
+ *
+ * Or from setlist.fm: the shows someone marked as attended there, by their username. Same list to tick.
  */
 export function ImportOrders() {
   const [step, setStep] = useState<Step>('start');
@@ -67,9 +82,55 @@ export function ImportOrders() {
   const [photos, setPhotos] = useState<string[]>([]);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [error, setError] = useState('');
+  const [setlistError, setSetlistError] = useState('');
+  const [partial, setPartial] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasted, setPasted] = useState('');
   const [result, setResult] = useState({ concerts: 0, festivals: 0, failed: [] as string[] });
+
+  const setlistFm = useSetlistFmImport();
+  const [username, setUsername] = useState('');
+  const [source, setSource] = useState<{ username: string; url: string } | null>(null); // set when they're from setlist.fm
+
+  const fromSetlistFm = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSetlistError('');
+    setError('');
+    setStep('reading');
+    setProgress({ done: 0, total: 0 });
+    setPhotos([]);
+    const found: Row[] = [];
+    try {
+      for (let page = 1, pages = 1; page <= pages; page++) {
+        const { data } = await api.post<AttendedPage>('import-setlistfm/', { username, page });
+        if (page === 1) {
+          pages = data.pages;
+          setSource({ username: data.username, url: data.url });
+        }
+        for (const e of data.events) {
+          const same = found.some((f) => f.date === e.date && f.name.toLowerCase() === e.name.toLowerCase());
+          if (!same) found.push({ ...e, thumb: coverUrl(e.thumb, 'tile'), checked: !e.duplicate });
+        }
+        setPhotos(Array.from(new Set(found.map((f) => f.thumb).filter(Boolean))));
+        setProgress({ done: Math.min(page * 20, data.total), total: data.total });
+      }
+    } catch (err: any) {
+      if (!found.length) {
+        setStep('start');
+        setSetlistError(err.response?.data?.message ?? 'Couldn’t reach setlist.fm. Please try again.');
+        return;
+      }
+      setPartial(true); // what was found before it stopped is still worth adding
+    }
+    if (!found.length) {
+      setStep('start');
+      setSetlistError('No shows are marked as attended on that page yet. On setlist.fm, press “I was there” on the shows you’ve been to.');
+      return;
+    }
+    setRows(found);
+    setSports([]);
+    setStep('review');
+  };
 
   const lookUp = async (orders: OrderRow[]) => {
     if (!orders.length) {
@@ -104,6 +165,8 @@ export function ImportOrders() {
   const handleFiles = async (files: FileList | null) => {
     if (!files?.length) return;
     setError('');
+    setSource(null);
+    setUsername('');
     setStep('reading');
     setProgress({ done: 0, total: 0 });
     const lists: OrderRow[][] = [];
@@ -123,6 +186,8 @@ export function ImportOrders() {
 
   const handlePaste = async () => {
     setError('');
+    setSource(null);
+    setUsername('');
     setStep('reading');
     await lookUp(parseOrders(pasted));
   };
@@ -172,7 +237,23 @@ export function ImportOrders() {
     <div className="import-orders">
 
       {step === 'start' && (
+        <>
+        {setlistFm && (
+        <form className="import-orders-start import-setlistfm glass-panel" onSubmit={fromSetlistFm}>
+          <h2>From setlist.fm <span className="import-beta">Beta</span></h2>
+          <p>Every show you’ve marked as attended. We only need your username: that list is public, so there’s nothing to log in to.</p>
+          <div className="import-setlistfm-row">
+            <input
+              className="glass-input" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Your setlist.fm username"
+              aria-label="Your setlist.fm username, or the link to your page" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={200}
+            />
+            <button type="submit" className="import-orders-primary glass glass-primary" disabled={!username.trim()}>Find my shows</button>
+          </div>
+          {setlistError && <p className="import-orders-error" role="alert">{setlistError}</p>}
+        </form>
+        )}
         <div className="import-orders-start glass-panel">
+          {setlistFm && <h2>From Ticketmaster or StubHub</h2>}
           <ol>
             <li>
               Sign in and open your order history:
@@ -212,11 +293,12 @@ export function ImportOrders() {
             data from Ticketmaster's privacy page.
           </p>
         </div>
+        </>
       )}
 
       {step === 'reading' && (
         <ImportProgress
-          title={progress.total ? 'Finding your shows' : 'Reading your orders'}
+          title={progress.total ? 'Finding your shows' : source || username ? 'Asking setlist.fm' : 'Reading your orders'}
           detail={progress.total ? `Looked up ${progress.done} of ${plural(progress.total, 'event')}` : 'This only takes a moment'}
           {...progress}
           photos={photos}
@@ -238,6 +320,12 @@ export function ImportOrders() {
             {counts.other ? `, ${counts.other} other` : ''}.
             {counts.other ? ' Concerts and festivals are ticked; tick anything else you want to keep.' : ' Untick anything you don’t want to add.'}
           </p>
+          {partial && <p className="import-orders-error" role="alert">setlist.fm stopped answering partway, so this isn’t all of them. Add these, then import again later for the rest.</p>}
+          {source && (
+            <p className="import-orders-source">
+              Source: <a href={source.url} target="_blank" rel="noopener noreferrer">{source.username}’s shows on setlist.fm</a>. Artists you saw at a festival are listed one by one.
+            </p>
+          )}
           <div className="import-orders-select">
             Select: {counts.other ? <button type="button" className="glass" onClick={() => select('music')}>Music only</button> : null}
             <button type="button" className="glass" onClick={() => select('all')}>All</button>
@@ -254,6 +342,7 @@ export function ImportOrders() {
                     <span className="import-orders-meta">
                       {formatDate(r.date)}{r.end_date !== r.date ? ` – ${formatDate(r.end_date)}` : ''}
                       {r.location ? ` · ${r.location}` : ''}
+                      {r.url && <> · <a href={r.url} target="_blank" rel="noopener noreferrer">setlist.fm</a></>}
                     </span>
                     {r.shared_with.length > 0 && (
                       <span className="import-orders-meta">Shared bill with {listNames(r.shared_with)}</span>

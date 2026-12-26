@@ -86,12 +86,18 @@ function delete_account(int $userId): void
         $stmt->execute([$userId, $userId]);
         $stubs = $stmt->fetchAll(PDO::FETCH_COLUMN);
         $run = fn (string $sql, array $args) => $pdo->prepare($sql)->execute($args);
+        $run('DELETE FROM likes WHERE user_id = ?', [$userId]);
+        drop_likes('rating', 'SELECT id FROM concerts WHERE user_id = ?', [$userId]);
+        drop_likes('comment', 'SELECT id FROM rating_comments WHERE user_id = ? OR concert_id IN (SELECT id FROM concerts WHERE user_id = ?)', [$userId, $userId]);
+        drop_likes('stub_comment', 'SELECT id FROM stub_comments WHERE user_id = ?', [$userId]);
         $run('DELETE FROM stub_comments WHERE user_id = ?', [$userId]);
         media_delete_where('user_id = ?', [$userId]);
         $run('DELETE FROM rating_comments WHERE user_id = ? OR concert_id IN (SELECT id FROM concerts WHERE user_id = ?)', [$userId, $userId]);
         $run('DELETE FROM stub_invites WHERE from_user = ? OR to_user = ?', [$userId, $userId]);
         $run('DELETE FROM email_invites WHERE from_user = ? OR to_user = ?', [$userId, $userId]);
         $run('DELETE FROM friendships WHERE from_user = ? OR to_user = ?', [$userId, $userId]);
+        $run('DELETE FROM blocks WHERE user_id = ? OR blocked_id = ?', [$userId, $userId]);
+        $run('DELETE FROM reports WHERE reporter_id = ? OR owner_id = ?', [$userId, $userId]);
         $run('DELETE FROM concerts WHERE user_id = ?', [$userId]);
         $run('DELETE FROM festivals WHERE user_id = ?', [$userId]);
         foreach (array_filter($stubs) as $stubId) {

@@ -19,6 +19,8 @@ export interface FeedPost {
   favourite_song: string;
   /** Friends-only ones reach you because they're a friend's; private ones are yours. */
   visibility: Visibility;
+  /** Yours, and hidden from everyone else after reports. */
+  held?: boolean;
   /** When it was rated; null for ratings from before that was kept. */
   rated_at: string | null;
   by: Person & { me: boolean };
@@ -26,6 +28,11 @@ export interface FeedPost {
   you_were_there: boolean;
   /** Your friends who went with them. */
   went_with: Person[];
+  likes: number;
+  /** You like it. */
+  liked: boolean;
+  /** A couple of your friends who do. */
+  liked_by: Person[];
   /** It's yours or a friend's; other people's ratings can be read, but not their comments. */
   can_comment: boolean;
   comment_count: number;
@@ -39,20 +46,21 @@ interface FeedPage {
 /** The first page of each feed, kept for the visit so coming back to the tab shows it at once. */
 const firstPages: Partial<Record<FeedWho, FeedPage>> = {};
 
-type CountListener = (postId: number, count: number) => void;
-const countListeners = new Set<CountListener>();
+type PostChange = Partial<Pick<FeedPost, 'comment_count' | 'likes' | 'liked' | 'liked_by'>>;
+type PostListener = (postId: number, change: PostChange) => void;
+const postListeners = new Set<PostListener>();
 
-/** A post's comment count changed (on its own page): keeps the feed's count in step. */
-export function noteCommentCount(postId: number, count: number) {
+/** A post's comment count or likes changed (here or on its own page): keeps the feed in step. */
+export function notePost(postId: number, change: PostChange) {
   for (const who of ['friends', 'everyone', 'me'] as FeedWho[]) {
     const page = firstPages[who];
-    if (page) firstPages[who] = withCount(page, postId, count);
+    if (page) firstPages[who] = withChange(page, postId, change);
   }
-  countListeners.forEach((listener) => listener(postId, count));
+  postListeners.forEach((listener) => listener(postId, change));
 }
 
-function withCount(page: FeedPage, postId: number, count: number): FeedPage {
-  return { ...page, posts: page.posts.map((p) => (p.id === postId ? { ...p, comment_count: count } : p)) };
+function withChange(page: FeedPage, postId: number, change: PostChange): FeedPage {
+  return { ...page, posts: page.posts.map((p) => (p.id === postId ? { ...p, ...change } : p)) };
 }
 
 /** Forgets the feeds (on logout). */
@@ -119,10 +127,10 @@ export function useFeed(who: FeedWho) {
   }, [feed, loadingMore, who]);
 
   useEffect(() => {
-    const listener: CountListener = (postId, count) => setFeed((current) => (current ? withCount(current, postId, count) : current));
-    countListeners.add(listener);
+    const listener: PostListener = (postId, change) => setFeed((current) => (current ? withChange(current, postId, change) : current));
+    postListeners.add(listener);
     return () => {
-      countListeners.delete(listener);
+      postListeners.delete(listener);
     };
   }, []);
 

@@ -45,6 +45,8 @@ mail_dir=$(dirname "$CROWDNOTE_CONFIG")/dev-mail
 # Optional: API keys for setlists and artist photos. Leave blank to skip those features.
 setlistfm_key=
 ticketmaster_key=
+# Who has the import from setlist.fm, a beta: usernames with commas between them, or * for everyone.
+beta_setlistfm_import=*
 # Optional: Connect Spotify (see the README).
 spotify_client_id=
 spotify_client_secret=

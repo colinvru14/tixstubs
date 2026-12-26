@@ -11,7 +11,7 @@ D=$(mktemp -d); pass=0; fail=0
 # The checks expect no Spotify, Google or Apple app on the main test server (they get mock ones further
 # down), so leave out any real ones set up for trying the app.
 FFMPEG=$(awk -F= '$1 == "ffmpeg_path" { print $2 }' "$CROWDNOTE_CONFIG"); FFPROBE=$(awk -F= '$1 == "ffprobe_path" { print $2 }' "$CROWDNOTE_CONFIG")
-(umask 077; grep -vE '^(spotify|google|apple|setlistfm)_|^(mail_dir|mail_from|site_url|upload_dir|ffmpeg_path|ffprobe_path)=' "$CROWDNOTE_CONFIG" > "$D/test.cnf"; printf "upload_dir=%s/uploads\nmail_dir=%s/mail\n" "$D" "$D" >> "$D/test.cnf")
+(umask 077; grep -vE '^(spotify|google|apple|setlistfm|beta)_|^(mail_dir|mail_from|site_url|upload_dir|ffmpeg_path|ffprobe_path)=' "$CROWDNOTE_CONFIG" > "$D/test.cnf"; printf "upload_dir=%s/uploads\nmail_dir=%s/mail\n" "$D" "$D" >> "$D/test.cnf")
 export CROWDNOTE_CONFIG="$D/test.cnf"
 TEST_PORT=8788
 start_api "$TEST_PORT"
@@ -32,6 +32,7 @@ delete_test_accounts() {
   local test_users="SELECT id FROM users WHERE username REGEXP '^(tester|other)[0-9]+\$'"
   mysql_cli "$DB_NAME" -e "
     DELETE FROM password_resets WHERE user_id IN ($test_users) OR user_id NOT IN (SELECT id FROM users);
+    DELETE FROM likes WHERE user_id IN ($test_users);
     DELETE FROM stub_comments WHERE user_id IN ($test_users);
     DELETE FROM stub_media WHERE user_id IN ($test_users);
     DELETE FROM rating_comments WHERE user_id IN ($test_users) OR concert_id IN (SELECT id FROM concerts WHERE user_id IN ($test_users));
@@ -369,8 +370,9 @@ t "feed: needs login"           ' 401' z GET feed/
 t "leave: friend deletes"       'Concert deleted' b DELETE "concert/?id=$FCID"
 t "leave: friend gone"          '"friends":[]' a GET "concert/?id=$SID"
 t "leave: comments stay"        '"body":"Agreed!"' a GET "stub/?id=$SID"
+LEFT=$(mysql_cli "$DB_NAME" -N -e "SELECT stub_id FROM concerts WHERE id = $SID")
 t "leave: last one"             'Concert deleted' a DELETE "concert/?id=$SID"
-check "leave: comments removed"  '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM stub_comments c LEFT JOIN concerts k ON k.stub_id = c.stub_id WHERE k.id IS NULL")"
+check "leave: comments removed"  '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM stub_comments WHERE stub_id = $LEFT")"
 t "user 1 data intact"          '"artist":"Muse"' a GET "concert/?id=$CID"
 t "user 1 rating intact"        '"rating":5,' a GET "concert/?id=$CID"
 t "rating clear"                'Rating cleared' a POST "rating/?id=$CID" '{"rating":null}'
@@ -794,6 +796,31 @@ t "lineup: needs login"             ' 401' nobody GET "festival/lineup/?id=$ZF&d
 t "lineup: town and state"          '"artist":"ZZ Tennessee"' a GET "festival/lineup/?id=$(fest "Zzchester, TN")&date=2024-08-02"
 t "lineup: no one listed"           '{"artists":[],"available":true}' a GET "festival/lineup/?id=$(fest "Zznowhere")&date=2024-08-02"
 t "lineup: setlist.fm is down"      '{"artists":[],"available":false}' a GET "festival/lineup/?id=$(fest "Zzbroken")&date=2024-08-02"
+
+# shows marked as attended on setlist.fm
+t "attended: needs login"          ' 401' z POST import-setlistfm/ '{"username":"zz fan"}'
+t "beta: not without it"           ' 403' a POST import-setlistfm/ '{"username":"zz fan"}'
+t "beta: me/ says so"              '"beta":[]' a GET me/
+printf 'beta_setlistfm_import=someone, %s\n' "$(tr a-z A-Z <<< "$U")" >> "$D/test.cnf"
+t "beta: by username"              '"beta":["setlistfm_import"]' a GET me/
+t "beta: just them"                '"beta":[]' b GET me/
+t "beta: nobody else"              ' 403' b POST import-setlistfm/ '{"username":"zz fan"}'
+printf 'beta_setlistfm_import=*\n' >> "$D/test.cnf"
+t "beta: everyone"                 '"beta":["setlistfm_import"]' b GET me/
+t "attended: no name"              ' 422' a POST import-setlistfm/ '{"username":" "}'
+t "attended: a path isn't a name"  ' 422' a POST import-setlistfm/ '{"username":"../artist"}'
+t "attended: nobody by that name"  'know anyone called' a POST import-setlistfm/ '{"username":"zzwho"}'
+t "attended: nothing marked"       '"total":0,"events":[]' a POST import-setlistfm/ '{"username":"zzempty"}'
+t "attended: it's down"            ' 503' a POST import-setlistfm/ '{"username":"zzbroken"}'
+R=$(req a POST import-setlistfm/ '{"username":"zz fan"}')
+check "attended: pages"            '"page":1,"pages":2,"total":21' "$R"
+check "attended: a show"           '"name":"ZS Attended 1","date":"2019-05-01","end_date":"2019-05-01","location":"Zz Hall, Zzville"' "$R"
+check "attended: linked"           'setlist\/zs-1.html' "$R"
+check "attended: page 2, by link"  '"name":"ZS Attended 21"' "$(req a POST import-setlistfm/ '{"username":"https://www.setlist.fm/user/zz%20fan","page":2}')"
+ATT=$(req a POST concerts/ '{"artist":"zs attended 1","date":"2019-05-01"}' | newid)
+check "attended: already added"    '1' "$(req a POST import-setlistfm/ '{"username":"zz fan"}' | grep -o '"duplicate":true' | wc -l | tr -d ' ')"
+req a DELETE "concert/?id=$ATT" >/dev/null
+
 FS="festival/sets/?id=$ZF"
 set_id() { grep -o "\"id\":[0-9]*,\"artist\":\"$1\"" <<< "$2" | grep -o '[0-9]*' | head -1; }
 t "festival sets: none yet"         '{"sets":[]}' a GET "$FS"
@@ -992,6 +1019,152 @@ t "invite link: dead then"          ' 410' nobody POST "$(EI open/)" "{\"token\"
 mysql_cli "$DB_NAME" -e "INSERT INTO email_invites (token_hash, from_user, email, email_hash, status, created_at) SELECT SHA2(CONCAT(RAND(), u.id), 256), (SELECT id FROM users WHERE username = '$V'), '', '', 'cancelled', UTC_TIMESTAMP() FROM (SELECT ORDINAL_POSITION AS id FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'information_schema' LIMIT 50) u"
 t "invite link: 50 a day"           ' 429' b POST invite-link/ '{}'
 t "invite link: emails still go"    ' 201' b POST "$(EI)" '{"email":"after-links@example.com"}'
+# blocking and reporting: P and Q are friends, and so are P and R; W is a stranger
+for j in p q r w; do
+  declare "N$j=tester$RANDOM$RANDOM"; n="N$j"
+  req $j POST signup/ "{\"username\":\"${!n}\",\"password\":\"safe-pass-123\",\"fname\":\"Safe$j\",\"lname\":\"Ty\",\"email\":\"safe-$j@example.com\"}" >/dev/null
+done
+pals() { req $1 POST friends/ "{\"username\":\"$3\"}" >/dev/null; req $2 POST friends/ "{\"username\":\"$4\"}" >/dev/null; }
+pals p q "$Nq" "$Np"; pals p r "$Nr" "$Np"
+for j in q r w; do req $j POST concerts/ '{"artist":"Safe Band","date":"2022-02-02"}' >/dev/null; done
+PR=$(req p POST concerts/ '{"artist":"Safe Band","date":"2022-02-02","rating":4,"rating_note":"Bad words"}' | newid)
+QR=$(req q POST concerts/ '{"artist":"Safe Band","date":"2022-02-03","rating":3,"rating_note":"From Q"}' | newid)
+req q POST "rating-comments/?id=$PR" '{"body":"Q says hi"}' >/dev/null; RCS=$(req r POST "rating-comments/?id=$PR" '{"body":"R says hi"}')
+QCM=$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM rating_comments WHERE body = 'Q says hi' ORDER BY id DESC LIMIT 1")
+SI=$(req p POST "stub-invite/?id=$PR" "{\"username\":\"$Nq\"}" | newid); QS=$(req q POST "invites/?id=$SI" '{"action":"accept"}' | sed 's/.*"concert_id":\([0-9]*\).*/\1/')
+req q POST "comments/?id=$QS" '{"body":"Q on the stub"}' >/dev/null
+QSC=$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM stub_comments WHERE body = 'Q on the stub' ORDER BY id DESC LIMIT 1")
+mails() { { grep -l "Reported: \|Hidden after" "$D"/mail/*.txt 2>/dev/null || true; } | wc -l | tr -d ' '; }
+rep() { req $1 POST report/ "{\"kind\":\"$2\",\"id\":$3,\"reason\":\"${4:-hate}\"}"; }
+
+t "report: needs login"            ' 401' z POST report/ "{\"kind\":\"rating\",\"id\":$PR,\"reason\":\"spam\"}"
+t "report: needs a reason"         ' 422' w POST report/ "{\"kind\":\"rating\",\"id\":$PR,\"reason\":\"meh\"}"
+t "report: needs a kind"           ' 422' w POST report/ "{\"kind\":\"users\",\"id\":$PR,\"reason\":\"spam\"}"
+check "report: your own"           ' 422' "$(rep p rating $PR)"
+check "report: a comment you can't see" ' 404' "$(rep w comment $QCM)"
+check "report: a stub you aren't on" ' 404' "$(rep r stub_comment $QSC)"
+B4=$(mails)
+t "report: a stranger's rating"    ' 201' w POST report/ "{\"kind\":\"rating\",\"id\":$PR,\"reason\":\"hate\",\"details\":\"See the note\"}"
+check "report: emailed once"       "$((B4 + 1))" "$(mails)"
+RM=$(ls -t "$D"/mail/*.txt | xargs grep -l "Reported: a rating" | head -1); RT=$(grep -o 'report#[0-9a-f]*' "$RM" | head -1 | cut -d'#' -f2)
+check "report: to support"         'To: support@colinmatti.com' "$(cat "$RM")"
+check "report: what and why"       'Bad words' "$(cat "$RM")"
+check "report: their words"        'See the note' "$(cat "$RM")"
+check "report: twice is once"      ' 201' "$(rep w rating $PR)"
+check "report: no second email"    "$((B4 + 1))" "$(mails)"
+check "report: second person"      ' 201' "$(rep q rating $PR)"
+t "report: two aren't enough"      'Bad words' w GET "feed/?id=$PR"
+check "report: third person"       ' 201' "$(rep r rating $PR)"
+check "report: says it's hidden"   '1' "$(grep -l 'Hidden after 3 reports' "$D"/mail/*.txt | wc -l | tr -d ' ')"
+t "report: hidden from strangers"  ' 404' w GET "feed/?id=$PR"
+t "report: hidden from friends"    ' 404' r GET "feed/?id=$PR"
+check "report: not on the band page" '0' "$(req w GET 'band/?name=Safe+Band' | grep -c 'Bad words')"
+check "report: nor its average"    '"average":3,"count":1' "$(req w GET 'band/?name=Safe+Band')"
+check "report: nor on the profile" '0' "$(req r GET "profile/?username=$Np" | grep -c 'Bad words')"
+check "report: nor on the stub"    '0' "$(req q GET "stub/?id=$QS" | grep -c 'Bad words')"
+t "report: comments shut"          ' 404' r GET "rating-comments/?id=$PR"
+t "report: the owner sees it"      '"held":true' p GET "feed/?id=$PR"
+t "review: a made-up link"         ' 410' z POST report/review/ '{"token":"abc"}'
+R=$(req z POST report/review/ "{\"token\":\"$RT\"}")
+check "review: shows it"           'Bad words' "$R"; check "review: hidden so far" '"held":true' "$R"
+check "review: three reports"      '3' "$(echo "$R" | grep -o '"status":"open"' | wc -l | tr -d ' ')"
+check "review: not who reported"   '0' "$(echo "$R" | grep -c "$Nw")"
+t "review: nonsense"               ' 422' z POST report/review/ "{\"token\":\"$RT\",\"action\":\"burn\"}"
+t "review: leave it up"            '"held":false' z POST report/review/ "{\"token\":\"$RT\",\"action\":\"keep\"}"
+t "review: it's back"              'Bad words' w GET "feed/?id=$PR"
+t "review: hide it"                '"held":true' z POST report/review/ "{\"token\":\"$RT\",\"action\":\"hide\"}"
+t "review: gone again"             ' 404' w GET "feed/?id=$PR"
+req z POST report/review/ "{\"token\":\"$RT\",\"action\":\"keep\"}" >/dev/null
+check "report: a comment"          ' 201' "$(rep r comment $QCM)"
+check "report: a stub comment"     ' 201' "$(rep p stub_comment $QSC)"
+mysql_cli "$DB_NAME" -e "UPDATE rating_comments SET held = 1 WHERE id = $QCM; UPDATE stub_comments SET held = 1 WHERE id = $QSC"
+check "held comment: not for others" '0' "$(req r GET "rating-comments/?id=$PR" | grep -c 'Q says hi')"
+t "held comment: its writer does"  'Q says hi' q GET "rating-comments/?id=$PR"
+t "held comment: nor counted"      '"comment_count":1' r GET "feed/?id=$PR"
+check "held stub comment: hidden"  '0' "$(req p GET "stub/?id=$PR" | grep -c 'Q on the stub')"
+mysql_cli "$DB_NAME" -e "UPDATE rating_comments SET held = 0 WHERE id = $QCM; UPDATE stub_comments SET held = 0 WHERE id = $QSC"
+media_up q "$QS" photo "$D/pic.png" >/dev/null
+read -r PM PF <<< "$(mysql_cli "$DB_NAME" -N -e "SELECT id, file FROM stub_media WHERE stub_id = (SELECT stub_id FROM concerts WHERE id = $PR)")"
+check "report: a photo"            ' 201' "$(rep p media $PM)"
+MT=$(grep -h -o 'report#[0-9a-f]*' "$(ls -t "$D"/mail/*.txt | xargs grep -l "a photo or video by" | head -1)" | head -1 | cut -d'#' -f2)
+check "photo: not without the link" ' 401' "$(req z GET "media/?f=$PF" | tail -c 5)"
+t "review: a photo"                "\"file\":\"$PF\"" z POST report/review/ "{\"token\":\"$MT\"}"
+check "photo: with it"             '1' "$(req z GET "media/?f=$PF" | grep -ac 'WEBP')"
+t "review: hide the photo"         '"held":true' z POST report/review/ "{\"token\":\"$MT\",\"action\":\"hide\"}"
+check "photo: gone for the others" ' 404' "$(req p GET "media/?f=$PF" | tail -c 5)"
+check "photo: not listed"          '0' "$(req p GET "stub-media/?id=$PR" | grep -c "$PF")"
+req z POST report/review/ "{\"token\":\"$MT\",\"action\":\"keep\"}" >/dev/null
+t "report: a person"               ' 201' w POST report/ "{\"kind\":\"person\",\"username\":\"$Np\",\"reason\":\"spam\"}"
+
+# likes: W is a stranger, Q and R are P's friends; Q has commented on P's rating and on the stub they share
+like() { req $1 ${4:-POST} "likes/?kind=$2&id=$3"; }
+check "like: needs login"          ' 401' "$(like z rating $PR)"
+check "like: not a kind"           ' 422' "$(like w media $PM)"
+check "like: not your own"         ' 422' "$(like p rating $PR)"
+check "like: a stranger's rating"  '"likes":1,"liked":true,"liked_by":[]} 200' "$(like w rating $PR)"
+check "like: twice is once"        '"likes":1,"liked":true' "$(like w rating $PR)"
+check "like: a friend's"           '"likes":2,"liked":true' "$(like q rating $PR)"
+t "like: on the post"              '"likes":2,"liked":true' w GET "feed/?id=$PR"
+t "like: in the feed"              '"likes":2,"liked":false' p GET 'feed/?who=me'
+t "like: on the band page"         '"likes":2,"liked":true' w GET 'band/?name=Safe+Band'
+check "like: not who"              '0' "$(req p GET "feed/?id=$PR" | grep -c 'Safew')"
+check "like: strangers only counted" '"liked_by":[]' "$(req w GET "feed/?id=$PR")"
+t "like: friends are named"        "\"likes\":2,\"liked\":false,\"liked_by\":[{\"username\":\"$Nq\",\"fname\":\"Safeq\"" p GET "feed/?id=$PR"
+check "like: only your friends"    '1' "$(req p GET "feed/?id=$PR" | grep -o '"liked_by":\[[^]]*\]' | grep -o username | wc -l | tr -d ' ')"
+check "like: a friend's friend isn't named" '"likes":2,"liked":false,"liked_by":[]' "$(req r GET "feed/?id=$PR")"
+check "like: take it back"         '"likes":1,"liked":false,"liked_by":[]} 200' "$(like w rating $PR DELETE)"
+check "like: a comment"            '"likes":1,"liked":true' "$(like p comment $QCM)"
+check "like: a friend's friend's comment" '"likes":2,"liked":true' "$(like r comment $QCM)"
+check "like: a comment you can't see" ' 404' "$(like w comment $QCM)"
+t "like: in the thread"            '"can_delete":true,"likes":2,"liked":false' q GET "rating-comments/?id=$PR"
+check "like: a stub comment"       '"likes":1,"liked":true' "$(like p stub_comment $QSC)"
+check "like: a stub you aren't on" ' 404' "$(like r stub_comment $QSC)"
+t "like: on the stub"              '"mine":true,"likes":1,"liked":false' q GET "stub/?id=$QS"
+check "like: private is private"   ' 404' "$(req p POST "concert/visibility/?id=$PR" '{"visibility":"friends"}' >/dev/null; like w rating $PR)"
+req p POST "concert/visibility/?id=$PR" '{"visibility":"public"}' >/dev/null
+RCM=$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM rating_comments WHERE body = 'R says hi' ORDER BY id DESC LIMIT 1"); like p comment $RCM >/dev/null
+req r DELETE "rating-comments/?id=$RCM" >/dev/null
+check "like: goes with its comment" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM likes WHERE kind = 'comment' AND target_id = $RCM")"
+
+t "block: needs login"             ' 401' z POST blocks/ "{\"username\":\"$Np\"}"
+t "block: yourself"                ' 422' p POST blocks/ "{\"username\":\"$Np\"}"
+t "block: nobody"                  ' 404' p POST blocks/ '{"username":"zz-nobody"}'
+t "block: a friend"                ' 201' p POST blocks/ "{\"username\":\"$Nq\"}"
+t "block: twice is fine"           ' 201' p POST blocks/ "{\"username\":\"$Nq\"}"
+check "block: friends no more"     '0' "$(req q GET friends/ | grep -c "$Np")"
+t "block: listed"                  '"fname":"Safeq"' p GET blocks/
+check "block: not told"            '{"blocked":[]}' "$(req q GET blocks/)"
+t "block: they can't see yours"    ' 404' q GET "feed/?id=$PR"
+t "block: nor you theirs"          ' 404' p GET "feed/?id=$QR"
+check "block: not in Everyone"     '0' "$(req p GET 'feed/?who=everyone' | grep -c 'From Q')"
+check "block: nor on the band page" '0' "$(req q GET 'band/?name=Safe+Band' | grep -c 'Bad words')"
+t "block: others still see both"   'From Q' w GET "band/?name=Safe+Band"
+t "block: no profile"              ' 404' q GET "profile/?username=$Np"
+check "block: their comments gone" '0' "$(req p GET "rating-comments/?id=$PR" | grep -c 'Q says hi')"
+t "block: their like isn't counted" '"likes":0,"liked":false' p GET "feed/?id=$PR"
+t "block: it is for others"        '"likes":1,"liked":false' r GET "feed/?id=$PR"
+t "block: friends still see them"  'Q says hi' r GET "rating-comments/?id=$PR"
+R=$(req q GET "stub/?id=$QS")
+check "block: still on the stub"   "$Np" "$R"; check "block: without the rating" '0' "$(echo "$R" | grep -c 'Bad words')"
+check "block: stub comments gone"  '0' "$(req p GET "stub/?id=$PR" | grep -c 'Q on the stub')"
+check "block: photos gone"         '0' "$(req p GET "stub-media/?id=$PR" | grep -c "$PF")"
+check "block: the photo itself"    ' 404' "$(req p GET "media/?f=$PF" | tail -c 5)"
+t "block: they can't add you"      "no one with that username" q POST friends/ "{\"username\":\"$Np\"}"
+t "block: you're reminded"         'Unblock them' p POST friends/ "{\"username\":\"$Nq\"}"
+TK=$(req p POST invite-link/ '{}' | grep -o '#[0-9a-f]*' | tr -d '#')
+t "block: a link doesn't help"     ' 410' q POST email-invite/accept/ "{\"token\":\"$TK\"}"
+t "block: a stranger, by rating"   ' 201' w POST blocks/ "{\"post_id\":$PR}"
+t "block: stranger can't see it"   ' 404' w GET "feed/?id=$PR"
+t "unblock: not yours"             ' 404' q DELETE "blocks/?id=$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM blocks WHERE user_id = (SELECT id FROM users WHERE username = '$Np')")"
+t "unblock"                        'Unblocked' p DELETE "blocks/?id=$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM blocks WHERE user_id = (SELECT id FROM users WHERE username = '$Np')")"
+t "unblock: can see it again"      'Bad words' q GET "feed/?id=$PR"
+t "unblock: can be friends again"  ' 201' q POST friends/ "{\"username\":\"$Np\"}"
+PID=$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM users WHERE username = '$Np'")
+req p DELETE account/ '{"password":"safe-pass-123"}' >/dev/null
+check "deleted: reports and blocks go too" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT (SELECT COUNT(*) FROM reports WHERE $PID IN (reporter_id, owner_id)) + (SELECT COUNT(*) FROM blocks WHERE $PID IN (user_id, blocked_id))")"
+check "deleted: likes of theirs go too" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM likes WHERE user_id = $PID OR (kind = 'rating' AND target_id = $PR) OR (kind = 'comment' AND target_id = $QCM)")"
+for j in q r w; do req $j DELETE account/ '{"password":"safe-pass-123"}' >/dev/null; done
+
 sed -i '' '/^mail_dir=/d' "$D/test.cnf"
 t "email: not set up"               ' 503' b POST "$(EI)" '{"email":"more@example.com"}'
 

@@ -359,3 +359,80 @@ SET @step := (SELECT IF(COUNT(*) = 0,
 PREPARE step FROM @step;
 EXECUTE step;
 DEALLOCATE PREPARE step;
+
+-- 2026-12: blocking people, and reporting what they post.
+CREATE TABLE IF NOT EXISTS `blocks` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL COMMENT 'who blocked',
+  `blocked_id` int NOT NULL,
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `pair` (`user_id`, `blocked_id`),
+  KEY `blocked_id` (`blocked_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- What people reported (see api/lib/safety.php). Kept for a year.
+CREATE TABLE IF NOT EXISTS `reports` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `reporter_id` int NOT NULL,
+  `owner_id` int NOT NULL COMMENT 'whose it is',
+  `kind` enum('rating','comment','stub_comment','media','person') NOT NULL,
+  `target_id` int NOT NULL COMMENT 'the concert, comment, photo or user',
+  `reason` varchar(20) NOT NULL,
+  `details` text NOT NULL,
+  `snapshot` text NOT NULL COMMENT 'what it said when it was reported',
+  `token_hash` char(64) NOT NULL COMMENT 'sha256 of the secret in the email link',
+  `status` enum('open','kept','hidden') NOT NULL DEFAULT 'open',
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `once` (`reporter_id`, `kind`, `target_id`),
+  KEY `target` (`kind`, `target_id`),
+  KEY `token_hash` (`token_hash`),
+  KEY `owner_id` (`owner_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE concerts ADD COLUMN held tinyint NOT NULL DEFAULT 0',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'concerts' AND COLUMN_NAME = 'held');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE rating_comments ADD COLUMN held tinyint NOT NULL DEFAULT 0',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'rating_comments' AND COLUMN_NAME = 'held');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE stub_comments ADD COLUMN held tinyint NOT NULL DEFAULT 0',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stub_comments' AND COLUMN_NAME = 'held');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE stub_media ADD COLUMN held tinyint NOT NULL DEFAULT 0',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stub_media' AND COLUMN_NAME = 'held');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+-- 2026-12: likes on ratings and comments (see api/lib/likes.php).
+CREATE TABLE IF NOT EXISTS `likes` (
+  `kind` enum('rating','comment','stub_comment') NOT NULL,
+  `target_id` int NOT NULL COMMENT 'the concert or the comment',
+  `user_id` int NOT NULL,
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`kind`, `target_id`, `user_id`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
