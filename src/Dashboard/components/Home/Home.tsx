@@ -77,6 +77,7 @@ export function Home({ upcoming, openId = null }: Props) {
                 start={concert.date}
                 festival={concert.festival}
                 rating={concert.rating}
+                visibility={concert.visibility}
                 friends={concert.friends}
                 selected={selectedCard === concert.id && isModalOpen}
                 onClick={() => handleCardClick(concert.id)}

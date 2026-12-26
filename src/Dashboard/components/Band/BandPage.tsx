@@ -6,6 +6,8 @@ import { CoverImage } from '../EventTile/CoverImage';
 import { SheetEmpty, SheetSection } from '../EventDetails/EventSheet';
 import { PostCard } from '../Feed/Feed';
 import { FeedPost } from '../Feed/useFeed';
+import { Avatar, fullName } from '../People';
+import { PersonLink } from '../Profile/PersonLink';
 import { Stars } from '../StarRating';
 import { useBandSetlist } from './bandSetlist';
 import './css/BandPage.css';
@@ -22,8 +24,16 @@ interface Band {
   yours: { id: number; date: string; location: string; rating: number | null }[];
 }
 
+interface FriendRatings {
+  average: number | null;
+  count: number;
+  posts: FeedPost[];
+  next: string | null;
+}
+
 interface BandData {
   band: Band;
+  friends: FriendRatings;
   posts: FeedPost[];
   next: string | null;
 }
@@ -137,6 +147,7 @@ export function BandPage({ name, onBack, onOpenPost }: Props) {
       ) : (
         <div className="band-layout">
           <section className="band-reviews" aria-labelledby="band-reviews-title">
+            {data && data.friends.count > 0 && <FromFriends key={name} name={name} friends={data.friends} onOpen={(id) => onOpenPost(id, false)} />}
             <h2 id="band-reviews-title">Recent reviews</h2>
             {!data ? (
               <div className="post skeleton band-review-skeleton" aria-busy="true" aria-label="Loading" />
@@ -249,5 +260,62 @@ export function BandPage({ name, onBack, onOpenPost }: Props) {
         </div>
       )}
     </div>
+  );
+}
+
+/** How many of your friends' ratings show before "Show all". */
+const FRIENDS_SHOWN = 4;
+
+/** What your friends gave the band, latest first: a line each, and each opens the whole rating. */
+function FromFriends({ name, friends, onOpen }: { name: string; friends: FriendRatings; onOpen: (postId: number) => void }) {
+  const [more, setMore] = useState<Pick<FriendRatings, 'posts' | 'next'>>({ posts: [], next: friends.next });
+  const [all, setAll] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const ids = new Set(friends.posts.map((p) => p.id));
+  const posts = [...friends.posts, ...more.posts.filter((p) => !ids.has(p.id))];
+  const shown = all ? posts : posts.slice(0, FRIENDS_SHOWN);
+
+  const loadMore = () => {
+    if (!more.next || loading) return;
+    setLoading(true);
+    api
+      .get<Pick<FriendRatings, 'posts' | 'next'>>('band/', { params: { name, who: 'friends', before: more.next } })
+      .then(({ data }) => setMore((m) => ({ posts: [...m.posts, ...data.posts], next: data.next })))
+      .catch((error) => console.error(error))
+      .finally(() => setLoading(false));
+  };
+
+  return (
+    <section className="band-friends" aria-labelledby="band-friends-title">
+      <h2 id="band-friends-title">
+        From your friends
+        {friends.average !== null && (
+          <span className="band-friends-average"><Stars value={friends.average} /> {friends.average.toFixed(1)} from {plural(friends.count, 'rating')}</span>
+        )}
+      </h2>
+      <ul className="band-panel">
+        {shown.map((post) => (
+          <li key={post.id}>
+            <PersonLink person={post.by} quiet><Avatar person={post.by} size={40} /></PersonLink>
+            <div className="band-friend-text">
+              <p>
+                <strong><PersonLink person={post.by}>{fullName(post.by)}</PersonLink></strong>
+                <small>{showDate(post.date)}{post.location && ` · ${post.location}`}{post.you_were_there && ' · You were there too'}</small>
+              </p>
+              {post.rating_note && <q>{post.rating_note}</q>}
+            </div>
+            <button type="button" className="band-friend-open" onClick={() => onOpen(post.id)} aria-label={`${fullName(post.by)} gave it ${post.rating} out of 5. Open the rating`}>
+              <Stars value={post.rating} />
+              <span>{post.rating}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {!all && posts.length > FRIENDS_SHOWN ? (
+        <button className="glass band-friends-more" onClick={() => setAll(true)}>Show all {friends.count}</button>
+      ) : all && more.next && (
+        <button className="glass band-friends-more" onClick={loadMore} disabled={loading}>{loading ? 'Loading…' : 'Show more'}</button>
+      )}
+    </section>
   );
 }

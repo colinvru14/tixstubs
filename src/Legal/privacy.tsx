@@ -16,7 +16,7 @@ export const PRIVACY: LegalDoc = {
   ),
   summary: [
     "We keep what you give us: your name, username, email, and the shows you add.",
-    "Everyone on CrowdNote can see your name, your photo and the shows you rate, with your note and favourite song. Shows you haven't rated stay private.",
+    "Everyone on CrowdNote can see your name, your photo and the shows you rate, with your note and favourite song. Shows you haven't rated are only for your friends, or only for you if you prefer.",
     "No ads, no analytics, no tracking cookies, and we never sell your information.",
     "If you connect Spotify, we only read which artists you play most and follow, to suggest shows. Disconnect any time.",
     "Imported order PDFs are read in your browser. Only each show's name, date, venue and city reach us.",
@@ -95,14 +95,22 @@ export const PRIVACY: LegalDoc = {
       title: "Who can see what",
       body: (
         <>
-          <p><strong>Shows you haven't rated are private</strong>, and so are your festivals. Nobody else can see them,
+          <p><strong>You choose for each show.</strong> Shows are for everyone unless you mark one "Friends only" or "Only
+            me". Everyone means what the rest of this section says. A friends-only show and its rating are only seen by your
+            friends, and don't count towards the artist's average. A show marked "Only me" is seen by nobody else,
+            so it can't have friends on its stub. If you accept an invite to a show you'd marked that way, yours becomes friends-only.</p>
+          <p><strong>Shows you've been to but haven't rated</strong> are on your profile, which only your friends can open:
+            the artist, date, venue and photo, and which of the friends you both have went with you. Until December 26, 2026
+            these were private. To keep them to yourself, turn them off on your Account page; the friends you add to a show
+            still see that show.</p>
+          <p><strong>Upcoming shows and festivals are private.</strong> Nobody else can see them,
             except the friends you add to a show or festival. Friends on a festival with you see its photos, videos and
             comments and which artists you saw, and you share the shows of the artists you both saw there.</p>
           <p><strong>Shows you rate</strong> are visible to everyone who is logged in to CrowdNote, in the Feed and on the band's page:
             the show, its date and venue, your rating, note and favourite song, with your name and profile photo. Anyone
             looking also sees which of their own friends went with you. They count towards the band's average rating and
             favourite songs. This includes shows you rated before December 22, 2026, when only friends could see them.
-            To take a rating out of all of these, clear it.</p>
+            To take a rating out of all of these, clear it or change who can see the show.</p>
           <p><strong>Comments on a rating</strong> are only visible to its owner and their friends, who are also the only
             ones who can add them. You can delete any comment on your own rating.</p>
           <p><strong>Your Discover page</strong>, your area and your Spotify artists are only for you. Friends don't see
@@ -112,8 +120,9 @@ export const PRIVACY: LegalDoc = {
             Someone who invites you by email isn't told whether that address has an account.</p>
           <p><strong>Your profile photo</strong> shows wherever your name does: to friends, in the Feed, on bands' pages, on shared shows
             and comments, and with friend requests. It's only shown to people who are logged in to CrowdNote.</p>
-          <p><strong>Friends</strong> see your name, username, profile photo and rated shows, and can add you to a show. You
-            choose whether to accept.</p>
+          <p><strong>Friends</strong> see your name, username, profile photo and the shows you've been to, and can add you to a show. You
+            choose whether to accept. Your profile, which only your friends can open, puts those shows together with
+            numbers worked out from them, such as how many artists you've seen and the ones you see most.</p>
           <p><strong>On a shared show</strong>, everyone on that show sees who else is on it, each person's rating and rating
             note for it, the comments, and the photos and videos. Comments, photos and videos you add there are
             visible to everyone on the show, including anyone who joins later.</p>

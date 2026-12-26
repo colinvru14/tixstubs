@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useMatch, useNavigate } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft, faEnvelopeOpen, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { Footer, NavItem, Navbar } from "../CrowdNote";
-import { AccountPage, AddConcert, AddEventButton, BandPage, BandSearch, Discover, Feed, Festivals, FriendsPage, Home, OpenBandContext, PostPage, bandPath, useFriends, useInvites } from "./components";
+import { AccountPage, AddConcert, AddEventButton, BandPage, BandSearch, Discover, Feed, Festivals, FriendsPage, Home, OpenBandContext, OpenProfileContext, PostPage, ProfilePage, UnratedNotice, bandPath, profilePath, useFriends, useInvites } from "./components";
 import type { SpotifyResult } from "./components/Discover";
 import { ConcertForm, EventType, FestivalForm } from "./components/AddConcert/components";
 import { EditEventContext, EditTarget, OpenEventContext, OpenTarget } from "./components/EventDetails";
@@ -40,7 +40,9 @@ export function Dashboard() {
   const location = useLocation();
   // so does a band (/band?name=...)
   const bandName = (location.pathname === "/band" && new URLSearchParams(location.search).get("name")?.trim()) || null;
-  const covered = postId !== null || bandName !== null;
+  // and a person (/u/<username>)
+  const profileName = useMatch("/u/:username")?.params.username ?? null;
+  const covered = postId !== null || bandName !== null || profileName !== null;
   const [finding, setFinding] = useState(false);
   const [currentNav, setCurrentNav] = useState<NavItem>(postId ? "feed" : location.pathname === "/discover" ? "discover" : "home");
   // back from connecting Spotify (/spotify/callback sends people to /discover saying how it went)
@@ -58,6 +60,8 @@ export function Dashboard() {
   // the edit screen, opened from a pop-up's Edit button; afterwards that pop-up opens again
   const [editing, setEditing] = useState<EditTarget | null>(null);
   const [reopen, setReopen] = useState<number | null>(null);
+  // a fresh list each time one is opened from elsewhere, so its pop-up opens even if the list was already there
+  const [opened, setOpened] = useState(0);
   const { invites, reload: reloadInvites } = useInvites();
   const { data: friends, reload: reloadFriends } = useFriends();
   // came in through an emailed invite: use it, and show what it left on the Friends page
@@ -91,9 +95,20 @@ export function Dashboard() {
     setEditing(target);
     window.scrollTo(0, 0);
   }, []);
-  /** From a festival to one of its concerts, or back. */
+  // The screen stays mounted (hidden) under a post, a band or a profile, so coming back finds it where it was.
+  const screenScroll = useRef(0);
+  /** Closes a post, band or profile that's over the screen, if one is. */
+  const leaveCover = useRef(() => {});
+  leaveCover.current = () => {
+    if (!covered) return;
+    screenScroll.current = 0;
+    navigate("/");
+  };
+  /** To one of your concerts or festivals: from a festival to one of its concerts, or from a friend's profile. */
   const openEvent = useCallback((target: OpenTarget) => {
+    leaveCover.current();
     setReopen(target.id);
+    setOpened((n) => n + 1);
     setCurrentNav(target.kind === "festival" ? "festivals" : (daysFromToday(target.date) ?? -1) >= 0 ? "upcoming" : "home");
     window.scrollTo(0, 0);
   }, []);
@@ -109,11 +124,9 @@ export function Dashboard() {
     setEditing(null);
   };
 
-  // The screen stays mounted (hidden) under a post or a band, so coming back finds it where it was.
-  const screenScroll = useRef(0);
   const openOver = (path: string, state: object) => {
     if (!covered) screenScroll.current = window.scrollY;
-    navigate(path, { state: { ...state, from: bandName ? "band" : covered ? "post" : "screen" } });
+    navigate(path, { state: { ...state, from: bandName ? "band" : profileName ? "profile" : covered ? "post" : "screen" } });
   };
   const openPost = (id: number, compose: boolean) => openOver(`/feed/${id}`, { compose });
   const openBand = (name: string) => {
@@ -123,7 +136,15 @@ export function Dashboard() {
   const openBandRef = useRef(openBand);
   openBandRef.current = openBand;
   const openBandFixed = useCallback((name: string) => openBandRef.current(name), []); // the same one each time, for the context
-  const cameFrom = (location.state as { from?: "band" | "post" | "screen" } | null)?.from;
+  const openProfileRef = useRef((_: string) => {});
+  openProfileRef.current = (username) => {
+    if (username !== profileName) openOver(profilePath(username), {});
+  };
+  const profiles = useMemo(() => ({
+    open: (username: string) => openProfileRef.current(username),
+    known: new Set([user.username, ...(friends?.friends ?? []).map((f) => f.username)]),
+  }), [user.username, friends]);
+  const cameFrom = (location.state as { from?: "band" | "post" | "profile" | "screen" } | null)?.from;
   const goBack = () => {
     if (cameFrom) navigate(-1);
     else navigate("/", { replace: true });
@@ -140,11 +161,11 @@ export function Dashboard() {
   const currentNavScreen = (() => {
     switch (currentNav) {
       case "home":
-        return <Home upcoming={false} openId={reopen} />;
+        return <Home key={`home-${opened}`} upcoming={false} openId={reopen} />;
       case "upcoming":
-        return <Home upcoming openId={reopen} />;
+        return <Home key={`upcoming-${opened}`} upcoming openId={reopen} />;
       case "festivals":
-        return <Festivals openId={reopen} />;
+        return <Festivals key={`festivals-${opened}`} openId={reopen} />;
       case "discover":
         return <Discover spotifyResult={spotifyResult} onDismissResult={() => setSpotifyResult(null)} onGoTo={handleNavItemClick} />;
       case "feed":
@@ -179,6 +200,7 @@ export function Dashboard() {
 
   return (
     <OpenBandContext.Provider value={openBandFixed}>
+    <OpenProfileContext.Provider value={profiles}>
     <EditEventContext.Provider value={startEditing}>
     <OpenEventContext.Provider value={openEvent}>
       <div className="app-shell">
@@ -187,10 +209,12 @@ export function Dashboard() {
           onNavItemClick={handleNavItemClick}
           user={user}
           onLogout={logout}
+          onProfile={() => profiles.open(user.username)}
           onFindBand={() => setFinding(true)}
           waitingCount={waiting}
         />
         <main className="content">
+          <UnratedNotice />
           {postId !== null && (
             <PostPage
               key={postId}
@@ -201,6 +225,7 @@ export function Dashboard() {
             />
           )}
           {bandName !== null && <BandPage key={bandName} name={bandName} onBack={goBack} onOpenPost={openPost} />}
+          {profileName !== null && <ProfilePage key={profileName} username={profileName} onBack={goBack} onOpenPost={openPost} />}
           <div className="screen" hidden={covered}>
             {editing ? (
               <div className="page-header adding" key={`heading-edit-${editing.kind}`}>
@@ -268,6 +293,7 @@ export function Dashboard() {
     {finding && <BandSearch onOpen={openBand} onClose={() => setFinding(false)} />}
     </OpenEventContext.Provider>
     </EditEventContext.Provider>
+    </OpenProfileContext.Provider>
     </OpenBandContext.Provider>
   );
 }

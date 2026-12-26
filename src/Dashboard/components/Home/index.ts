@@ -1,4 +1,5 @@
 import { Person } from '../People';
+import type { Visibility } from '../Visibility';
 
 export interface Concert {
   id: number;
@@ -14,6 +15,8 @@ export interface Concert {
   rating_note: string;
   /** Their favourite song of the night, or "". */
   favourite_song: string;
+  /** Who can see it: everyone, friends or only you. */
+  visibility: Visibility;
   /** Set once the concert is shared with friends who went. */
   stub_id: number | null;
   /** Your festival it was at (with its name), and the stage. */

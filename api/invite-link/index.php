@@ -19,6 +19,7 @@ if ($method === 'GET') {
 
 $in = json_body();
 $concert = my_event_in($in, $userId);
+refuse_private($concert);
 $concertId = $concert && !isset($concert['kind']) ? $concert['id'] : null;
 purge_email_invites();
 db()->prepare('SELECT GET_LOCK(?, 5)')->execute(["crowdnote_invites_$userId"]); // counted one at a time; let go when we're done

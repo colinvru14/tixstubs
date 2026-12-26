@@ -6,6 +6,7 @@ import { NavItem } from '../../../CrowdNote';
 import { useUser } from '../../../auth';
 import { Invite, ShowInvites } from '../Invites';
 import { Avatar, fullName, timeAgo } from '../People';
+import { PersonLink } from '../Profile/PersonLink';
 import { EmailInvite, FriendRequest, FriendsData, cancelEmailInvite, looksLikeEmail, sendEmailInvite, sendFriendRequest } from './useFriends';
 import './css/Friends.css';
 
@@ -256,11 +257,13 @@ function FriendList({ friends, reload }: { friends: FriendsData; reload: () => P
         <ul className="friend-list">
           {friends.friends.map((f) => (
             <li key={f.username} className={confirming === f.username ? 'confirming' : ''}>
-              <Avatar person={f} size={38} />
-              <span className="person-text">
-                <span className="person-name">{fullName(f)}</span>
-                <span className="person-sub">@{f.username}</span>
-              </span>
+              <PersonLink person={f} className="friend-open">
+                <Avatar person={f} size={38} />
+                <span className="person-text">
+                  <span className="person-name">{fullName(f)}</span>
+                  <span className="person-sub">@{f.username}</span>
+                </span>
+              </PersonLink>
               {confirming === f.username ? (
                 <span className="friend-confirm">
                   <button type="button" className="text-button" onClick={() => setConfirming(null)} disabled={busy}>Keep</button>

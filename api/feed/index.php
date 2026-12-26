@@ -19,7 +19,7 @@ $friends = friend_ids($userId);
 
 if (isset($_GET['id'])) {
     $id = query_id();
-    $stmt = db()->prepare('SELECT ' . FEED_COLUMNS . ' FROM concerts c JOIN users u ON u.id = c.user_id WHERE c.id = ? AND c.rating IS NOT NULL');
+    $stmt = db()->prepare('SELECT ' . FEED_COLUMNS . ' FROM concerts c JOIN users u ON u.id = c.user_id WHERE c.id = ? AND c.rating IS NOT NULL AND ' . visible_to($userId, $friends));
     $stmt->execute([$id]);
     $row = $stmt->fetch();
     if (!$row) {
@@ -34,7 +34,7 @@ $before = $_GET['before'] ?? '';
 if ($who === 'everyone') {
     fill_band_keys();
     respond(feed_page(
-        "c.user_id <> ? AND c.artist_key IN (SELECT artist_key FROM concerts WHERE user_id = ? AND date <= CURDATE() AND artist_key <> '')",
+        "c.visibility = 'public' AND c.user_id <> ? AND c.artist_key IN (SELECT artist_key FROM concerts WHERE user_id = ? AND date <= CURDATE() AND artist_key <> '')",
         [$userId, $userId], $before, $userId, $friends
     ));
 }

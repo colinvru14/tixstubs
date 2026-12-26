@@ -1,4 +1,5 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import './css/EventModal.css';
 
 interface Props {
@@ -44,6 +45,13 @@ export function EventModal({ label, onClose, children }: Props) {
       opener?.focus?.({ preventScroll: true });
     };
   }, [close]);
+
+  // a link in it (a friend's profile) went to another page
+  const { pathname } = useLocation();
+  const openedOn = useRef(pathname);
+  useEffect(() => {
+    if (pathname !== openedOn.current) onClose();
+  }, [pathname, onClose]);
 
   return (
     <div className={`modal${closing ? ' closing' : ''}`} onClick={close}>

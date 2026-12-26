@@ -4,6 +4,7 @@ import { faCampground, faLocationDot } from '@fortawesome/free-solid-svg-icons';
 import { Stars, ratingLabel } from '../StarRating';
 import { CoverImage } from './CoverImage';
 import { AvatarStack, Person, namesList } from '../People';
+import { Visibility, VisibilityMark } from '../Visibility';
 import './css/EventTile.css';
 
 interface Props {
@@ -20,6 +21,8 @@ interface Props {
   festival?: string | null;
   /** The user's rating, 0 to 5 in half stars; shown on the stub. */
   rating?: number | null;
+  /** Marked if it isn't for everyone. */
+  visibility?: Visibility;
   /** Friends on the same stub; shown as little avatars. */
   friends?: Person[];
   onClick?: () => void;
@@ -83,7 +86,7 @@ function stubDate(start: string, end?: string) {
  * An event tile: the artist photo fills the card, with a Liquid Glass ticket stub on the left
  * (translucent, so the photo shows through) separated by a perforated edge with notches.
  */
-export function EventTile({ title, sharedWith, location, coverImg, start, end, festival, rating, friends = [], onClick, selected, preview }: Props) {
+export function EventTile({ title, sharedWith, location, coverImg, start, end, festival, rating, visibility = 'public', friends = [], onClick, selected, preview }: Props) {
   const rated = rating !== null && rating !== undefined;
   const date = stubDate(start, end);
   const chip = relativeLabel(start);
@@ -102,7 +105,7 @@ export function EventTile({ title, sharedWith, location, coverImg, start, end, f
       onKeyDown={onKeyDown}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
-      aria-label={onClick ? [title, sharedWith && `with ${sharedWith}`, festival && `at ${festival}`, location, rated && `rated ${ratingLabel(rating)}`, friends.length > 0 && `went with ${namesList(friends)}`].filter(Boolean).join(', ') : undefined}
+      aria-label={onClick ? [title, sharedWith && `with ${sharedWith}`, festival && `at ${festival}`, location, rated && `rated ${ratingLabel(rating)}`, visibility === 'friends' && 'friends only', visibility === 'private' && 'only you can see it', friends.length > 0 && `went with ${namesList(friends)}`].filter(Boolean).join(', ') : undefined}
     >
       <div className={`tile-ticket${rated ? ' rated' : ''}`}>
         {coverImg && (
@@ -132,6 +135,7 @@ export function EventTile({ title, sharedWith, location, coverImg, start, end, f
                 <AvatarStack people={friends} size={26} />
               </span>
             )}
+            <VisibilityMark value={visibility} />
             {chip && <span className="tile-chip">{chip}</span>}
           </div>
           <div className="tile-text">

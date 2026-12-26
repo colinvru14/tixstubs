@@ -5,15 +5,27 @@ import { api } from '../../../api';
 import { Concert } from '../Home';
 import { daysFromToday } from '../EventTile';
 import { StarInput, ratingWords } from '../StarRating';
+import { Visibility, VisibilityPicker } from '../Visibility';
 import { Fact, SheetEmpty, SheetHero, SheetSection, longDate, splitVenue } from './EventSheet';
 import { Comments, WentWith, useStub } from './StubPanels';
 import { SetlistSection } from './Setlist';
 import { MediaSection } from './Media';
+import { SheetTab, SheetTabs } from './SheetTabs';
 import { useEditEvent } from './editEvent';
 import { useOpenEvent } from './openEvent';
 import { SongPicker } from '../Band/SongPicker';
 import { useOpenBand } from '../Band/openBand';
 import './css/EventDetails.css';
+
+const TABS: SheetTab[] = [
+  { id: 'top', label: 'Details' },
+  { id: 'rating', label: 'Rating' },
+  { id: 'privacy', label: 'Privacy' },
+  { id: 'friends', label: 'Friends' },
+  { id: 'setlist', label: 'Setlist' },
+  { id: 'photos', label: 'Photos' },
+  { id: 'comments', label: 'Comments' },
+];
 
 interface Props {
   concert: Concert;
@@ -60,6 +72,8 @@ export function ConcertDetails({ concert, onChange, onDeleted, onLeave }: Props)
         rating={concert.rating}
       />
 
+      <SheetTabs key={concert.id} tabs={stubFailed && !stub ? TABS.filter((t) => t.id !== 'comments') : TABS} />
+
       <div className="sheet-body">
         <div className="sheet-facts">
           <Fact icon={<FontAwesomeIcon icon={faCalendarDays} />} label="Date" value={longDate(concert.date)} />
@@ -83,14 +97,16 @@ export function ConcertDetails({ concert, onChange, onDeleted, onLeave }: Props)
         )}
 
         {upcoming ? (
-          <SheetSection title="Your rating">
+          <SheetSection title="Your rating" tab="rating">
             <SheetEmpty icon={<FontAwesomeIcon icon={faStar} />}>You can rate it after the show.</SheetEmpty>
           </SheetSection>
         ) : (
           <RatingCard concert={concert} onChange={onChange} />
         )}
 
-        <WentWith of={`concert/${concert.id}`} mine={{ rating: concert.rating, rating_note: concert.rating_note }} stub={stub} failed={stubFailed} reload={reloadStub} upcoming={upcoming} />
+        <VisibilitySection concert={concert} shared={concert.friends.length > 0 || !!stub?.shared} upcoming={upcoming} onChange={onChange} />
+
+        <WentWith of={`concert/${concert.id}`} mine={{ rating: concert.rating, rating_note: concert.rating_note }} stub={stub} failed={stubFailed} reload={reloadStub} upcoming={upcoming} onlyMe={concert.visibility === 'private'} />
 
         <SetlistSection artist={concert.artist} date={concert.date} favourite={concert.favourite_song} />
 
@@ -180,7 +196,7 @@ function RatingCard({ concert, onChange }: { concert: Concert; onChange?: (conce
   };
 
   return (
-    <SheetSection title="Your rating">
+    <SheetSection title="Your rating" tab="rating">
       <div className="rating-card">
         <div className="rating-top">
           <StarInput value={rating} onChange={pick} />
@@ -224,8 +240,36 @@ function RatingCard({ concert, onChange }: { concert: Concert; onChange?: (conce
             </button>
           )}
         </div>
-        <p className="rating-public">Everyone on CrowdNote can see your rating, note and favourite song.</p>
       </div>
+    </SheetSection>
+  );
+}
+
+/** Everyone, friends or only you. Saves as soon as you pick. */
+function VisibilitySection({ concert, shared, upcoming, onChange }: { concert: Concert; shared: boolean; upcoming: boolean; onChange?: (concert: Concert) => void }) {
+  const [value, setValue] = useState<Visibility>(concert.visibility);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const pick = (next: Visibility) => {
+    setValue(next);
+    setBusy(true);
+    setError('');
+    api
+      .post('concert/visibility/', { visibility: next }, { params: { id: concert.id } })
+      .then(() => onChange?.({ ...concert, visibility: next }))
+      .catch((error) => {
+        console.error(error);
+        setValue(concert.visibility);
+        setError(error.response?.data?.message ?? 'That couldn’t be saved, so it’s still as it was. Please try again.');
+      })
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <SheetSection title="Who can see this" tab="privacy">
+      <VisibilityPicker value={value} onChange={pick} upcoming={upcoming} shared={shared} disabled={busy} />
+      {error && <p className="visibility-error" role="alert">{error}</p>}
     </SheetSection>
   );
 }

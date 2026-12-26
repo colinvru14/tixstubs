@@ -9,8 +9,17 @@ import { FestivalSets } from './FestivalSets';
 import { MediaSection } from './Media';
 import { Comments, WentWith, useStub } from './StubPanels';
 import { StubRef } from './stubRef';
+import { SheetTab, SheetTabs } from './SheetTabs';
 import { useEditEvent } from './editEvent';
 import './css/EventDetails.css';
+
+const TABS: SheetTab[] = [
+  { id: 'top', label: 'Details' },
+  { id: 'artists', label: 'Artists' },
+  { id: 'friends', label: 'Friends' },
+  { id: 'photos', label: 'Photos' },
+  { id: 'comments', label: 'Comments' },
+];
 
 interface Props {
   festival: Festival;
@@ -51,6 +60,8 @@ export function FestivalDetails({ festival, onDeleted }: Props) {
         date={festival.start_date}
         kicker={`${upcoming ? 'Upcoming festival' : 'Festival'} · ${length}`}
       />
+      <SheetTabs key={festival.id} tabs={stubFailed && !stub ? TABS.filter((t) => t.id !== 'comments') : TABS} />
+
       <div className="sheet-body">
         <div className="sheet-facts">
           <Fact icon={<FontAwesomeIcon icon={faCalendarDays} />} label="Dates" value={dateRange(festival.start_date, festival.end_date)} detail={length} />

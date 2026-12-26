@@ -1,0 +1,76 @@
+/* The bar under a stub's photo. It sits outside .sheet-body, so it stays put while the sections scroll. */
+.sheet-tabs {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  padding: 16px 24px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.sheet-tabs-track {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.sheet-tabs-track::-webkit-scrollbar {
+  display: none;
+}
+
+.sheet-tabs-track .tab-bubble {
+  top: 4px;
+  bottom: 4px;
+}
+
+.sheet-tab {
+  position: relative;
+  z-index: 1;
+  flex: 1 0 auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #a9b0cc;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.3s ease, text-shadow 0.3s ease, transform 0.35s var(--glass-spring);
+}
+
+.sheet-tab:hover {
+  color: #ffffff;
+}
+
+.sheet-tab:active {
+  transform: scale(0.95);
+}
+
+.sheet-tab.active {
+  color: #ffffff;
+  text-shadow: 0 1px 8px rgba(150, 175, 255, 0.55);
+}
+
+.sheet-tab:focus-visible {
+  outline: 2px solid #a8b8ff;
+  outline-offset: -2px;
+}
+
+@media (max-width: 600px) {
+  .sheet-tabs {
+    padding: 14px 14px 10px;
+  }
+
+  .sheet-tab {
+    min-height: 40px;
+    padding: 6px 14px;
+  }
+}

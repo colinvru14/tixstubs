@@ -108,12 +108,14 @@ export function Fact({ icon, label, value, detail }: FactProps) {
 interface SectionProps {
   title: string;
   badge?: string;
+  /** What a stub's tab bar (SheetTabs) finds it by. */
+  tab?: string;
   children: ReactNode;
 }
 
-export function SheetSection({ title, badge, children }: SectionProps) {
+export function SheetSection({ title, badge, tab, children }: SectionProps) {
   return (
-    <section className="sheet-section">
+    <section className="sheet-section" data-tab={tab}>
       <div className="sheet-section-head">
         <h3>{title}</h3>
         {badge && <span className="sheet-badge">{badge}</span>}

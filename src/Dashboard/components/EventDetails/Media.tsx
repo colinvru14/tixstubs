@@ -80,7 +80,7 @@ export function MediaSection({ stub, onShared }: { stub: StubRef; onShared: () =
     });
 
   return (
-    <SheetSection title="Photos & videos" badge={count > 0 ? String(count) : undefined}>
+    <SheetSection title="Photos & videos" tab="photos" badge={count > 0 ? String(count) : undefined}>
       {failed && !data ? (
         <SheetEmpty icon={<FontAwesomeIcon icon={faCircleExclamation} />}>Photos and videos couldn’t be loaded.</SheetEmpty>
       ) : !data ? (

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPaperPlane } from '@fortawesome/free-solid-svg-icons';
 import { Avatar, Person, fullName, timeAgo } from '../People';
+import { PersonLink } from '../Profile/PersonLink';
 import './css/Comments.css';
 
 export interface ThreadComment extends Person {
@@ -64,10 +65,10 @@ export function CommentThread({ comments, onPost, onDelete, placeholder, emptyTe
         <ol className="comment-list" ref={list}>
           {comments.map((c) => (
             <li key={c.id} className={`comment${c.mine ? ' mine' : ''}`}>
-              <Avatar person={c} size={32} />
+              <PersonLink person={c} quiet><Avatar person={c} size={32} /></PersonLink>
               <div className="comment-bubble">
                 <div className="comment-head">
-                  <span className="comment-name">{c.mine ? 'You' : fullName(c)}</span>
+                  <span className="comment-name"><PersonLink person={c}>{c.mine ? 'You' : fullName(c)}</PersonLink></span>
                   <time dateTime={c.created_at} title={new Date(c.created_at).toLocaleString()}>{timeAgo(c.created_at)}</time>
                   {(c.can_delete ?? c.mine) && (
                     <button type="button" className="comment-delete" onClick={() => remove(c)}>Delete</button>

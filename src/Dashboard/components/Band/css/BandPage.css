@@ -94,6 +94,101 @@
   font-weight: 750;
 }
 
+.band-friends {
+  margin-bottom: 30px;
+}
+
+.band-friends > h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 0 0 16px;
+  color: #eef1ff;
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+
+.band-friends-average {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #c3cdf7;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.band-friends .band-panel {
+  padding: 8px 18px;
+}
+
+.band-friends li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.band-friends li + li {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.band-friend-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.band-friend-text p {
+  margin: 0;
+  color: #eef1ff;
+}
+
+.band-friend-text small {
+  display: block;
+  color: #a9b0cc;
+  font-size: 0.84rem;
+}
+
+.band-friend-text q {
+  display: block;
+  margin-top: 6px;
+  color: #d5dbf7;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.band-friend-open {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #ffd77a;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.band-friend-open:hover {
+  background: rgba(164, 188, 255, 0.1);
+}
+
+.band-friend-open:focus-visible {
+  outline: 2px solid #a8b8ff;
+}
+
+.band-friends-more {
+  margin-top: 12px;
+  min-height: 42px;
+  padding: 9px 20px;
+  border-radius: 999px;
+  font-weight: 650;
+}
+
 .band-review-skeleton {
   height: 180px;
 }
@@ -217,6 +312,10 @@
 }
 
 @media (max-width: 768px) {
+  .band-friend-open .stars {
+    display: none;
+  }
+
   .band-hero {
     min-height: 220px;
     margin-bottom: 22px;

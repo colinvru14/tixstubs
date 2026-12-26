@@ -2,6 +2,7 @@
 /**
  * Your account page.
  *   GET    → {username, fname, lname, email, photo, member_since: "YYYY-MM-DD", has_password,
+ *             hide_unrated (see account/privacy/),
  *             photos: whether photos are set up here, sign_ins: ["google", "apple"] that are connected}
  *   POST   {fname, lname} → changes your name; 422 with the problems otherwise
  *   DELETE {password} (or {username}, for an account with no password) → deletes the account and
@@ -16,7 +17,7 @@ require __DIR__ . '/../lib/media.php';
 $method = method('GET', 'POST', 'DELETE');
 $userId = require_user();
 
-$stmt = db()->prepare('SELECT username, fname, lname, email, password, photo, account_made FROM users WHERE id = ?');
+$stmt = db()->prepare('SELECT username, fname, lname, email, password, photo, account_made, hide_unrated FROM users WHERE id = ?');
 $stmt->execute([$userId]);
 $user = $stmt->fetch();
 if (!$user) {
@@ -37,6 +38,7 @@ if ($method === 'GET') {
         'has_password' => $user['password'] !== '',
         'photos' => photos_available(),
         'sign_ins' => $stmt->fetchAll(PDO::FETCH_COLUMN),
+        'hide_unrated' => (bool) $user['hide_unrated'],
     ]);
 }
 

@@ -1,0 +1,75 @@
+.visibility-choices {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+}
+
+.visibility-choices label {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: #a9b0cc;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.3s ease, text-shadow 0.3s ease, transform 0.35s var(--glass-spring);
+}
+
+.visibility-choices label:hover {
+  color: #ffffff;
+}
+
+.visibility-choices label.active {
+  color: #ffffff;
+  text-shadow: 0 1px 8px rgba(150, 175, 255, 0.55);
+}
+
+.visibility-choices label.off,
+.visibility-choices label.off input {
+  color: #6d7390;
+  cursor: not-allowed;
+}
+
+.visibility-choices input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.visibility-choices label:has(input:focus-visible) {
+  outline: 2px solid #a8b8ff;
+  outline-offset: 2px;
+}
+
+.visibility-hint {
+  margin: 10px 4px 0;
+  color: #a9b0cc;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.visibility-error {
+  margin: 8px 4px 0;
+  color: #ff9d9d;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 480px) {
+  .visibility-choices label {
+    gap: 6px;
+    padding: 6px 4px;
+    font-size: 0.8rem;
+  }
+}

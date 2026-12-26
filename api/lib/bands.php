@@ -1,6 +1,6 @@
 <?php
 /**
- * Bands: finding one, everyone's ratings of its shows, and its average setlist (from setlist.fm).
+ * Bands: finding one, everyone's public ratings of its shows, and its average setlist (from setlist.fm).
  *
  * Concerts keep the artist as it was typed; concerts.artist_key (band_key) is what says two of them are
  * the same band. Rows added without one (invites, rows from before the column) are filled in when
@@ -43,9 +43,9 @@ function search_bands(string $q, int $userId): array
     $want = band_key($q);
     $like = '%' . addcslashes($want, '%_\\') . '%';
     $stmt = db()->prepare(
-        "SELECT artist_key, MAX(artist) AS name, AVG(rating) AS average, COUNT(rating) AS ratings,
-                MAX(IF(rating IS NOT NULL OR user_id = ?, cover_img, '')) AS image
-           FROM concerts WHERE artist_key LIKE ? AND (rating IS NOT NULL OR user_id = ?)
+        "SELECT artist_key, MAX(artist) AS name, AVG(IF(visibility = 'public', rating, NULL)) AS average, COUNT(IF(visibility = 'public', rating, NULL)) AS ratings,
+                MAX(IF((rating IS NOT NULL AND visibility = 'public') OR user_id = ?, cover_img, '')) AS image
+           FROM concerts WHERE artist_key LIKE ? AND ((rating IS NOT NULL AND visibility = 'public') OR user_id = ?)
           GROUP BY artist_key ORDER BY artist_key = ? DESC, ratings DESC LIMIT 8"
     );
     $stmt->execute([$userId, $like, $userId, $want]);
@@ -102,14 +102,14 @@ function band_summary(string $name, int $userId): array
         return $stmt->fetchAll();
     };
     // the spelling most people used, among the ones you may know about
-    $names = $one('SELECT artist, COUNT(*) AS n FROM concerts WHERE artist_key = ? AND (rating IS NOT NULL OR user_id = ?) GROUP BY artist ORDER BY n DESC, artist LIMIT 1', [$key, $userId]);
-    $totals = $one('SELECT AVG(rating) AS average, COUNT(rating) AS ratings, COUNT(DISTINCT user_id) AS people FROM concerts WHERE artist_key = ? AND rating IS NOT NULL', [$key])[0];
-    $covers = $one("SELECT cover_img FROM concerts WHERE artist_key = ? AND rating IS NOT NULL AND cover_img <> '' ORDER BY id DESC LIMIT 1", [$key]);
+    $names = $one('SELECT artist, COUNT(*) AS n FROM concerts WHERE artist_key = ? AND ((rating IS NOT NULL AND visibility = \'public\') OR user_id = ?) GROUP BY artist ORDER BY n DESC, artist LIMIT 1', [$key, $userId]);
+    $totals = $one('SELECT AVG(rating) AS average, COUNT(rating) AS ratings, COUNT(DISTINCT user_id) AS people FROM concerts WHERE artist_key = ? AND rating IS NOT NULL AND visibility = \'public\'', [$key])[0];
+    $covers = $one("SELECT cover_img FROM concerts WHERE artist_key = ? AND rating IS NOT NULL AND visibility = 'public' AND cover_img <> '' ORDER BY id DESC LIMIT 1", [$key]);
     $spread = array_fill(1, 5, 0);
-    foreach ($one('SELECT GREATEST(1, CEIL(rating)) AS stars, COUNT(*) AS n FROM concerts WHERE artist_key = ? AND rating IS NOT NULL GROUP BY stars', [$key]) as $r) {
+    foreach ($one('SELECT GREATEST(1, CEIL(rating)) AS stars, COUNT(*) AS n FROM concerts WHERE artist_key = ? AND rating IS NOT NULL AND visibility = \'public\' GROUP BY stars', [$key]) as $r) {
         $spread[(int) $r['stars']] = (int) $r['n'];
     }
-    $songs = $one("SELECT MAX(favourite_song) AS name, COUNT(*) AS n FROM concerts WHERE artist_key = ? AND rating IS NOT NULL AND favourite_song <> '' GROUP BY favourite_song ORDER BY n DESC, name LIMIT 5", [$key]);
+    $songs = $one("SELECT MAX(favourite_song) AS name, COUNT(*) AS n FROM concerts WHERE artist_key = ? AND rating IS NOT NULL AND visibility = 'public' AND favourite_song <> '' GROUP BY favourite_song ORDER BY n DESC, name LIMIT 5", [$key]);
     $mine = $one('SELECT id, date, location, rating FROM concerts WHERE artist_key = ? AND user_id = ? ORDER BY date DESC', [$key, $userId]);
     return [
         'name' => $names[0]['artist'] ?? $name,

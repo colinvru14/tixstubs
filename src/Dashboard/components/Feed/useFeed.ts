@@ -1,3 +1,4 @@
+import type { Visibility } from '../Visibility';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../../api';
 import { Person } from '../People';
@@ -16,6 +17,8 @@ export interface FeedPost {
   rating: number;
   rating_note: string;
   favourite_song: string;
+  /** Friends-only ones reach you because they're a friend's; private ones are yours. */
+  visibility: Visibility;
   /** When it was rated; null for ratings from before that was kept. */
   rated_at: string | null;
   by: Person & { me: boolean };

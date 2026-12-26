@@ -125,7 +125,7 @@ function InviteCard({ invite, answer, onAnswer, onGoTo }: {
           </p>
         )}
         {invite.have_it && !done && (
-          <p className="invite-note"><FontAwesomeIcon icon={faLink} /> You already have this {festival ? 'festival' : 'show'}. Accepting links it, no duplicate.</p>
+          <p className="invite-note"><FontAwesomeIcon icon={faLink} /> You already have this {festival ? 'festival' : 'show'}. Accepting links it, no duplicate.{invite.opens_yours && ' Yours is set to “Only me”, so it’ll change to “Friends only”.'}</p>
         )}
 
         {step === 'choose' && !done && (

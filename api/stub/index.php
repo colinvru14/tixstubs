@@ -19,13 +19,13 @@ if ($stubId === null) {
     $me['rating'] = $concert['rating'] === null ? null : (float) $concert['rating'];
     $me['rating_note'] = $concert['rating_note'];
     if (isset($concert['kind'])) {
-        $me['saw'] = festival_artists((int) $concert['id']);
+        $me['saw'] = festival_artists((int) $concert['id'], $userId);
     }
     $members = [$me];
     $invited = [];
     $comments = [];
 } else {
-    $members = stub_members($stubId);
+    $members = stub_members($stubId, $userId);
     $stmt = db()->prepare(
         "SELECT i.id, i.from_user, u.username, u.fname, u.lname, u.photo
            FROM stub_invites i JOIN users u ON u.id = i.to_user
@@ -54,8 +54,10 @@ respond([
         'me' => (int) $m['user_id'] === $userId,
         'rating' => $m['rating'],
         'rating_note' => $m['rating_note'],
+        'rating_hidden' => $m['rating_hidden'] ?? false,
     ] + person($m) + (isset($m['saw']) ? ['saw' => $m['saw']] : []), $members),
     'invited' => $invited,
     'emailed' => $stubId === null ? [] : sent_email_invites($userId, $stubId), // only your own: the others don't see the addresses
     'comments' => $comments,
+    'shared' => stub_is_shared($stubId, $userId), // others are on it or invited: it can't be "Only me"
 ]);

@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `email` text NOT NULL,
   `account_made` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `photo` varchar(64) NOT NULL DEFAULT '' COMMENT 'profile photo file name in upload_dir/avatars, or empty',
+  `hide_unrated` tinyint DEFAULT 0 COMMENT '1: friends do not see past shows without a rating; null: they do, but this person has not been told yet',
   `login_version` int NOT NULL DEFAULT 0 COMMENT 'goes up with a new password, which ends older sessions',
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`)
@@ -32,6 +33,7 @@ CREATE TABLE IF NOT EXISTS `concerts` (
   `stage` varchar(200) NOT NULL DEFAULT '' COMMENT 'at that festival',
   `rated_at` datetime DEFAULT NULL COMMENT 'UTC, when the rating or note last changed; NULL for ratings from before it was kept',
   `user_id` int NOT NULL,
+  `visibility` enum('public','friends','private') NOT NULL DEFAULT 'public' COMMENT 'who may see it: private is only its owner',
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
   KEY `stub_id` (`stub_id`),
