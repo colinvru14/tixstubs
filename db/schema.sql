@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS `concerts` (
   `rated_at` datetime DEFAULT NULL COMMENT 'UTC, when the rating or note last changed; NULL for ratings from before it was kept',
   `user_id` int NOT NULL,
   `visibility` enum('public','friends','private') NOT NULL DEFAULT 'public' COMMENT 'who may see it: private is only its owner',
+  `held` tinyint NOT NULL DEFAULT 0 COMMENT '1: reported, so only its owner sees it',
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
   KEY `stub_id` (`stub_id`),
@@ -71,6 +72,7 @@ CREATE TABLE IF NOT EXISTS `stub_comments` (
   `user_id` int NOT NULL,
   `body` varchar(2000) NOT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `held` tinyint NOT NULL DEFAULT 0 COMMENT '1: reported, so only its owner sees it',
   PRIMARY KEY (`id`),
   KEY `stub_id` (`stub_id`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -110,6 +112,7 @@ CREATE TABLE IF NOT EXISTS `rating_comments` (
   `user_id` int NOT NULL,
   `body` varchar(2000) NOT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `held` tinyint NOT NULL DEFAULT 0 COMMENT '1: reported, so only its owner sees it',
   PRIMARY KEY (`id`),
   KEY `concert_id` (`concert_id`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -203,6 +206,7 @@ CREATE TABLE IF NOT EXISTS `stub_media` (
   `duration` decimal(7,2) DEFAULT NULL COMMENT 'seconds, for videos',
   `created_at` datetime NOT NULL COMMENT 'UTC',
   `ready_at` datetime DEFAULT NULL COMMENT 'UTC',
+  `held` tinyint NOT NULL DEFAULT 0 COMMENT '1: reported, so only its owner sees it',
   PRIMARY KEY (`id`),
   KEY `stub_status` (`stub_id`, `status`),
   KEY `user_id` (`user_id`),
@@ -269,4 +273,45 @@ CREATE TABLE IF NOT EXISTS `attempts` (
   PRIMARY KEY (`id`),
   KEY `attempt_key` (`attempt_key`, `created_at`),
   KEY `created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: blocking people, and reporting what they post.
+CREATE TABLE IF NOT EXISTS `blocks` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL COMMENT 'who blocked',
+  `blocked_id` int NOT NULL,
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `pair` (`user_id`, `blocked_id`),
+  KEY `blocked_id` (`blocked_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- What people reported (see api/lib/safety.php). Kept for a year.
+CREATE TABLE IF NOT EXISTS `reports` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `reporter_id` int NOT NULL,
+  `owner_id` int NOT NULL COMMENT 'whose it is',
+  `kind` enum('rating','comment','stub_comment','media','person') NOT NULL,
+  `target_id` int NOT NULL COMMENT 'the concert, comment, photo or user',
+  `reason` varchar(20) NOT NULL,
+  `details` text NOT NULL,
+  `snapshot` text NOT NULL COMMENT 'what it said when it was reported',
+  `token_hash` char(64) NOT NULL COMMENT 'sha256 of the secret in the email link',
+  `status` enum('open','kept','hidden') NOT NULL DEFAULT 'open',
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `once` (`reporter_id`, `kind`, `target_id`),
+  KEY `target` (`kind`, `target_id`),
+  KEY `token_hash` (`token_hash`),
+  KEY `owner_id` (`owner_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: likes on ratings and comments (see api/lib/likes.php).
+CREATE TABLE IF NOT EXISTS `likes` (
+  `kind` enum('rating','comment','stub_comment') NOT NULL,
+  `target_id` int NOT NULL COMMENT 'the concert or the comment',
+  `user_id` int NOT NULL,
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`kind`, `target_id`, `user_id`),
+  KEY `user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -29,6 +29,7 @@ if ($method === 'DELETE') {
     if (!$comment) {
         respond(['status' => 0, 'message' => 'Comment not found'], 404);
     }
+    drop_likes('comment', '?', [$id]);
     db()->prepare('DELETE FROM rating_comments WHERE id = ?')->execute([$id]);
     if (!open_rating((int) $comment['concert_id'], $userId)) { // taken back a comment on a rating that's since been closed to them
         respond(['status' => 1, 'comments' => []]);

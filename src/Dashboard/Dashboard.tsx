@@ -9,7 +9,7 @@ import { ConcertForm, EventType, FestivalForm } from "./components/AddConcert/co
 import { EditEventContext, EditTarget, OpenEventContext, OpenTarget } from "./components/EventDetails";
 import { daysFromToday } from "./components/EventTile";
 import { api } from "../api";
-import { useAuth, useUser } from "../auth";
+import { useAuth, useSetlistFmImport, useUser } from "../auth";
 import { takePendingInvite } from "../Invite";
 import './css/Dashboard.css';
 
@@ -33,6 +33,7 @@ const ADD_HEADINGS: Record<EventType, { eyebrow: string; title: string }> = {
 export function Dashboard() {
   const user = useUser();
   const { logout } = useAuth();
+  const setlistFm = useSetlistFmImport();
   // a feed post has its own address (/feed/<id>), so Back and shared links work
   const postMatch = useMatch("/feed/:postId");
   const postId = Number(postMatch?.params.postId) || null;
@@ -248,7 +249,7 @@ export function Dashboard() {
                   <button className="back-link glass" onClick={() => setAdding(null)}>
                     <FontAwesomeIcon icon={faArrowLeft} /> Back
                   </button>
-                  <p className="eyebrow">{ADD_HEADINGS[adding].eyebrow}</p>
+                  <p className="eyebrow">{adding === EventType.Import && setlistFm ? "From setlist.fm, Ticketmaster or StubHub" : ADD_HEADINGS[adding].eyebrow}</p>
                   <h1 className="greeting">{ADD_HEADINGS[adding].title}</h1>
                 </div>
               </div>

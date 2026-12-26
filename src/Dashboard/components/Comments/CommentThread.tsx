@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPaperPlane } from '@fortawesome/free-solid-svg-icons';
 import { Avatar, Person, fullName, timeAgo } from '../People';
+import { LikeButton } from '../Likes';
 import { PersonLink } from '../Profile/PersonLink';
+import { SafetyButton } from '../Safety';
 import './css/Comments.css';
 
 export interface ThreadComment extends Person {
@@ -10,11 +12,18 @@ export interface ThreadComment extends Person {
   body: string;
   created_at: string;
   mine: boolean;
+  likes: number;
+  /** You like it. */
+  liked: boolean;
+  /** A couple of your friends who do. */
+  liked_by: Person[];
   /** You can delete it: your own, or one on your rating. Defaults to `mine`. */
   can_delete?: boolean;
 }
 
 interface CommentThreadProps {
+  /** Which comments these are, for reporting one. */
+  kind: 'comment' | 'stub_comment';
   comments: ThreadComment[];
   /** Posts a comment; rejects with the API error to show. */
   onPost: (body: string) => Promise<unknown>;
@@ -27,7 +36,7 @@ interface CommentThreadProps {
 }
 
 /** A chat-like thread with a box to add to it. Cmd/Ctrl+Enter posts. */
-export function CommentThread({ comments, onPost, onDelete, placeholder, emptyText, autoFocus }: CommentThreadProps) {
+export function CommentThread({ kind, comments, onPost, onDelete, placeholder, emptyText, autoFocus }: CommentThreadProps) {
   const [draft, setDraft] = useState('');
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState('');
@@ -73,8 +82,10 @@ export function CommentThread({ comments, onPost, onDelete, placeholder, emptyTe
                   {(c.can_delete ?? c.mine) && (
                     <button type="button" className="comment-delete" onClick={() => remove(c)}>Delete</button>
                   )}
+                  {!c.mine && <SafetyButton person={c} target={{ kind, id: c.id }} />}
                 </div>
                 <p className="comment-body">{c.body}</p>
+                <LikeButton kind={kind} id={c.id} likes={c.likes} liked={c.liked} liked_by={c.liked_by} mine={c.mine} small />
               </div>
             </li>
           ))}

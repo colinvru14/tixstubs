@@ -1,12 +1,14 @@
 import { useCallback, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCalendarDays, faChevronDown, faMusic, faPlus, faTicket } from "@fortawesome/free-solid-svg-icons";
+import { useSetlistFmImport } from "../../../auth";
 import { useDismiss } from "../../../CrowdNote";
 import { EventType } from "../AddConcert/components";
 
-/** The "Add event" pill in the page header; opens a menu to pick concert, festival or a Ticketmaster import. */
+/** The "Add event" pill in the page header; opens a menu to pick concert, festival or importing past shows. */
 export function AddEventButton({ onSelect }: { onSelect: (type: EventType) => void }) {
   const [open, setOpen] = useState(false);
+  const setlistFm = useSetlistFmImport();
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(ref, open, close);
@@ -42,8 +44,8 @@ export function AddEventButton({ onSelect }: { onSelect: (type: EventType) => vo
           <button className="menu-item rich" role="menuitem" onClick={() => choose(EventType.Import)}>
             <span className="menu-icon"><FontAwesomeIcon icon={faTicket} /></span>
             <span>
-              Import ticket history
-              <small>Your Ticketmaster or StubHub orders</small>
+              Import past shows
+              <small>From {setlistFm && "setlist.fm, "}Ticketmaster or StubHub</small>
             </span>
           </button>
         </div>

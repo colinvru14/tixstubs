@@ -110,7 +110,7 @@ function sent_invite_links(int $userId): array
 function claim_email_invite(array $invite, int $userId, bool $friends): bool
 {
     $from = (int) $invite['from_user'];
-    if ($from === $userId) {
+    if ($from === $userId || is_blocked($from, $userId)) {
         return false;
     }
     $pdo = db();

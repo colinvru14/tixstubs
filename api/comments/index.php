@@ -13,9 +13,11 @@ if ($method === 'DELETE') {
     $id = query_id();
     $stmt = db()->prepare('DELETE FROM stub_comments WHERE id = ? AND user_id = ?');
     $stmt->execute([$id, $userId]);
-    $stmt->rowCount()
-        ? respond(['status' => 1, 'message' => 'Comment deleted'])
-        : respond(['status' => 0, 'message' => 'Comment not found'], 404);
+    if (!$stmt->rowCount()) {
+        respond(['status' => 0, 'message' => 'Comment not found'], 404);
+    }
+    drop_likes('stub_comment', '?', [$id]);
+    respond(['status' => 1, 'message' => 'Comment deleted']);
 }
 
 $concert = my_event($userId);

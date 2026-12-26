@@ -369,3 +369,54 @@
     transition: none;
   }
 }
+
+.import-orders-start h2 {
+  margin: 0 0 12px;
+  color: #ffffff;
+  font-size: 1.2rem;
+}
+
+.import-setlistfm {
+  margin-bottom: 18px;
+}
+
+.import-setlistfm > p:first-of-type {
+  margin: 0 0 18px;
+  color: #c3cdf7;
+  line-height: 1.55;
+}
+
+.import-setlistfm-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.import-setlistfm-row input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.import-setlistfm .import-orders-error {
+  margin: 14px 0 0;
+}
+
+.import-orders-source {
+  color: #a9b0cc;
+}
+
+.import-orders-source a,
+.import-orders-meta a {
+  color: #a9b9f5;
+}
+
+.import-beta {
+  margin-left: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: #c3cdf7;
+  font-size: 0.72rem;
+  font-weight: 600;
+  vertical-align: 2px;
+  background: rgba(114, 140, 233, 0.24);
+}

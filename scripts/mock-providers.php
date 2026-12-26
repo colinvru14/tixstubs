@@ -9,6 +9,7 @@
  * in: 403). Refresh tokens: "ref-good" works; anything else has been revoked.
  *
  * setlist.fm (setlistfm_url = http://this/setlistfm): knows every band except names with "nobody" in them.
+ * Someone's attended shows: "zz fan" has 21 on two pages, "zzempty" none, "zzbroken" fails; nobody else exists.
  * Each has the same five shows (one of them empty), and the first of them for any date.
  *
  * Google and Apple: the sign-in pages say yes straight away, as the person named in the `mock_who`
@@ -53,6 +54,20 @@ if (str_starts_with($path, '/setlistfm/')) {
     $name = $_GET['artistName'] ?? '';
     if (($_SERVER['HTTP_X_API_KEY'] ?? '') !== 'mock-setlist-key') {
         out(403, ['message' => 'Forbidden']);
+    } elseif (preg_match('#^/setlistfm/user/([^/]+)/attended$#', $path, $m)) {
+        $who = rawurldecode($m[1]);
+        $all = array_map(fn ($i) => [
+            'artist' => ['name' => "ZS Attended $i"], 'eventDate' => sprintf('%02d-05-2019', $i), 'url' => "https://www.setlist.fm/setlist/zs-$i.html",
+            'venue' => ['name' => 'Zz Hall', 'city' => ['name' => 'Zzville', 'country' => ['code' => 'CA']]],
+        ], range(1, 21));
+        $page = (int) ($_GET['p'] ?? 1);
+        if ($who === 'zz fan' && $page <= 2) {
+            out(200, ['itemsPerPage' => 20, 'page' => $page, 'total' => 21, 'setlist' => array_slice($all, 20 * ($page - 1), 20)]);
+        } elseif ($who === 'zzbroken') {
+            out(500, ['message' => 'oops']);
+        } else {
+            out(404, ['code' => 404, 'message' => $who === 'zzempty' ? 'not found' : "$who not found"]);
+        }
     } elseif (stripos($name, 'nobody') !== false) {
         out(404, ['message' => 'not found']);
     } elseif ($path === '/setlistfm/search/artists') {

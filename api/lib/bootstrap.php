@@ -261,7 +261,7 @@ function valid_url_or_empty(string $value): bool
 }
 
 /** GETs a JSON document from a third-party API. Returns null on any failure. */
-function fetch_json(string $url, array $headers = [], ?int &$code = null): ?array
+function fetch_json(string $url, array $headers = [], ?int &$code = null, ?array &$error = null): ?array
 {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
@@ -273,11 +273,14 @@ function fetch_json(string $url, array $headers = [], ?int &$code = null): ?arra
     $body = curl_exec($ch);
     $code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch);
-    if ($body === false || $code < 200 || $code >= 300) {
+    $data = is_string($body) ? json_decode($body, true) : null;
+    $data = is_array($data) ? $data : null;
+    $error = null;
+    if ($code < 200 || $code >= 300) {
+        $error = $data; // what it said went wrong, if it did
         return null;
     }
-    $data = json_decode((string) $body, true);
-    return is_array($data) ? $data : null;
+    return $data;
 }
 
 /**

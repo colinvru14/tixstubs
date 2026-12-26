@@ -24,6 +24,7 @@ the site at `/`, the API at `/api/`.
   [crowdnote]
   session_dir=/home/<account>/.crowdnote-sessions
   setlistfm_key=...       # https://api.setlist.fm/docs/1.0/index.html
+  beta_setlistfm_import=... # who can import from setlist.fm: usernames with commas between them, or *
   ticketmaster_key=...    # https://developer.ticketmaster.com (also powers Discover)
   spotify_client_id=...   # optional, for Connect Spotify: an app at https://developer.spotify.com/dashboard
   spotify_client_secret=...
