@@ -31,8 +31,23 @@ function concert_input(array $in): array
 }
 
 /** The columns a concert is sent to the app with. festival_id, festival (its name) and stage: seen at one of your festivals. */
-const CONCERT_COLUMNS = 'id, artist, shared_with, date, location, cover_img, rating, rating_note, favourite_song, stub_id,
+const CONCERT_COLUMNS = 'id, artist, shared_with, date, location, cover_img, rating, rating_note, favourite_song, visibility, stub_id,
     festival_id, stage, (SELECT f.festival FROM festivals f WHERE f.id = concerts.festival_id) AS festival';
+
+/**
+ * Who may see a concert: 'public' (everyone sees it once it's rated; friends see it on your profile), 'friends' or
+ * 'private' (only you). Returns $default if there's none, or answers 422.
+ */
+function visibility_input(mixed $value, string $default = 'public'): string
+{
+    if ($value === null) {
+        return $default;
+    }
+    if (!in_array($value, ['public', 'friends', 'private'], true)) {
+        respond(['status' => 0, 'message' => 'Pick who can see it: everyone, friends or only you.'], 422);
+    }
+    return $value;
+}
 
 /** A concert row as the app wants it: the rating as a number (MySQL hands decimals over as text). */
 function concert_out(array $row): array

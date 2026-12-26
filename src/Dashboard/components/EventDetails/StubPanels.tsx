@@ -8,12 +8,15 @@ import { SheetEmpty, SheetSection } from './EventSheet';
 import { EmailInvite, FriendsData, cancelEmailInvite, loadFriends, looksLikeEmail, matchesPerson, sendEmailInvite, sendFriendRequest } from '../Friends';
 import { CommentThread, ThreadComment } from '../Comments';
 import { StubRef, isFestivalRef, stubBody, stubParams } from './stubRef';
+import { PersonLink } from '../Profile/PersonLink';
 import './css/StubPanels.css';
 
 interface Member extends Person {
   me: boolean;
   rating: number | null;
   rating_note: string;
+  /** They keep it to themselves, or to friends and you aren't one. */
+  rating_hidden?: boolean;
   /** On a festival: the artists they saw there. */
   saw?: SeenArtist[];
 }
@@ -37,6 +40,8 @@ export interface Stub {
   stub_id: number | null;
   members: Member[];
   invited: Invited[];
+  /** Others are on it or invited to it. */
+  shared: boolean;
   /** Invites you emailed that haven't been used. Only yours. */
   emailed: EmailInvite[];
   comments: ThreadComment[];
@@ -75,6 +80,8 @@ export function useStub(ref: StubRef) {
 }
 
 interface WentWithProps {
+  /** You've set it to "Only me": no adding friends until that changes. */
+  onlyMe?: boolean;
   of: StubRef;
   /** For a concert: your rating as it is now, which can be newer than the stub's. */
   mine?: { rating: number | null; rating_note: string };
@@ -85,7 +92,7 @@ interface WentWithProps {
 }
 
 /** Who went: you and the friends on the stub with their ratings, people invited, and adding more. */
-export function WentWith({ of, mine, stub, failed, reload, upcoming }: WentWithProps) {
+export function WentWith({ of, mine, stub, failed, reload, upcoming, onlyMe }: WentWithProps) {
   const [adding, setAdding] = useState(false);
   const festival = isFestivalRef(of);
   const what = festival ? 'festival' : 'show';
@@ -97,7 +104,7 @@ export function WentWith({ of, mine, stub, failed, reload, upcoming }: WentWithP
     api.delete('stub-invite/', { params: { id: invite.id } }).then(reload).catch((error) => console.error(error));
 
   return (
-    <SheetSection title={upcoming ? 'Going with' : 'Went with'} badge={average !== null ? `Group ${average.toFixed(1)} ★` : undefined}>
+    <SheetSection title={upcoming ? 'Going with' : 'Went with'} tab="friends" badge={average !== null ? `Group ${average.toFixed(1)} ★` : undefined}>
       {stub === null ? (
         failed ? (
           <SheetEmpty icon={<FontAwesomeIcon icon={faUserPlus} />}>Couldn't load who went. Try reopening this {what}.</SheetEmpty>
@@ -106,7 +113,7 @@ export function WentWith({ of, mine, stub, failed, reload, upcoming }: WentWithP
         )
       ) : (
         <div className="went-with">
-          {others.length === 0 && stub.invited.length === 0 && stub.emailed.length === 0 && !adding && (
+          {others.length === 0 && stub.invited.length === 0 && stub.emailed.length === 0 && !adding && !onlyMe && (
             <p className="went-with-hint">
               {upcoming
                 ? `Going with friends? Add them and this ${what} lands in their CrowdNote too.`
@@ -163,7 +170,9 @@ export function WentWith({ of, mine, stub, failed, reload, upcoming }: WentWithP
             </ul>
           )}
 
-          {adding ? (
+          {onlyMe ? (
+            <p className="went-with-hint">Only you can see this show. To add friends, change who can see it first.</p>
+          ) : adding ? (
             <FriendSearch
               of={of}
               exclude={[...stub.members, ...stub.invited].map((p) => p.username)}
@@ -186,10 +195,10 @@ const sawText = (n: number) => (n === 0 ? 'Hasn’t picked any artists yet' : `S
 function MemberRow({ member, upcoming }: { member: Member; upcoming: boolean }) {
   return (
     <li className={`person${member.me ? ' me' : ''}`}>
-      <Avatar person={member} size={38} />
+      <PersonLink person={member} quiet><Avatar person={member} size={38} /></PersonLink>
       <div className="person-text">
         <span className="person-name">
-          {member.me ? 'You' : fullName(member)}
+          <PersonLink person={member}>{member.me ? 'You' : fullName(member)}</PersonLink>
         </span>
         {!upcoming && member.rating !== null ? (
           <span className="person-rating">
@@ -197,7 +206,7 @@ function MemberRow({ member, upcoming }: { member: Member; upcoming: boolean }) 
             <span className="person-rating-words">{member.rating} · {ratingWords(member.rating)}</span>
           </span>
         ) : (
-          <span className="person-sub">{member.me && !member.saw ? `@${member.username}` : upcoming ? `@${member.username}` : member.saw ? sawText(member.saw.length) : 'Hasn’t rated it yet'}</span>
+          <span className="person-sub">{member.me && !member.saw ? `@${member.username}` : upcoming ? `@${member.username}` : member.saw ? sawText(member.saw.length) : member.rating_hidden ? 'Keeps their rating private' : 'Hasn’t rated it yet'}</span>
         )}
         {!upcoming && member.rating !== null && member.rating_note && !member.me && (
           <q className="person-note">{member.rating_note}</q>
@@ -372,7 +381,7 @@ export function Comments({ of, stub, reload }: { of: StubRef; stub: Stub | null;
   const what = isFestivalRef(of) ? 'festival' : 'show';
 
   return (
-    <SheetSection title="Comments" badge={count > 0 ? String(count) : undefined}>
+    <SheetSection title="Comments" tab="comments" badge={count > 0 ? String(count) : undefined}>
       {stub.stub_id === null ? (
         <SheetEmpty icon={<FontAwesomeIcon icon={faCommentDots} />}>
           Add the friends you went with and you can talk about the {what} here.

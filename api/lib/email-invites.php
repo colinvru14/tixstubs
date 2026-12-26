@@ -24,6 +24,21 @@ function email_hash(string $email): string
     return hash('sha256', mb_strtolower(trim($email)));
 }
 
+/** Whether anyone else is on a stub, or has an invite to it waiting. Then nobody's copy can be "Only me". */
+function stub_is_shared(?int $stubId, int $userId): bool
+{
+    if (!$stubId) {
+        return false;
+    }
+    $stmt = db()->prepare(
+        "SELECT 1 FROM concerts WHERE stub_id = ? AND user_id <> ?
+         UNION SELECT 1 FROM stub_invites WHERE stub_id = ? AND status = 'pending'
+         UNION SELECT 1 FROM email_invites WHERE stub_id = ? AND status = 'pending' AND created_at > ?"
+    );
+    $stmt->execute([$stubId, $userId, $stubId, $stubId, gmdate('Y-m-d H:i:s', time() - EMAIL_INVITE_DAYS * 86400)]);
+    return (bool) $stmt->fetchColumn();
+}
+
 /** Deletes invites that have run out, address and all. */
 function purge_email_invites(): void
 {

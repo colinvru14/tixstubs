@@ -6,6 +6,7 @@
 
 /* Friends / You */
 .feed-switch {
+  position: relative;
   display: inline-flex;
   gap: 4px;
   margin: 0 0 24px;
@@ -14,6 +15,8 @@
 }
 
 .feed-switch-button {
+  position: relative;
+  z-index: 1;
   padding: 9px 22px;
   border: none;
   border-radius: 999px;
@@ -23,7 +26,7 @@
   font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
-  transition: color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease, transform 0.35s var(--glass-spring);
+  transition: color 0.3s ease, text-shadow 0.3s ease, transform 0.35s var(--glass-spring);
 }
 
 .feed-switch-button:hover {
@@ -36,8 +39,7 @@
 
 .feed-switch-button.active {
   color: #ffffff;
-  background: var(--glass-primary);
-  box-shadow: var(--glass-primary-shadow);
+  text-shadow: 0 1px 8px rgba(150, 175, 255, 0.55);
 }
 
 .feed-switch-button:focus-visible {
@@ -520,4 +522,11 @@
   margin: 0;
   color: #8f96b8;
   font-size: 0.92rem;
+}
+
+.post-who .visibility-mark {
+  margin-left: 10px;
+  color: #a9b8f3;
+  font-size: 0.84rem;
+  white-space: nowrap;
 }

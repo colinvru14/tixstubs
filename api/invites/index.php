@@ -26,7 +26,7 @@ function invite_concert(array $invite): ?array
 /** Your own copy of the same show (same artist and date), preferring one not shared yet. */
 function my_copy(array $concert, int $userId): ?array
 {
-    $stmt = db()->prepare('SELECT id, stub_id FROM concerts WHERE user_id = ? AND LOWER(artist) = LOWER(?) AND date = ? ORDER BY stub_id IS NULL DESC, id LIMIT 1');
+    $stmt = db()->prepare('SELECT id, stub_id, visibility FROM concerts WHERE user_id = ? AND LOWER(artist) = LOWER(?) AND date = ? ORDER BY stub_id IS NULL DESC, id LIMIT 1');
     $stmt->execute([$userId, $concert['artist'], $concert['date']]);
     return $stmt->fetch() ?: null;
 }
@@ -52,9 +52,10 @@ if ($method === 'GET') {
             'from' => person($invite),
             'created_at' => utc_iso($invite['created_at']),
             'concert' => array_intersect_key($concert, array_flip(['artist', 'shared_with', 'date', 'location', 'cover_img'])),
-            'members' => array_map('person', stub_members((int) $invite['stub_id'])),
+            'members' => array_map('person', stub_members((int) $invite['stub_id'], $userId)),
             'have_it' => $copy !== null,
-        ] + ($festival ? ['festival' => ['end_date' => $festival['end_date'], 'saw' => festival_artists((int) $festival['id'])]] : []);
+            'opens_yours' => $copy !== null && $copy['stub_id'] === null && ($copy['visibility'] ?? '') === 'private', // it's "Only me": accepting makes it friends only
+        ] + ($festival ? ['festival' => ['end_date' => $festival['end_date'], 'saw' => festival_artists((int) $festival['id'], $userId)]] : []);
     }
     respond($out);
 }
@@ -93,7 +94,8 @@ $copy = my_copy($concert, $userId);
 if ($copy && (int) $copy['stub_id'] === $stubId) {
     $concertId = (int) $copy['id']; // already on it
 } elseif ($copy && $copy['stub_id'] === null) {
-    $pdo->prepare('UPDATE concerts SET stub_id = ? WHERE id = ? AND user_id = ?')->execute([$stubId, $copy['id'], $userId]);
+    // a shared show can't be "Only me"
+    $pdo->prepare("UPDATE concerts SET stub_id = ?, visibility = IF(visibility = 'private', 'friends', visibility) WHERE id = ? AND user_id = ?")->execute([$stubId, $copy['id'], $userId]);
     $concertId = (int) $copy['id'];
 } else {
     $pdo->prepare('INSERT INTO concerts (artist, shared_with, date, location, cover_img, stub_id, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -109,7 +111,7 @@ respond(['status' => 1, 'message' => 'Added to your shows', 'concert_id' => $con
 /** Accepts an invite to a festival: yours if you have it already, or a copy, with the artists you saw too. */
 function join_festival(array $festival, int $stubId, int $userId, mixed $picks): never
 {
-    $saw = festival_artists((int) $festival['id']);
+    $saw = festival_artists((int) $festival['id'], $userId);
     if ($picks !== 'all') {
         $picks = is_array($picks) ? $picks : [];
         $saw = array_filter($saw, fn ($s) => in_array($s['id'], $picks, true));
@@ -120,7 +122,7 @@ function join_festival(array $festival, int $stubId, int $userId, mixed $picks):
         $copy = my_festival_copy($festival, $userId);
         $own = $copy && $copy['stub_id'] !== null ? (int) $copy['stub_id'] : null;
         if ($own !== null && $own !== $stubId) {
-            if (count(stub_members($own)) === 1) {
+            if (count(stub_members($own, $userId)) === 1) {
                 merge_stub($own, $stubId); // only you were on it: your photos come along
             } else {
                 $copy = null; // shared with other people already

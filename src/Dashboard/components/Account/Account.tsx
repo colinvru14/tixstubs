@@ -1,13 +1,14 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCamera, faKey, faLock, faTrashCan, faUser, faAt } from '@fortawesome/free-solid-svg-icons';
+import { faCamera, faKey, faLock, faTrashCan, faUser, faAt, faEye } from '@fortawesome/free-solid-svg-icons';
 import { FaApple } from 'react-icons/fa';
 import { FcGoogle } from 'react-icons/fc';
 import { api } from '../../../api';
 import { useAuth } from '../../../auth';
 import { AuthField } from '../../../SignIn/AuthField';
 import { Avatar } from '../People';
+import { clearProfiles, profilePath } from '../Profile';
 import { PhotoCropper } from './PhotoCropper';
 import '../../../SignIn/css/Auth.css';
 import './css/Account.css';
@@ -20,6 +21,8 @@ interface AccountData {
   photo: string;
   member_since: string; // YYYY-MM-DD
   has_password: boolean;
+  /** Friends don't see past shows you haven't rated on your profile. */
+  hide_unrated: boolean;
   photos: boolean;
   sign_ins: ('google' | 'apple')[];
 }
@@ -88,6 +91,7 @@ export function AccountPage() {
       <ProfileCard account={account} onChange={update} />
       <div className="account-main">
         <NameForm account={account} onChange={update} />
+        <PrivacyForm account={account} onChange={update} />
         {account.has_password && <PasswordForm />}
         <DeleteAccount account={account} />
       </div>
@@ -237,6 +241,41 @@ function NameForm({ account, onChange }: { account: AccountData; onChange: (c: P
           <button type="submit" className="glass glass-primary" disabled={busy || !changed}>{busy ? 'Saving…' : 'Save name'}</button>
         </div>
       </form>
+    </section>
+  );
+}
+
+/** Whether friends see shows you haven't rated. Saves as you switch it. */
+function PrivacyForm({ account, onChange }: { account: AccountData; onChange: (c: Partial<AccountData>) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const shown = !account.hide_unrated;
+
+  const flip = () => {
+    setBusy(true);
+    setError('');
+    api
+      .post('account/privacy/', { hide_unrated: shown })
+      .then(() => {
+        clearProfiles(); // your own profile, as friends see it
+        onChange({ hide_unrated: shown });
+      })
+      .catch((e) => setError(errorMessage(e, 'That couldn’t be saved. Please try again.')))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <section className="account-panel">
+      <h2 className="account-panel-title"><FontAwesomeIcon icon={faEye} /> Your profile</h2>
+      <p className="account-panel-sub">Only your friends can open it. <Link to={profilePath(account.username)}>See what they see</Link></p>
+      <label className="account-switch">
+        <span>
+          <strong>Show friends the shows I haven’t rated</strong>
+          <small>Past shows only. Upcoming shows are never on your profile.</small>
+        </span>
+        <input type="checkbox" role="switch" checked={shown} disabled={busy} onChange={flip} />
+      </label>
+      {error && <p className="account-error" role="alert">{error}</p>}
     </section>
   );
 }

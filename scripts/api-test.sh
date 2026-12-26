@@ -260,6 +260,102 @@ for i in $(seq 1 21); do req b POST concerts/ "{\"artist\":\"Page $i\",\"date\":
 NEXT=$(req a GET feed/ | grep -o '"next":"[^"]*"' | cut -d'"' -f4)
 check "feed: pages of 20"       '20' "$(req a GET feed/ | grep -o '"by":' | wc -l | tr -d ' ')"
 check "feed: next page cursor"  '|' "$NEXT"
+# profiles: a friend's rated shows and the numbers from them; unrated shows and strangers' profiles stay closed
+t "profile: who"                "{\"person\":{\"username\":\"$V\",\"fname\":\"Bob\",\"lname\":\"B\",\"photo\":\"\",\"me\":false,\"since\":\"20" a GET "profile/?username=$V"
+check "profile: stats add up"   "$(mysql_cli "$DB_NAME" -N -e "SELECT CONCAT('\"shows\":', COUNT(*), ',\"rated\":', COUNT(rating), ',\"artists\":', COUNT(DISTINCT artist)) FROM concerts WHERE (rating IS NOT NULL OR date < CURDATE()) AND user_id = (SELECT id FROM users WHERE username = '$V')")" "$(req a GET "profile/?username=$V")"
+t "profile: unrated too"        "\"id\":$FUN,\"artist\":\"Feed Unrated\",\"shared_with\":\"\",\"date\":\"2022-01-02\",\"location\":\"\",\"cover_img\":\"\",\"rating\":null" a GET "profile/?username=$V"
+UPC=$(req b POST concerts/ '{"artist":"Feed Upcoming","date":"2099-01-02"}' | newid)
+check "profile: upcoming never"  '0' "$(req a GET "profile/?username=$V" | grep -c 'Feed Upcoming')"
+t "profile: search, upcoming neither" '{"found":{"count":0' a GET "profile/?username=$V&q=feed%20upcoming"
+check "profile: unrated still not in the feed" '0' "$({ req a GET feed/; req a GET 'feed/?who=everyone'; req a GET 'band/?name=Feed+Unrated'; } | grep -c "\"id\":$FUN,")"
+t "profile: latest show first"  "\"posts\":[{\"id\":$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM concerts WHERE (rating IS NOT NULL OR date < CURDATE()) AND user_id = (SELECT id FROM users WHERE username = '$V') ORDER BY date DESC, id DESC LIMIT 1")," a GET "profile/?username=$V"
+check "profile: together, your id" "\"together\":[{\"id\":" "$(req a GET "profile/?username=$V")"
+check "profile: together is yours" '1' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM concerts WHERE id = $(req a GET "profile/?username=$V" | grep -o '"together":\[{"id":[0-9]*' | grep -o '[0-9]*$') AND user_id = (SELECT id FROM users WHERE username = '$U')")"
+PNEXT=$(req a GET "profile/?username=$V" | grep -o '"next":"[^"]*"' | cut -d'"' -f4 | sed 's/ /%20/g; s/|/%7C/g')
+check "profile: next page"      '{"posts":[{"id":' "$(req a GET "profile/?username=$V&before=$PNEXT")"
+check "profile: every show once" "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM concerts WHERE (rating IS NOT NULL OR date < CURDATE()) AND user_id = (SELECT id FROM users WHERE username = '$V')")" "$({ req a GET "profile/?username=$V"; req a GET "profile/?username=$V&before=$PNEXT"; } | grep -o '"id":[0-9]*,"artist":"[^"]*","shared_with"' | sort -u | wc -l | tr -d ' ')"
+t "profile: bad cursor"         ' 422' a GET "profile/?username=$V&before=x"
+t "profile: your own"           '"me":true,"since":null' a GET "profile/?username=$U"
+t "profile: stranger"           ' 404' c GET "profile/?username=$V"
+t "profile: nobody looks the same" 'You can only see the profiles of your friends.' c GET "profile/?username=nobody000"
+t "profile: search"             '{"found":{"count":1,"rated":1,"average":4},"posts":[{"id":'"$FEA" a GET "profile/?username=$V&q=feed%20b"
+t "profile: search, unrated"     '{"found":{"count":1,"rated":0,"average":null},"posts":[{"id":'"$FUN" a GET "profile/?username=$V&q=feed%20unrated"
+# who can see a stub: everyone (as it starts), friends, or only you
+VBAND="Vis Band"; VA=$(req b POST concerts/ "{\"artist\":\"$VBAND\",\"date\":\"2023-03-03\",\"rating\":2,\"rating_note\":\"Vis note\"}" | newid)
+VC=$(req c POST concerts/ "{\"artist\":\"$VBAND\",\"date\":\"2023-03-03\"}" | newid); req a POST concerts/ "{\"artist\":\"$VBAND\",\"date\":\"2023-03-04\"}" >/dev/null
+sees() { # jar → where they see it: feed, everyone, post, band reviews, band friends, profile, search average, comments
+  local o=""; local n="\"id\":$VA,"
+  [[ "$(req $1 GET feed/)" == *"$n"* ]] && o+="F"; [[ "$(req $1 GET 'feed/?who=everyone')" == *"$n"* ]] && o+="E"
+  [[ "$(req $1 GET "feed/?id=$VA")" == *"Vis note"* ]] && o+="P"
+  local band; band=$(req $1 GET "band/?name=Vis+Band"); [[ "${band##*\"next\":}" != "$band" && "${band#*\"friends\":}" == *"},\"posts\":[{$n"* ]] && o+="R"
+  [[ "${band#*\"friends\":}" == *"\"count\":1,\"posts\":[{$n"* ]] && o+="B"; [[ "$band" == *'"average":2,"count":1,"people"'* ]] && o+="A"
+  [[ "$(req $1 GET "profile/?username=$V&q=vis")" == *"$n"* ]] && o+="S"; [[ "$(req $1 GET 'bands/?q=vis%20band')" == *'"average":2'* ]] && o+="Q"
+  [[ "$(req $1 GET "rating-comments/?id=$VA")" == *'"comments"'* ]] && o+="C"; echo "[$o]"
+}
+t "visibility: starts public"    '"visibility":"public"' b GET "concert/?id=$VA"
+check "visibility: public, friend" '[FEPRBASQC]' "$(sees a)"
+check "visibility: public, stranger" '[EPRAQ]' "$(sees c)"
+t "visibility: friends only"     '"visibility":"friends"' b POST "concert/visibility/?id=$VA" '{"visibility":"friends"}'
+check "visibility: friends, friend" '[FPBSC]' "$(sees a)"
+check "visibility: friends, stranger" '[]' "$(sees c)"
+t "visibility: only me"          '"visibility":"private"' b POST "concert/visibility/?id=$VA" '{"visibility":"private"}'
+check "visibility: private, friend" '[]' "$(sees a)"
+check "visibility: private, stranger" '[]' "$(sees c)"
+t "visibility: still yours"      "\"id\":$VA," b GET concerts/
+t "visibility: marked in your feed" '"visibility":"private"' b GET "feed/?who=me"
+check "visibility: not on your profile" '0' "$(req b GET "profile/?username=$V" | grep -c "$VBAND")"
+t "visibility: nonsense"         ' 422' b POST "concert/visibility/?id=$VA" '{"visibility":"some"}'
+t "visibility: not yours"        ' 404' a POST "concert/visibility/?id=$VA" '{"visibility":"public"}'
+VP=$(req b POST concerts/ "{\"artist\":\"Vis New\",\"date\":\"2023-03-05\",\"rating\":5,\"visibility\":\"private\"}" | newid)
+t "visibility: set when adding"  '"visibility":"private"' b GET "concert/?id=$VP"
+t "visibility: post stays shut"  ' 404' a GET "feed/?id=$VP"
+t "visibility: not only me with friends on it" ' 409' b POST "concert/visibility/?id=$FCID" '{"visibility":"private"}'
+t "visibility: nothing changed"  '"visibility":"public"' b GET "concert/?id=$FCID"
+t "visibility: friends only is fine" '"visibility":"friends"' b POST "concert/visibility/?id=$FCID" '{"visibility":"friends"}'
+# someone on the stub who isn't your friend sees you there, but not a friends-only rating
+mysql_cli "$DB_NAME" -e "UPDATE concerts SET stub_id = (SELECT stub_id FROM (SELECT stub_id FROM concerts WHERE id = $FCID) s) WHERE id = $VC"
+t "visibility: non-friend sees you" "\"username\":\"$V\"" c GET "stub/?id=$VC"
+check "visibility: but not the rating" '1 0' "$(req c GET "stub/?id=$VC" | grep -c '"rating":null,"rating_note":"","rating_hidden":true') $(req c GET "stub/?id=$VC" | grep -c 'Encore!')"
+mysql_cli "$DB_NAME" -e "UPDATE concerts SET stub_id = NULL WHERE id = $VC"
+t "visibility: stub says shared" '"shared":true' b GET "stub/?id=$FCID"
+t "visibility: stub says not"    '"shared":false' b GET "stub/?id=$VP"
+t "visibility: no adding to only me" ' 409' b POST "stub-invite/?id=$VP" "{\"username\":\"$U\"}"
+t "visibility: nor by email"     ' 409' b POST email-invite/ "{\"email\":\"vis@example.com\",\"concert_id\":$VP}"
+t "visibility: nor by link"      ' 409' b POST invite-link/ "{\"concert_id\":$VP}"
+req b POST "concert/visibility/?id=$VP" '{"visibility":"friends"}' >/dev/null
+VI=$(req b POST "stub-invite/?id=$VP" "{\"username\":\"$U\"}" | newid)
+t "visibility: invite waiting counts" ' 409' b POST "concert/visibility/?id=$VP" '{"visibility":"private"}'
+req b DELETE "stub-invite/?id=$VI" >/dev/null
+t "visibility: taken back, fine" '"visibility":"private"' b POST "concert/visibility/?id=$VP" '{"visibility":"private"}'
+req b POST "concert/visibility/?id=$VP" '{"visibility":"friends"}' >/dev/null
+VM=$(req a POST concerts/ '{"artist":"Vis New","date":"2023-03-05","visibility":"private"}' | newid)
+VI=$(req b POST "stub-invite/?id=$VP" "{\"username\":\"$U\"}" | newid)
+t "visibility: invite warns"     '"opens_yours":true' a GET invites/
+t "visibility: accepted"         "\"concert_id\":$VM,\"linked\":true" a POST "invites/?id=$VI" '{"action":"accept"}'
+t "visibility: now friends only" '"visibility":"friends"' a GET "concert/?id=$VM"
+t "visibility: friends there see the rating" '"rating":5,"rating_note":"","rating_hidden":false' a GET "stub/?id=$VM"
+req a DELETE "concert/?id=$VM" >/dev/null
+req b POST "concert/visibility/?id=$FCID" '{"visibility":"public"}' >/dev/null; req b DELETE "concert/?id=$VA" >/dev/null; req b DELETE "concert/?id=$VP" >/dev/null
+t "privacy: yes or no"           ' 422' b POST account/privacy/ '{"hide_unrated":"maybe"}'
+t "privacy: needs login"         ' 401' z POST account/privacy/ '{"hide_unrated":true}'
+t "privacy: new accounts aren't asked" '"ask_unrated":false' b GET me/
+mysql_cli "$DB_NAME" -e "UPDATE users SET hide_unrated = NULL WHERE username = '$V'"
+t "privacy: older ones are"      '"ask_unrated":true' b GET me/
+t "privacy: hidden"              '"hide_unrated":true' b POST account/privacy/ '{"hide_unrated":true}'
+t "privacy: told"                '"ask_unrated":false' b GET me/
+t "privacy: on the account page" '"hide_unrated":true' b GET account/
+check "privacy: gone from the profile" '0' "$(req a GET "profile/?username=$V" | grep -c 'Feed Unrated')"
+t "privacy: and from search"     '{"found":{"count":0,"rated":0' a GET "profile/?username=$V&q=feed%20unrated"
+check "privacy: and the numbers" "\"shows\":$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM concerts WHERE rating IS NOT NULL AND user_id = (SELECT id FROM users WHERE username = '$V')")," "$(req a GET "profile/?username=$V")"
+t "privacy: shown again"         '"hide_unrated":false' b POST account/privacy/ '{"hide_unrated":false}'
+req b DELETE "concert/?id=$UPC" >/dev/null
+t "profile: search is not a pattern" '{"found":{"count":0' a GET "profile/?username=$V&q=%25"
+check "profile: search pages"   '{"count":21,"rated":21,"average":3}' "$(req a GET "profile/?username=$V&q=page")"
+t "profile: search, stranger"   ' 404' c GET "profile/?username=$V&q=feed"
+t "band: from your friends"     '"friends":{"average":4,"count":1,"posts":[{"id":'"$FEA" a GET "band/?name=Feed+Band"
+t "band: not your own"          '"friends":{"average":null,"count":0,"posts":[],"next":null}' b GET "band/?name=Feed+Band"
+t "band: no friends"            '"friends":{"average":null,"count":0,"posts":[],"next":null}' c GET "band/?name=Feed+Band"
+t "profile: logged out"         ' 401' z GET "profile/?username=$V"
 t "feed: next page"             '"artist":"Page 1"' a GET "feed/?before=$(echo "$NEXT" | sed 's/ /%20/; s/|/%7C/')"
 check "feed: no repeats"        '0' "$( { req a GET feed/; req a GET "feed/?before=$(echo "$NEXT" | sed 's/ /%20/; s/|/%7C/')"; } | grep -o '"id":[0-9]*,"artist"' | sort | uniq -d | wc -l | tr -d ' ')"
 t "feed: bad cursor"            ' 422' a GET "feed/?before=nope"
@@ -796,6 +892,16 @@ t "festival email: its page"        '"artist":"Zz Fest 2024","shared_with":"","d
 t "festival email: listed"          'fest.friend@example.com' b GET "stub/?festival=$DAY"
 t "festival email: accept"          '"show":true' a POST email-invite/accept/ "{\"token\":\"$TK\"}"
 t "festival link"                   ' 201' a POST invite-link/ "{\"festival_id\":$SG}"
+# an artist only one of them may know about: not in "who saw what", and not made into a shared stub
+R=$(req a POST "festival/sets/?id=$SG" '{"add":[{"artist":"ZS Secret","date":"2024-08-03"}]}'); SEC=$(set_id "ZS Secret" "$R")
+t "festival artist: seen by friends" 'ZS Secret' b GET "stub/?festival=$DAY"
+req a POST "concert/visibility/?id=$SEC" '{"visibility":"private"}' >/dev/null
+check "festival artist: private hidden" '0' "$(req b GET "stub/?festival=$DAY" | grep -c 'ZS Secret')"
+t "festival artist: you still see it" 'ZS Secret' a GET "stub/?festival=$SG"
+R=$(req b POST "festival/sets/?id=$DAY" '{"add":[{"artist":"ZS Secret","date":"2024-08-03"}]}'); BSEC=$(set_id "ZS Secret" "$R")
+t "festival artist: private isn't shared" "\"stub_id\":null" b GET "stub/?id=$BSEC"
+req a POST "concert/visibility/?id=$SEC" '{"visibility":"friends"}' >/dev/null
+t "festival artist: opened up, shared" "\"username\":\"$UB\"" a GET "stub/?id=$SEC"
 ST=$(mysql_cli "$DB_NAME" -N -e "SELECT stub_id FROM festivals WHERE id = $SG")
 req b DELETE "festival/?id=$DAY" >/dev/null; req a DELETE "festival/?id=$SG" >/dev/null; req a DELETE "festival/?id=$SF" >/dev/null
 check "festival gone: stub too"     '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT (SELECT COUNT(*) FROM stubs WHERE id = $ST) + (SELECT COUNT(*) FROM stub_media WHERE stub_id = $ST)")"

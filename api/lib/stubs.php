@@ -7,10 +7,12 @@
  * takes ?festival=<festival>. A stub has either concerts or festivals on it, never both.
  */
 
+require_once __DIR__ . '/friends.php';
+
 /** The user's own concert, or a 404. */
 function my_concert(int $concertId, int $userId): array
 {
-    $stmt = db()->prepare('SELECT id, artist, shared_with, date, location, cover_img, rating, rating_note, stub_id FROM concerts WHERE id = ? AND user_id = ?');
+    $stmt = db()->prepare('SELECT id, artist, shared_with, date, location, cover_img, rating, rating_note, visibility, stub_id FROM concerts WHERE id = ? AND user_id = ?');
     $stmt->execute([$concertId, $userId]);
     $concert = $stmt->fetch();
     if (!$concert) {
@@ -56,23 +58,38 @@ function stub_festival(int $stubId, int $userId): ?array
     return $stmt->fetch() ?: null;
 }
 
-/** Everyone on a stub, oldest member first, with their rating of the show. For a festival, "saw" is their artists. */
-function stub_members(int $stubId): array
+/**
+ * Everyone on a stub, oldest member first, with their rating of the show. For a festival, "saw" is their artists.
+ * People on a stub always see who's on it, but a rating that $viewer may not see is left out, with rating_hidden.
+ */
+function stub_members(int $stubId, int $viewer): array
 {
     $stmt = db()->prepare(
-        'SELECT u.id AS user_id, u.username, u.fname, u.lname, u.photo, c.rating, c.rating_note
+        'SELECT u.id AS user_id, u.username, u.fname, u.lname, u.photo, c.rating, c.rating_note, c.visibility
            FROM concerts c JOIN users u ON u.id = c.user_id
           WHERE c.stub_id = ? ORDER BY c.id'
     );
     $stmt->execute([$stubId]);
-    $members = $stmt->fetchAll() ?: festival_members($stubId);
-    return array_map(function (array $m): array {
+    $members = $stmt->fetchAll() ?: festival_members($stubId, $viewer);
+    return array_map(function (array $m) use ($viewer): array {
         $m['rating'] = $m['rating'] === null ? null : (float) $m['rating'];
+        $m['rating_hidden'] = !may_see($m['visibility'] ?? 'public', (int) $m['user_id'], $viewer);
+        if ($m['rating_hidden']) {
+            $m['rating'] = null;
+            $m['rating_note'] = '';
+        }
+        unset($m['visibility']);
         return $m;
     }, $members);
 }
 
-function festival_members(int $stubId): array
+/** Whether $viewer may see something of $owner's with this visibility. */
+function may_see(string $visibility, int $owner, int $viewer): bool
+{
+    return $visibility === 'public' || $owner === $viewer || ($visibility === 'friends' && are_friends($owner, $viewer));
+}
+
+function festival_members(int $stubId, int $viewer): array
 {
     $stmt = db()->prepare(
         "SELECT u.id AS user_id, u.username, u.fname, u.lname, u.photo, NULL AS rating, '' AS rating_note, f.id AS festival_id
@@ -80,15 +97,16 @@ function festival_members(int $stubId): array
           WHERE f.stub_id = ? ORDER BY f.id"
     );
     $stmt->execute([$stubId]);
-    return array_map(fn ($m) => $m + ['saw' => festival_artists((int) $m['festival_id'])], $stmt->fetchAll());
+    return array_map(fn ($m) => $m + ['saw' => festival_artists((int) $m['festival_id'], $viewer)], $stmt->fetchAll());
 }
 
-/** The artists someone saw at their festival: [{id: their concert, artist, date, stage, cover_img}] */
-function festival_artists(int $festivalId): array
+/** The artists someone saw at their festival, as far as $viewer may know: [{id: their concert, artist, date, stage, cover_img}] */
+function festival_artists(int $festivalId, int $viewer): array
 {
-    $stmt = db()->prepare('SELECT id, artist, date, stage, cover_img FROM concerts WHERE festival_id = ? ORDER BY date, id');
+    $stmt = db()->prepare('SELECT id, artist, date, stage, cover_img, visibility, user_id FROM concerts WHERE festival_id = ? ORDER BY date, id');
     $stmt->execute([$festivalId]);
-    return $stmt->fetchAll();
+    $seen = array_filter($stmt->fetchAll(), fn ($c) => may_see($c['visibility'], (int) $c['user_id'], $viewer));
+    return array_values(array_map(fn ($c) => array_diff_key($c, ['visibility' => 1, 'user_id' => 1]), $seen));
 }
 
 function is_on_stub(int $stubId, int $userId): bool
@@ -96,6 +114,14 @@ function is_on_stub(int $stubId, int $userId): bool
     $stmt = db()->prepare('SELECT 1 FROM concerts WHERE stub_id = ? AND user_id = ? UNION SELECT 1 FROM festivals WHERE stub_id = ? AND user_id = ?');
     $stmt->execute([$stubId, $userId, $stubId, $userId]);
     return (bool) $stmt->fetchColumn();
+}
+
+/** Answers 409 for a concert only its owner may see: it can't be shared until they change that. */
+function refuse_private(?array $concert): void
+{
+    if (($concert['visibility'] ?? '') === 'private') {
+        respond(['status' => 0, 'message' => 'This show is set to “Only me”. Change who can see it first, then add friends.'], 409);
+    }
 }
 
 /** The concert's (or festival's) stub, made now if it hasn't been shared before. */

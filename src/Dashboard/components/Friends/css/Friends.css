@@ -232,6 +232,11 @@
   padding: 8px 4px;
 }
 
+.friend-list .friend-open {
+  flex: 1;
+  gap: 12px;
+}
+
 .friend-list li + li,
 .sent-requests li + li {
   border-top: 1px solid rgba(255, 255, 255, 0.05);

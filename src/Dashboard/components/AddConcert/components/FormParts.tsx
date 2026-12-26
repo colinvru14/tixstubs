@@ -78,7 +78,6 @@ export function RatingPicker({ rating, note, song, artist, date, onRating, onNot
             aria-label="A note about your rating"
           />
           <SongPicker artist={artist} date={date} value={rating === null ? '' : song} onChange={onSong} disabled={rating === null} />
-          <p className="rating-public">Everyone on CrowdNote can see your rating, note and favourite song.</p>
         </>
       )}
     </section>

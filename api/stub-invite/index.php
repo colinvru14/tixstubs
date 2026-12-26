@@ -6,7 +6,7 @@
  */
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/stubs.php';
-require __DIR__ . '/../lib/friends.php';
+require_once __DIR__ . '/../lib/friends.php';
 
 $method = method('POST', 'DELETE');
 $userId = require_user();
@@ -21,6 +21,7 @@ if ($method === 'DELETE') {
 }
 
 $concert = my_event($userId);
+refuse_private($concert);
 $username = ltrim(trim((string) (json_body()['username'] ?? '')), '@');
 $stmt = db()->prepare('SELECT id, username, fname, lname, photo FROM users WHERE username = ?');
 $stmt->execute([$username]);

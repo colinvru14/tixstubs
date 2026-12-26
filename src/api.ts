@@ -14,6 +14,8 @@ export interface CurrentUser {
   lname: string;
   /** Profile photo file name, or empty. */
   photo: string;
+  /** They haven't been told yet that friends see shows they haven't rated (see UnratedNotice). */
+  ask_unrated?: boolean;
 }
 
 /**

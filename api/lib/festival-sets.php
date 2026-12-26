@@ -190,8 +190,8 @@ function share_festival_concerts(int $stubId): void
 {
     db()->prepare('SELECT id FROM stubs WHERE id = ? FOR UPDATE')->execute([$stubId]);
     $stmt = db()->prepare(
-        'SELECT c.id, c.user_id, c.stub_id, c.artist_key, c.date FROM concerts c JOIN festivals f ON f.id = c.festival_id
-          WHERE f.stub_id = ? AND c.user_id = f.user_id ORDER BY c.id'
+        'SELECT c.id, c.user_id, c.stub_id, c.artist_key, c.date, c.visibility FROM concerts c JOIN festivals f ON f.id = c.festival_id
+          WHERE f.stub_id = ? AND c.user_id = f.user_id AND c.visibility <> \'private\' ORDER BY c.id'
     );
     $stmt->execute([$stubId]);
     $shows = [];
@@ -204,6 +204,8 @@ function share_festival_concerts(int $stubId): void
           UNION SELECT 1 FROM email_invites e WHERE e.stub_id = ? AND e.status = 'pending'"
     );
     foreach ($shows as $concerts) {
+        // a friends-only one isn't shared if anyone else there isn't a friend
+        $concerts = array_filter($concerts, fn ($c) => !array_filter($concerts, fn ($o) => !may_see($c['visibility'], (int) $c['user_id'], (int) $o['user_id'])));
         if (count(array_unique(array_column($concerts, 'user_id'))) < 2) {
             continue;
         }

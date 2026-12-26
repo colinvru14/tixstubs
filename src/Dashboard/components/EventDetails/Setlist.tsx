@@ -46,7 +46,7 @@ export function SetlistSection({ artist, date, preview, favourite = '' }: Setlis
   const isFavourite = (song: string) => favourite !== '' && song.toLowerCase() === favourite.toLowerCase();
 
   return (
-    <SheetSection title="Setlist" badge={setlist && setlist.length > 0 ? `${setlist.length} songs` : undefined}>
+    <SheetSection title="Setlist" tab="setlist" badge={setlist && setlist.length > 0 ? `${setlist.length} songs` : undefined}>
       {setlist === null ? (
         <div className="setlist-loading" aria-label="Loading the setlist">
           {[70, 52, 64, 45].map((w) => <span key={w} style={{ width: `${w}%` }} />)}

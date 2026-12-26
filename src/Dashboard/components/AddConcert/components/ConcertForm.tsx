@@ -3,6 +3,7 @@ import { api } from '../../../../api';
 import { EventTile, daysFromToday, invalidateList } from '../../EventTile';
 import { CoverField, Field, RatingPicker } from './FormParts';
 import type { Concert } from '../../Home';
+import { Visibility, VisibilityPicker } from '../../Visibility';
 import { ImportedConcert, ImportLink } from './ImportLink';
 import '../../EventDetails/css/EventDetails.css'; // the rating styles
 import './css/AddForm.css';
@@ -37,6 +38,7 @@ export function ConcertForm({ concert, onDone, onCancel, onImportHistory }: Prop
   const [rating, setRating] = useState<number | null>(concert?.rating ?? null);
   const [note, setNote] = useState(concert?.rating_note ?? '');
   const [song, setSong] = useState(concert?.favourite_song ?? '');
+  const [visibility, setVisibility] = useState<Visibility>(concert?.visibility ?? 'public');
   const [artistQuery, setArtistQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -87,14 +89,17 @@ export function ConcertForm({ concert, onDone, onCancel, onImportHistory }: Prop
     setError('');
     const rated = !upcoming && rating !== null;
     const save = concert
-      ? api.post('concert/', fields, { params: { id: concert.id } }).then(() => {
+      ? // who can see it goes first: a new rating never shows to more people than it should, and if it's refused nothing's half saved
+        (visibility !== concert.visibility ? api.post('concert/visibility/', { visibility }, { params: { id: concert.id } }) : Promise.resolve())
+        .then(() => api.post('concert/', fields, { params: { id: concert.id } }))
+        .then(() => {
           // the rating has its own endpoint; only touch it if it changed (it moves the show up feeds)
           const newNote = rated ? note.trim() : '';
           const newSong = rated ? song : '';
           const changed = !upcoming && (rating !== concert.rating || newNote !== concert.rating_note || newSong !== concert.favourite_song);
           return changed ? api.post('rating/', { rating: rated ? rating : null, note: newNote, favourite_song: newSong }, { params: { id: concert.id } }) : null;
         })
-      : api.post('concerts/', { ...fields, rating: rated ? rating : null, rating_note: rated ? note : '', favourite_song: rated ? song : '' });
+      : api.post('concerts/', { ...fields, rating: rated ? rating : null, rating_note: rated ? note : '', favourite_song: rated ? song : '', visibility });
     save
       .then(() => {
         invalidateList('concerts/');
@@ -147,6 +152,11 @@ export function ConcertForm({ concert, onDone, onCancel, onImportHistory }: Prop
           upcoming={upcoming}
         />
 
+        <section className="add-rating">
+          <div className="add-section-head"><h2>Who can see this</h2></div>
+          <VisibilityPicker value={visibility} onChange={setVisibility} upcoming={upcoming} shared={(concert?.friends.length ?? 0) > 0} disabled={busy} />
+        </section>
+
         <footer className="add-actions">
           {error && <p className="add-error" role="alert">{error}</p>}
           <button type="button" className="glass" onClick={onCancel} disabled={busy}>Cancel</button>
@@ -167,6 +177,7 @@ export function ConcertForm({ concert, onDone, onCancel, onImportHistory }: Prop
           coverImg={fields.cover_img || SAMPLE.cover_img}
           start={fields.date || SAMPLE.date}
           rating={upcoming ? null : rating}
+          visibility={visibility}
         />
         <p className="add-preview-caption">{concert ? 'Your ticket, with your changes.' : 'This is how it\'ll look in your collection.'}</p>
       </aside>

@@ -25,6 +25,7 @@ if (strlen($email) > 100 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
     respond(['status' => 0, 'message' => 'That doesn’t look like an email address.'], 422);
 }
 $concert = my_event_in($in, $userId);
+refuse_private($concert);
 $concertId = $concert && !isset($concert['kind']) ? $concert['id'] : null;
 if (!mail_ready()) {
     respond(['status' => 0, 'message' => 'Email invites aren’t set up yet.'], 503);

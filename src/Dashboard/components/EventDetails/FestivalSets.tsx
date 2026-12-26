@@ -108,7 +108,7 @@ export function FestivalSets({ festival, friends, onCount, onSaved }: Props) {
   const days = Array.from(new Set((sets ?? []).map((s) => s.date)));
 
   return (
-    <SheetSection title="Artists you saw" badge={count ? String(count) : undefined}>
+    <SheetSection title="Artists you saw" tab="artists" badge={count ? String(count) : undefined}>
       {failed ? (
         <SheetEmpty icon={<FontAwesomeIcon icon={faMusic} />}>Couldn't load your artists. Try reopening this festival.</SheetEmpty>
       ) : sets === null ? (

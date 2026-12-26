@@ -337,3 +337,25 @@ CREATE TABLE IF NOT EXISTS `attempts` (
   KEY `attempt_key` (`attempt_key`, `created_at`),
   KEY `created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: friends see past shows without a rating on your profile, unless you turn that off. Accounts from
+-- before start as null, which is how the site knows to tell them; new ones start as 0.
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE users ADD COLUMN hide_unrated tinyint DEFAULT NULL',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'hide_unrated');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+ALTER TABLE users ALTER COLUMN hide_unrated SET DEFAULT 0;
+
+-- 2026-12: who may see a concert.
+SET @step := (SELECT IF(COUNT(*) = 0,
+  "ALTER TABLE concerts ADD COLUMN visibility enum('public','friends','private') NOT NULL DEFAULT 'public'",
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'concerts' AND COLUMN_NAME = 'visibility');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;

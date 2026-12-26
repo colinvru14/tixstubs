@@ -1,0 +1,39 @@
+/* The glass bubble that slides to the active tab, in the top nav, a stub's tab bar and the switches (useStickyBubble.ts). */
+.tab-bubble {
+  position: absolute;
+  z-index: 0;
+  top: 5px;
+  bottom: 5px;
+  left: var(--bubble-left, 5px);
+  right: var(--bubble-right, 5px);
+  border-radius: 999px;
+  background: var(--glass-primary);
+  box-shadow: var(--glass-primary-shadow);
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: center;
+}
+
+/*
+ * The edge moving towards the new tab darts ahead; the other lets go a beat later and catches up,
+ * so the bubble stretches across like a drop. Neither edge overshoots (that would push it out of the
+ * groove on long moves); the wobble as it lands is the squash in useStickyBubble.ts.
+ */
+.bubble-ready .tab-bubble {
+  transition: left 0.5s var(--glass-ease), right 0.5s var(--glass-ease), opacity 0.2s ease;
+}
+
+.bubble-ready[data-dir="right"] .tab-bubble {
+  transition: right 0.38s cubic-bezier(0.16, 1, 0.3, 1), left 0.62s cubic-bezier(0.65, 0, 0.25, 1) 0.06s, opacity 0.2s ease;
+}
+
+.bubble-ready[data-dir="left"] .tab-bubble {
+  transition: left 0.38s cubic-bezier(0.16, 1, 0.3, 1), right 0.62s cubic-bezier(0.65, 0, 0.25, 1) 0.06s, opacity 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble-ready .tab-bubble,
+  .bubble-ready[data-dir] .tab-bubble {
+    transition: none;
+  }
+}

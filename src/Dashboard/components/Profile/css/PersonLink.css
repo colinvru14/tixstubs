@@ -1,0 +1,35 @@
+.person-link {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.person-link:hover:not(:has(.avatar-bubble:only-child)) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.person-link .avatar-bubble {
+  transition: transform 0.18s ease;
+}
+
+.person-link:hover .avatar-bubble {
+  transform: scale(1.06);
+}
+
+.person-link:focus-visible {
+  outline: 2px solid #a8b8ff;
+  outline-offset: 3px;
+}

@@ -13,6 +13,8 @@ export interface Invite {
   members: Person[];
   /** You already have this show: accepting links your copy instead of adding another. */
   have_it: boolean;
+  /** Yours is set to "Only me", and accepting makes it friends only. */
+  opens_yours?: boolean;
 }
 
 /**

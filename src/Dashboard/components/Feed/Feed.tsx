@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronRight, faComment, faHeart, faMagnifyingGlass, faRotateRight, faStar, faTicket, faUserGroup, faUserPlus } from '@fortawesome/free-solid-svg-icons';
 import { NavItem } from '../../../CrowdNote';
+import { useStickyBubble } from '../../../CrowdNote/useStickyBubble';
 import { Avatar, fullName, namesList, timeAgo } from '../People';
+import { PersonLink } from '../Profile/PersonLink';
 import { Stars, ratingWords } from '../StarRating';
+import { VisibilityMark } from '../Visibility';
 import { CoverImage } from '../EventTile/CoverImage';
 import { useOpenBand } from '../Band/openBand';
 import { FeedPost, FeedWho, useFeed } from './useFeed';
@@ -27,10 +30,14 @@ const SWITCH: { id: FeedWho; label: string }[] = [
 /** Ratings from your friends, from everyone (of bands you've seen), or yours. Each one's conversation is on its own page (PostPage). */
 export function Feed(props: FeedProps) {
   const [who, setWho] = useState<FeedWho>('friends');
+  const trackRef = useRef<HTMLDivElement>(null);
+  const bubbleRef = useRef<HTMLSpanElement>(null);
+  useStickyBubble(trackRef, bubbleRef, who);
 
   return (
     <div className="feed">
-      <div className="feed-switch glass-track" role="tablist" aria-label="Whose ratings">
+      <div className="feed-switch glass-track" role="tablist" aria-label="Whose ratings" ref={trackRef}>
+        <span className="tab-bubble" ref={bubbleRef} aria-hidden="true" />
         {SWITCH.map((s) => (
           <button
             key={s.id}
@@ -115,7 +122,7 @@ function FeedList({ who, friendCount, onGoTo, onOpenPost, onFindBand }: FeedProp
   return (
     <>
       {who === 'me' && (
-        <p className="feed-hint">Everyone on CrowdNote can see the shows you rate, with your note. Only your friends can comment.</p>
+        <p className="feed-hint">Everyone on CrowdNote can see the shows you rate, with your note, unless you’ve marked them for friends or only you. Only your friends can comment.</p>
       )}
       {who === 'everyone' && <p className="feed-hint">What people thought of the bands you’ve seen.</p>}
       <ol className="feed-list">
@@ -172,12 +179,13 @@ export function PostCard({ post, onOpen, compact, children }: PostCardProps) {
   return (
     <article className={`post${compact ? ' compact' : ''}`} aria-label={`${name} rated ${post.artist} ${post.rating} out of 5`}>
       <header className="post-head">
-        <Avatar person={post.by} size={40} />
+        <PersonLink person={post.by} quiet><Avatar person={post.by} size={40} /></PersonLink>
         <p className="post-who">
-          <strong>{name}</strong> rated a show
+          <strong><PersonLink person={post.by}>{name}</PersonLink></strong> rated a show
           {post.rated_at && (
             <time dateTime={post.rated_at} title={new Date(post.rated_at).toLocaleString()}>{timeAgo(post.rated_at)}</time>
           )}
+          <VisibilityMark value={post.visibility} words />
         </p>
       </header>
 
