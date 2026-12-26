@@ -138,6 +138,7 @@ export function Dashboard() {
   const openBandFixed = useCallback((name: string) => openBandRef.current(name), []); // the same one each time, for the context
   const openProfileRef = useRef((_: string) => {});
   openProfileRef.current = (username) => {
+    setFinding(false);
     if (username !== profileName) openOver(profilePath(username), {});
   };
   const profiles = useMemo(() => ({
@@ -290,7 +291,7 @@ export function Dashboard() {
         </main>
         <Footer nav={{ current: currentNav, onClick: handleNavItemClick }} username={user.username} />
       </div>
-    {finding && <BandSearch onOpen={openBand} onClose={() => setFinding(false)} />}
+    {finding && <BandSearch friends={friends?.friends ?? []} onOpen={openBand} onOpenFriend={profiles.open} onClose={() => setFinding(false)} />}
     </OpenEventContext.Provider>
     </EditEventContext.Provider>
     </OpenProfileContext.Provider>
