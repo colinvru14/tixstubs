@@ -132,6 +132,8 @@ export const PRIVACY: LegalDoc = {
             visible to everyone on the show, including anyone who joins later.</p>
           <p><strong>If you like a rating or a comment</strong>, everyone who can see it sees how many people like it. Only your
             friends see that you're one of them.</p>
+          <p><strong>The bell</strong> lists what people did that's about you: likes, comments, photos on shows you share, friend
+            requests and invites. We keep when you last looked at it, to show what's new.</p>
           <p><strong>If you block someone</strong>, you stop seeing each other's ratings, comments, photos and videos, and you
             aren't friends any more. They aren't told. On shows you already share, you each still see that the other is on it.</p>
           <p><strong>If you report something</strong>, whoever runs CrowdNote gets an email with what you reported, whose it is, your

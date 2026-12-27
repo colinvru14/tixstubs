@@ -1022,6 +1022,57 @@ t "invite link: dead then"          ' 410' nobody POST "$(EI open/)" "{\"token\"
 mysql_cli "$DB_NAME" -e "INSERT INTO email_invites (token_hash, from_user, email, email_hash, status, created_at) SELECT SHA2(CONCAT(RAND(), u.id), 256), (SELECT id FROM users WHERE username = '$V'), '', '', 'cancelled', UTC_TIMESTAMP() FROM (SELECT ORDINAL_POSITION AS id FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'information_schema' LIMIT 50) u"
 t "invite link: 50 a day"           ' 429' b POST invite-link/ '{}'
 t "invite link: emails still go"    ' 201' b POST "$(EI)" '{"email":"after-links@example.com"}'
+# the bell: J and K are friends, L is a stranger
+for j in j k l; do
+  declare "N$j=tester$RANDOM$RANDOM"; n="N$j"
+  req $j POST signup/ "{\"username\":\"${!n}\",\"password\":\"bell-pass-123\",\"fname\":\"Bell$j\",\"lname\":\"Er\",\"email\":\"bell-$j@example.com\"}" >/dev/null
+done
+bell() { req $1 GET notifications/; }
+latest() { bell $1 | grep -o '"at":"[^"]*"' | head -1 | cut -d'"' -f4; }
+t "bell: needs login"              ' 401' z GET notifications/
+t "bell: empty"                    '{"new":0,"items":[]} 200' j GET notifications/
+req k POST friends/ "{\"username\":\"$Nj\"}" >/dev/null
+R=$(bell j); check "bell: a request" '"kind":"request"' "$R"; check "bell: who from" "\"username\":\"$Nk\"" "$R"; check "bell: opens Friends" '"open":{"friends":true}' "$R"; check "bell: one new" '{"new":1,' "$R"
+req j POST friends/ "{\"username\":\"$Nk\"}" >/dev/null
+check "bell: answered, so gone"    '{"new":0,"items":[]}' "$(bell j)"
+R=$(bell k); check "bell: now friends" '"kind":"friends"' "$R"; check "bell: opens them" "\"open\":{\"person\":\"$Nj\"}" "$R"
+JR=$(req j POST concerts/ '{"artist":"Bell Band","date":"2022-04-04","rating":4,"rating_note":"Ding"}' | newid)
+req l POST concerts/ '{"artist":"Bell Band","date":"2022-04-04"}' >/dev/null
+req l POST "likes/?kind=rating&id=$JR" >/dev/null
+R=$(bell j); check "bell: a like"  '"kind":"like_rating"' "$R"; check "bell: a stranger isn't named" '"others":1' "$R"; check "bell: not by username either" '0' "$(echo "$R" | grep -c "$Nl" || true)"
+req k POST "likes/?kind=rating&id=$JR" >/dev/null
+R=$(bell j); check "bell: likes come as one" '{"new":1,' "$R"; check "bell: a friend is named" '"fname":"Bellk"' "$R"; check "bell: opens the rating" "\"open\":{\"post\":$JR}" "$R"
+req j POST "rating-comments/?id=$JR" '{"body":"My own"}' >/dev/null
+check "bell: not what you do"      '{"new":1,' "$(bell j)"
+req k POST "rating-comments/?id=$JR" '{"body":"Ding dong"}' >/dev/null
+R=$(bell j); check "bell: a comment" '"kind":"comment"' "$R"; check "bell: with what it says" 'Ding dong' "$R"
+check "bell: not replies before yours" '0' "$(bell k | grep -c '"kind":"reply"' || true)"
+req j POST "rating-comments/?id=$JR" '{"body":"Who is it"}' >/dev/null
+R=$(bell k); check "bell: a reply" '"kind":"reply"' "$R"; check "bell: on their own rating" '"owner":""' "$R"; check "bell: just the reply" '0' "$(echo "$R" | grep -c 'My own' || true)"
+t "bell: seen until when"          ' 422' j POST notifications/ '{"at":"now"}'
+AT=$(latest j); t "bell: seen"     '"status":1' j POST notifications/ "{\"at\":\"$AT\"}"
+R=$(bell j); check "bell: none new then" '{"new":0,' "$R"; check "bell: still listed" 'Ding dong' "$R"
+req j POST notifications/ '{"at":"2001-01-01T00:00:00Z"}' >/dev/null; check "bell: never goes back" '{"new":0,' "$(bell j)"
+req j POST notifications/ '{"at":"2099-01-01T00:00:00Z"}' >/dev/null
+SI=$(req j POST "stub-invite/?id=$JR" "{\"username\":\"$Nk\"}" | newid)
+R=$(bell k); check "bell: an invite" '"kind":"invite"' "$R"; check "bell: to what" '"title":"Bell Band"' "$R"
+KC=$(req k POST "invites/?id=$SI" '{"action":"accept"}' | sed 's/.*"concert_id":\([0-9]*\).*/\1/')
+check "bell: accepted, so gone"    '0' "$(bell k | grep -c '"kind":"invite"' || true)"
+sleep 1; req k POST "comments/?id=$KC" '{"body":"On our stub"}' >/dev/null
+media_up k "$KC" photo "$D/pic.png" >/dev/null; media_up k "$KC" photo "$D/pic.png" >/dev/null
+R=$(bell j); check "bell: they joined" '"kind":"joined"' "$R"; check "bell: a stub comment" '"kind":"stub_comment"' "$R"; check "bell: opens your own copy" "\"open\":{\"concert\":$JR,\"date\":\"2022-04-04\"}" "$R"
+check "bell: photos come as one"   '1' "$(echo "$R" | grep -o '"kind":"media"' | wc -l | tr -d ' ')"; check "bell: how many" '"count":2' "$R"; check "bell: which" '"media":"photo"' "$R"
+check "bell: a future time isn't kept" '0' "$(echo "$R" | grep -c '{"new":0,' || true)"
+JSC=$(req j POST "comments/?id=$JR" '{"body":"Mine on it"}' | newid); req k POST "likes/?kind=stub_comment&id=$JSC" >/dev/null
+check "bell: a liked comment"      '"kind":"like_comment"' "$(bell j)"
+req k DELETE "likes/?kind=stub_comment&id=$JSC" >/dev/null
+check "bell: unliked, so gone"     '0' "$(bell j | grep -c '"kind":"like_comment"' || true)"
+req j POST blocks/ "{\"username\":\"$Nk\"}" >/dev/null
+R=$(bell j); check "bell: nothing from someone blocked" '0' "$(echo "$R" | grep -c 'Bellk' || true)"; check "bell: the stranger's like stays" '"others":1' "$R"
+check "bell: nor to them"          '{"new":0,"items":[]}' "$(bell k)"
+req j POST "rating/?id=$JR" '{"rating":null}' >/dev/null; check "bell: nothing about a cleared rating" '{"new":0,"items":[]}' "$(bell j)"
+for j in j k l; do req $j DELETE account/ '{"password":"bell-pass-123"}' >/dev/null; done
+
 # blocking and reporting: P and Q are friends, and so are P and R; W is a stranger
 for j in p q r w; do
   declare "N$j=tester$RANDOM$RANDOM"; n="N$j"

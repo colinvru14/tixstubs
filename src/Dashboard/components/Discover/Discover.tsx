@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faArrowUpRightFromSquare, faCheck, faLocationDot, faRotateRight, faStar, faTicket, faWandMagicSparkles, faXmark,
+  faArrowUpRightFromSquare, faCheck, faCircleExclamation, faLocationDot, faRotateRight, faStar, faTicket, faWandMagicSparkles, faXmark,
 } from '@fortawesome/free-solid-svg-icons';
 import { FaSpotify } from 'react-icons/fa';
+import { EmptyState, Notice, SheetEmpty } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { NavItem } from '../../../CrowdNote';
 import { EventTile, invalidateList } from '../EventTile';
@@ -35,12 +36,12 @@ export function Discover({ spotifyResult, onDismissResult, onGoTo }: Props) {
 
   if (!page) {
     return failed ? (
-      <Empty title="Couldn’t load Discover">
+      <EmptyState icon={faCircleExclamation} title="Couldn’t load Discover" role="alert">
         Check your connection and try again.
-        <button className="glass discover-empty-action" onClick={() => reload()}>
+        <button className="glass empty-action" onClick={() => reload()}>
           <FontAwesomeIcon icon={faRotateRight} /> Try again
         </button>
-      </Empty>
+      </EmptyState>
     ) : (
       <DiscoverSkeleton />
     );
@@ -48,9 +49,9 @@ export function Discover({ spotifyResult, onDismissResult, onGoTo }: Props) {
 
   if (!page.ready) {
     return (
-      <Empty title="Discover isn’t switched on yet">
+      <EmptyState icon={faLocationDot} title="Discover isn’t switched on yet">
         Finding shows near you needs Ticketmaster, which isn’t set up on this server.
-      </Empty>
+      </EmptyState>
     );
   }
 
@@ -108,9 +109,7 @@ export function Discover({ spotifyResult, onDismissResult, onGoTo }: Props) {
             />
           )}
           {nothingToGoOn ? (
-            <p className="taste-empty">
-              Add shows you’ve been to and rate them, or connect Spotify, and we’ll find more like them.
-            </p>
+            <SheetEmpty icon={<FontAwesomeIcon icon={faWandMagicSparkles} />}>Add shows you’ve been to and rate them, or connect Spotify, and we’ll find more like them.</SheetEmpty>
           ) : (
             <>
               <h2 className="taste-heading">Picked from</h2>
@@ -139,19 +138,19 @@ export function Discover({ spotifyResult, onDismissResult, onGoTo }: Props) {
       </div>
 
       {nothingToGoOn ? (
-        <Empty title="Nothing to go on yet" icon={faWandMagicSparkles}>
+        <EmptyState title="Nothing to go on yet" icon={faWandMagicSparkles}>
           Your picks come from the shows you’ve added and how you rated them, plus your Spotify if you connect it.
-          <span className="discover-empty-actions">
-            <button className="glass glass-primary discover-empty-action" onClick={() => onGoTo('home')}>
+          <span className="empty-actions">
+            <button className="glass glass-primary empty-action" onClick={() => onGoTo('home')}>
               <FontAwesomeIcon icon={faTicket} /> Add a show
             </button>
             {page.spotify.available && !page.spotify.connected && (
-              <button className="glass discover-empty-action" onClick={() => connectSpotify().catch(() => {})}>
+              <button className="glass empty-action" onClick={() => connectSpotify().catch(() => {})}>
                 <FaSpotify /> Connect Spotify
               </button>
             )}
           </span>
-        </Empty>
+        </EmptyState>
       ) : rebuilding || (loading && !page.built_at) ? (
         <DiscoverSkeleton label={`Finding shows near ${area.label}…`} />
       ) : (
@@ -194,7 +193,7 @@ function WiderButton({ area, onSaved }: { area: NonNullable<DiscoverPage['area']
   return (
     <button
       type="button"
-      className="glass discover-empty-action"
+      className="glass empty-action"
       disabled={busy}
       onClick={() => {
         setBusy(true);
@@ -223,7 +222,7 @@ function ShowSection({ title, hint, shows, empty, setPage }: SectionProps) {
       </div>
       <p className="discover-hint">{hint}</p>
       {shows.length === 0 ? (
-        <p className="discover-none">{empty}</p>
+        <div className="discover-none">{empty}</div>
       ) : (
         <div className="tile-grid discover-grid">
           {shows.map((show) => (
@@ -338,20 +337,10 @@ function SpotifyNotice({ result, onClose }: { result: SpotifyResult; onClose: ()
   );
 }
 
-function Empty({ title, icon = faLocationDot, children }: { title: string; icon?: typeof faStar; children: React.ReactNode }) {
-  return (
-    <div className="empty-state discover-empty">
-      <span className="discover-empty-icon" aria-hidden="true"><FontAwesomeIcon icon={icon} /></span>
-      <strong>{title}</strong>
-      {children}
-    </div>
-  );
-}
-
 function DiscoverSkeleton({ label = 'Loading' }: { label?: string }) {
   return (
     <section className="discover-section" aria-busy="true" aria-label={label}>
-      <p className="discover-finding">{label !== 'Loading' && label}</p>
+      {label !== 'Loading' && <Notice tone="busy" className="discover-finding">{label}</Notice>}
       <div className="section-head">
         <span className="skeleton-heading" />
       </div>

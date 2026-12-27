@@ -149,22 +149,6 @@ body {
   font-weight: 700;
 }
 
-.empty-state {
-  padding: 56px 24px;
-  border: 1px dashed rgba(114, 140, 233, 0.3);
-  border-radius: 26px;
-  color: #9aa0b8;
-  text-align: center;
-  font-size: 1rem;
-}
-
-.empty-state strong {
-  display: block;
-  margin-bottom: 6px;
-  color: #e0e0e0;
-  font-size: 1.15rem;
-}
-
 @media (max-width: 768px) {
   .content {
     padding: 16px 16px 40px;

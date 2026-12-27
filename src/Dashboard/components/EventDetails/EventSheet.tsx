@@ -124,13 +124,3 @@ export function SheetSection({ title, badge, tab, children }: SectionProps) {
     </section>
   );
 }
-
-/** A quiet placeholder card for a section with nothing in it yet. */
-export function SheetEmpty({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  return (
-    <div className="sheet-empty">
-      <span className="sheet-empty-icon" aria-hidden="true">{icon}</span>
-      <span>{children}</span>
-    </div>
-  );
-}

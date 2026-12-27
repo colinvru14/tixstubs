@@ -5,6 +5,7 @@ import { faArrowLeft, faEnvelopeOpen, faXmark } from "@fortawesome/free-solid-sv
 import { Footer, NavItem, Navbar } from "../CrowdNote";
 import { AccountPage, AddConcert, AddEventButton, BandPage, BandSearch, Discover, Feed, Festivals, FriendsPage, Home, OpenBandContext, OpenProfileContext, PostPage, ProfilePage, UnratedNotice, bandPath, profilePath, useFriends, useInvites } from "./components";
 import type { SpotifyResult } from "./components/Discover";
+import type { NotificationTarget } from "./components/Notifications";
 import { ConcertForm, EventType, FestivalForm } from "./components/AddConcert/components";
 import { EditEventContext, EditTarget, OpenEventContext, OpenTarget } from "./components/EventDetails";
 import { daysFromToday } from "./components/EventTile";
@@ -146,6 +147,23 @@ export function Dashboard() {
     open: (username: string) => openProfileRef.current(username),
     known: new Set([user.username, ...(friends?.friends ?? []).map((f) => f.username)]),
   }), [user.username, friends]);
+  /** From the bell. */
+  const openNotification = (target: NotificationTarget) => {
+    if ("post" in target) {
+      if (target.post !== postId) openPost(target.post, false);
+    } else if ("person" in target) {
+      profiles.open(target.person);
+    } else if ("friends" in target) {
+      handleNavItemClick("friends");
+      reloadInvites();
+      reloadFriends();
+      window.scrollTo(0, 0);
+    } else {
+      setAdding(null);
+      setEditing(null);
+      openEvent("festival" in target ? { kind: "festival", id: target.festival } : { kind: "concert", id: target.concert, date: target.date });
+    }
+  };
   const cameFrom = (location.state as { from?: "band" | "post" | "profile" | "screen" } | null)?.from;
   const goBack = () => {
     if (cameFrom) navigate(-1);
@@ -163,11 +181,11 @@ export function Dashboard() {
   const currentNavScreen = (() => {
     switch (currentNav) {
       case "home":
-        return <Home key={`home-${opened}`} upcoming={false} openId={reopen} />;
+        return <Home key={`home-${opened}`} upcoming={false} openId={reopen} onAdd={() => setAdding(EventType.Concert)} />;
       case "upcoming":
-        return <Home key={`upcoming-${opened}`} upcoming openId={reopen} />;
+        return <Home key={`upcoming-${opened}`} upcoming openId={reopen} onAdd={() => setAdding(EventType.Concert)} />;
       case "festivals":
-        return <Festivals key={`festivals-${opened}`} openId={reopen} />;
+        return <Festivals key={`festivals-${opened}`} openId={reopen} onAdd={() => setAdding(EventType.Festival)} />;
       case "discover":
         return <Discover spotifyResult={spotifyResult} onDismissResult={() => setSpotifyResult(null)} onGoTo={handleNavItemClick} />;
       case "feed":
@@ -214,6 +232,7 @@ export function Dashboard() {
           onProfile={() => profiles.open(user.username)}
           onFindBand={() => setFinding(true)}
           waitingCount={waiting}
+          onNotification={openNotification}
         />
         <main className="content">
           <UnratedNotice />

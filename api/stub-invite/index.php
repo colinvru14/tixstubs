@@ -13,7 +13,7 @@ $userId = require_user();
 
 if ($method === 'DELETE') {
     $id = query_id();
-    $stmt = db()->prepare("UPDATE stub_invites SET status = 'cancelled', responded_at = NOW() WHERE id = ? AND from_user = ? AND status = 'pending'");
+    $stmt = db()->prepare("UPDATE stub_invites SET status = 'cancelled', responded_at = UTC_TIMESTAMP() WHERE id = ? AND from_user = ? AND status = 'pending'");
     $stmt->execute([$id, $userId]);
     $stmt->rowCount()
         ? respond(['status' => 1, 'message' => 'Invite cancelled'])

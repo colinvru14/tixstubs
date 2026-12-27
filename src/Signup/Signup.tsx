@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { faAt, faEnvelope, faLock, faUser } from '@fortawesome/free-solid-svg-icons';
+import { Notice } from '../CrowdNote/Message';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { AuthField, AuthLayout, PROVIDER_NAMES, Provider, SocialButtons, SocialProfile } from '../SignIn';
@@ -81,7 +82,7 @@ export function Signup() {
           </div>
           <AuthField id="username" icon={faAt} label="Username" placeholder="Username" autoComplete="username" value={fields.username} onChange={set('username')} required autoFocus />
           <p className="auth-hint">6 to 20 letters or numbers. Friends can only find you by typing it exactly.</p>
-          {error && <p className="auth-error" role="alert">{error}</p>}
+          {error && <Notice>{error}</Notice>}
           <button type="submit" className="glass glass-primary auth-submit" disabled={busy}>
             {busy ? 'Creating your account…' : 'Create account'}
           </button>
@@ -103,7 +104,7 @@ export function Signup() {
         <AuthField id="username" icon={faAt} label="Username" placeholder="Username" autoComplete="username" value={fields.username} onChange={set('username')} required />
         <AuthField id="email" icon={faEnvelope} label="Email" type="email" placeholder="Email" autoComplete="email" value={fields.email} onChange={set('email')} required />
         <AuthField id="password" icon={faLock} label="Password" type="password" placeholder="Password, at least 8 characters" autoComplete="new-password" value={fields.password} onChange={set('password')} minLength={8} maxLength={72} required />
-        {error && <p className="auth-error" role="alert">{error}</p>}
+        {error && <Notice>{error}</Notice>}
         <button type="submit" className="glass glass-primary auth-submit" disabled={busy}>
           {busy ? 'Creating your account…' : 'Create account'}
         </button>

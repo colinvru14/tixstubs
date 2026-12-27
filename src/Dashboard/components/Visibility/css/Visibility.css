@@ -62,8 +62,6 @@
 
 .visibility-error {
   margin: 8px 4px 0;
-  color: #ff9d9d;
-  font-size: 0.86rem;
 }
 
 @media (max-width: 480px) {

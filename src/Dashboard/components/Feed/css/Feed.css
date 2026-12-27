@@ -398,38 +398,6 @@
   font-weight: 600;
 }
 
-.feed-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.feed-empty-icon {
-  width: 56px;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 8px;
-  border-radius: 50%;
-  font-size: 1.3rem;
-  color: #c3cdf7;
-  background: var(--glass-raised);
-  box-shadow: var(--glass-raised-shadow);
-}
-
-.feed-empty-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 16px;
-  padding: 11px 20px;
-  border-radius: 999px;
-  color: #eef1ff;
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-
 @keyframes post-in {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
@@ -515,12 +483,6 @@
 
 .post.compact .post-rating {
   margin-top: 10px;
-}
-
-.post-friends-only {
-  margin: 0;
-  color: #8f96b8;
-  font-size: 0.92rem;
 }
 
 .post-who .visibility-mark {

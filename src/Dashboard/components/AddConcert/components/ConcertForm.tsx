@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Notice } from '../../../../CrowdNote/Message';
 import { api } from '../../../../api';
 import { EventTile, daysFromToday, invalidateList } from '../../EventTile';
 import { CoverField, Field, RatingPicker } from './FormParts';
@@ -158,7 +159,7 @@ export function ConcertForm({ concert, onDone, onCancel, onImportHistory }: Prop
         </section>
 
         <footer className="add-actions">
-          {error && <p className="add-error" role="alert">{error}</p>}
+          {error && <Notice className="add-error">{error}</Notice>}
           <button type="button" className="glass" onClick={onCancel} disabled={busy}>Cancel</button>
           <button type="submit" className="glass glass-primary" disabled={busy}>
             {concert ? (busy ? 'Saving…' : 'Save changes') : busy ? 'Adding…' : 'Add concert'}

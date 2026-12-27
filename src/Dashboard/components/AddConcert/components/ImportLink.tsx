@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowRight, faTicket } from "@fortawesome/free-solid-svg-icons";
+import { Notice } from '../../../../CrowdNote/Message';
 import { useSetlistFmImport } from '../../../../auth';
 import { api } from "../../../../api";
 import './css/ImportLink.css';
@@ -80,7 +81,7 @@ export function ImportLink({ onImport, onImportHistory }: { onImport: (concert: 
           {busy ? 'Looking up…' : 'Import'}
         </button>
       </div>
-      {note && <p className={`import-link-note ${note.kind}`} role="status">{note.message}</p>}
+      {note && <Notice tone={note.kind} className="import-link-note">{note.message}</Notice>}
       <button type="button" className="import-link-history" onClick={onImportHistory}>
         Lots of past shows? Import them from {setlistFm && 'setlist.fm, '}Ticketmaster or StubHub
         <FontAwesomeIcon icon={faArrowRight} />

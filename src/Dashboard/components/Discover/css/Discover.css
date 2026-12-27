@@ -161,8 +161,6 @@
 
 .area-error {
   margin: 14px 0 0;
-  color: #ffb4b4;
-  font-size: 0.92rem;
 }
 
 .area-actions {
@@ -287,11 +285,6 @@
   font-size: 0.9rem;
 }
 
-.taste-empty {
-  margin: 0;
-  color: #9aa0b8;
-}
-
 /* ---------------------------------------------------------------- Spotify */
 
 .spotify-card {
@@ -368,8 +361,6 @@
 
 .spotify-error {
   margin: 12px 0 0;
-  color: #ffb4b4;
-  font-size: 0.9rem;
 }
 
 .spotify-faces {
@@ -509,47 +500,6 @@
   color: #ffffff;
 }
 
-.discover-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  line-height: 1.5;
-}
-
-.discover-empty strong {
-  color: #e6e9f7;
-  font-size: 1.15rem;
-}
-
-.discover-empty-icon {
-  display: grid;
-  place-items: center;
-  width: 54px;
-  height: 54px;
-  margin: 0 0 6px;
-  border-radius: 50%;
-  background: rgba(114, 140, 233, 0.14);
-  color: #a9b8f3;
-  font-size: 1.3rem;
-}
-
-.discover-empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-}
-
-.discover-empty-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  padding: 11px 20px;
-  border-radius: 999px;
-}
-
 /* ---------------------------------------------------------------- the shows */
 
 .discover-section {
@@ -578,15 +528,8 @@
   color: #9aa0b8;
 }
 
-.discover-none .discover-empty-action {
+.discover-none .empty-action {
   margin: 0;
-}
-
-.discover-finding {
-  margin: 0 0 18px;
-  color: #a9b8f3;
-  font-weight: 600;
-  min-height: 1.4em;
 }
 
 .discover-card {
@@ -743,4 +686,9 @@
   .spotify-callback-logo {
     animation: none;
   }
+}
+
+.discover-finding {
+  width: fit-content;
+  margin: 0 0 18px;
 }

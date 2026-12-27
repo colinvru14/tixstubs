@@ -93,7 +93,6 @@
 
 .import-orders-error {
   margin: 14px 0 0;
-  color: #f59a9a;
 }
 
 .import-orders-summary {
@@ -142,7 +141,8 @@
   width: 72px;
   height: 48px;
   border-radius: 8px;
-  background: rgba(114, 140, 233, 0.15) center / cover no-repeat;
+  overflow: hidden;
+  background: rgba(114, 140, 233, 0.15);
 }
 
 .import-orders-text {
@@ -190,11 +190,17 @@
   position: sticky;
   bottom: 0;
   padding: 18px 0;
-  background: linear-gradient(180deg, rgba(15, 15, 35, 0) 0%, rgba(15, 15, 35, 0.95) 40%);
+  pointer-events: none; /* the rows beside the button can still be ticked */
 }
 
-.import-orders-done p {
-  font-size: 1.1rem;
+.import-orders-actions button {
+  pointer-events: auto;
+}
+
+/* nothing to add: still solid, as the list can be behind it */
+.import-orders-actions button:disabled {
+  opacity: 1;
+  color: #8f96b8;
 }
 
 @media (max-width: 768px) {
@@ -256,7 +262,8 @@
 .import-progress-photos span {
   aspect-ratio: 4 / 3;
   border-radius: 12px;
-  background: #2b3274 center / cover no-repeat;
+  overflow: hidden;
+  background: #2b3274;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 18px -8px rgba(0, 0, 0, 0.7);
   animation: import-photo-in 0.5s var(--glass-spring) both;
 }
@@ -419,4 +426,178 @@
   font-weight: 600;
   vertical-align: 2px;
   background: rgba(114, 140, 233, 0.24);
+}
+
+.import-orders-found {
+  margin: 0 0 10px;
+  color: #ffffff;
+  font-size: 1.45rem;
+  font-weight: 750;
+}
+
+.import-orders-counts,
+.import-done-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-orders-counts li,
+.import-done-counts li {
+  padding: 6px 14px;
+  border-radius: 999px;
+  color: #ccd5fb;
+  font-size: 0.9rem;
+  background: rgba(114, 140, 233, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(114, 140, 233, 0.26);
+}
+
+.import-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.import-photo.loaded {
+  opacity: 1;
+}
+
+/* the end of an import */
+.import-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 620px;
+  padding: 40px 34px 36px;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.import-done-top {
+  position: relative;
+  width: 100%;
+  height: 172px;
+  margin-bottom: 26px;
+}
+
+.import-done-top.bare {
+  height: 64px;
+}
+
+.import-done-photo {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 150px;
+  max-width: 32%;
+  aspect-ratio: 4 / 3;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #2b3274;
+  transform: translate(calc(-50% + var(--from) * var(--spread, 62%)), calc(var(--from) * var(--from) * 5px)) rotate(calc(var(--from) * 7deg));
+  box-shadow: 0 0 0 3px #20223c, 0 16px 30px -10px rgba(0, 0, 0, 0.75);
+  animation: import-done-deal 0.55s var(--glass-spring) backwards;
+}
+
+.import-done-tick {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 32px);
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 1.6rem;
+  background: linear-gradient(180deg, #4fc98a, #26895a);
+  box-shadow: 0 0 0 5px #20223c, inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 14px 30px -6px rgba(50, 180, 110, 0.6);
+  animation: import-photo-in 0.5s 0.3s var(--glass-spring) backwards;
+}
+
+.import-done-tick.none {
+  background: linear-gradient(180deg, #d96a74, #9c3440);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.3);
+}
+
+.import-done h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.import-done-counts {
+  justify-content: center;
+  margin-top: 14px;
+}
+
+.import-done-counts strong {
+  color: #ffffff;
+}
+
+.import-done > p {
+  max-width: 400px;
+  margin: 12px 0 0;
+  color: #a9b0cc;
+  line-height: 1.55;
+}
+
+.import-done-failed {
+  width: 100%;
+  margin-top: 22px;
+}
+
+.import-done-failed ul {
+  max-height: 150px;
+  margin: 8px 0 0;
+  padding-left: 1.2em;
+  overflow-y: auto;
+}
+
+.import-done-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.import-done-actions svg {
+  margin: 0 4px;
+  font-size: 0.85em;
+}
+
+@keyframes import-done-deal {
+  from { opacity: 0; transform: translate(-50%, 40px) scale(0.8); }
+}
+
+@media (max-width: 560px) {
+  .import-done {
+    padding: 30px 18px 26px;
+  }
+
+  .import-done-top:not(.bare) {
+    --spread: 47%;
+    height: 132px;
+  }
+
+  .import-done-actions,
+  .import-done-actions button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-done-photo,
+  .import-done-tick {
+    animation: none;
+  }
 }

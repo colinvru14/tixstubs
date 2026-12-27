@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowUpRightFromSquare, faCheck, faChevronRight, faMusic, faPlus } from '@fortawesome/free-solid-svg-icons';
+import { Notice, SheetEmpty } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { Festival } from '../Festivals';
 import { CoverImage, daysFromToday, invalidateList } from '../EventTile';
@@ -8,7 +9,7 @@ import { Avatar, Person } from '../People';
 import { Stars } from '../StarRating';
 import { useOpenEvent } from './openEvent';
 import type { SeenArtist } from './StubPanels';
-import { SheetEmpty, SheetSection, dayCount } from './EventSheet';
+import { SheetSection, dayCount } from './EventSheet';
 import './css/FestivalSets.css';
 
 /** An artist you saw at the festival: one of your concerts. */
@@ -289,18 +290,18 @@ function LineupPicker({ festival, friends, sets, onCancel, onSaved }: PickerProp
 
       {lineup === undefined || lineup === 'loading' ? (
         <>
-          <p className="lineup-note" role="status">Finding out who played. A big festival can take a few seconds.</p>
+          <Notice tone="busy" className="lineup-notice">Finding out who played. A big festival can take a few seconds.</Notice>
           <div className="lineup-loading" aria-hidden="true"><span /><span /><span /><span /><span /></div>
         </>
       ) : lineup === 'failed' ? (
-        <p className="lineup-note" role="status">
+        <SheetEmpty icon={<FontAwesomeIcon icon={faMusic} />} role="status">
           setlist.fm isn't answering right now. You can type artists in above, or{' '}
           <button type="button" onClick={() => setLineups(({ [day]: _, ...rest }) => rest)}>try again</button>.
-        </p>
+        </SheetEmpty>
       ) : lineup.length === 0 ? (
-        <p className="lineup-note" role="status">
+        <SheetEmpty icon={<FontAwesomeIcon icon={faMusic} />} role="status">
           setlist.fm has no one listed in {festival.location || 'this place'} that day. Check the festival's location and dates, or type artists in above.
-        </p>
+        </SheetEmpty>
       ) : (
         <div className="lineup-list">
           {stages.map((stage) => (
@@ -319,7 +320,7 @@ function LineupPicker({ festival, friends, sets, onCancel, onSaved }: PickerProp
               Missing someone? Show {elsewhere.length} more who played in town that day
             </button>
           ))}
-          {matches.length === 0 && <p className="lineup-note">No one by that name is listed that day.</p>}
+          {matches.length === 0 && <SheetEmpty icon={<FontAwesomeIcon icon={faMusic} />}>No one by that name is listed that day.</SheetEmpty>}
         </div>
       )}
 
@@ -331,7 +332,7 @@ function LineupPicker({ festival, friends, sets, onCancel, onSaved }: PickerProp
       )}
       {artists.length > 0 && <Source />}
 
-      {error && <p className="lineup-error" role="alert">{error}</p>}
+      {error && <Notice className="lineup-error">{error}</Notice>}
       <div className="lineup-actions">
         {confirming && (
           <p role="alert">

@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { faKey } from '@fortawesome/free-solid-svg-icons';
+import { Notice } from '../CrowdNote/Message';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { AuthField, AuthLayout } from '../SignIn';
@@ -73,7 +74,7 @@ export function ResetPassword() {
           id="new-password-again" icon={faKey} label="New password again" type="password" placeholder="New password again" autoComplete="new-password"
           minLength={8} maxLength={72} value={confirm} onChange={(e) => setConfirm(e.target.value)} required
         />
-        {error && <p className="auth-error" role="alert">{error}</p>}
+        {error && <Notice>{error}</Notice>}
         <button type="submit" className="glass glass-primary auth-submit" disabled={busy}>{busy ? 'Saving…' : 'Save and log in'}</button>
       </form>
     </AuthLayout>

@@ -317,3 +317,33 @@
   border-radius: 50%;
   color: #dfe5ff;
 }
+
+/* four buttons beside the name on a phone */
+@media (max-width: 480px) {
+  .topbar-end {
+    gap: 7px;
+  }
+
+  .topbar-end > .search-button,
+  .topbar-end > .friends-button,
+  .avatar {
+    width: 42px;
+    height: 42px;
+  }
+
+  .brand {
+    gap: 7px;
+    font-size: 1.05rem;
+  }
+
+  .brand img {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (max-width: 350px) {
+  .brand span {
+    display: none;
+  }
+}

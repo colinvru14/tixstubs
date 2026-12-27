@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircleInfo, faLock, faUser } from '@fortawesome/free-solid-svg-icons';
+import { Notice } from '../CrowdNote/Message';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { AuthField, AuthLayout, PROVIDER_NAMES, Provider, SocialButtons } from '../SignIn';
@@ -62,7 +63,7 @@ export function Login() {
           value={password} onChange={(e) => setPassword(e.target.value)} required
         />
         <Link to="/forgot" state={{ who: username }} className="auth-forgot">Forgot your password?</Link>
-        {error && <p className="auth-error" role="alert">{error}</p>}
+        {error && <Notice>{error}</Notice>}
         <button type="submit" className="glass glass-primary auth-submit" disabled={busy}>
           {busy ? 'Logging in…' : 'Log in'}
         </button>

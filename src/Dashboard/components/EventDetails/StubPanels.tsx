@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCommentDots, faEnvelope, faUserPlus, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { Notice, SheetEmpty } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { Stars, ratingWords } from '../StarRating';
 import { Avatar, Person, fullName } from '../People';
-import { SheetEmpty, SheetSection } from './EventSheet';
+import { SheetSection } from './EventSheet';
 import { EmailInvite, FriendsData, cancelEmailInvite, loadFriends, looksLikeEmail, matchesPerson, sendEmailInvite, sendFriendRequest } from '../Friends';
 import { CommentThread, ThreadComment } from '../Comments';
 import { StubRef, isFestivalRef, stubBody, stubParams } from './stubRef';
@@ -369,7 +370,7 @@ function FriendSearch({ of, exclude, onInvited, onClose }: {
           )}
         </ul>
       )}
-      {message && <p className={`friend-message${message.ok ? ' ok' : ''}`} role="status">{message.text}</p>}
+      {message && <Notice tone={message.ok ? 'ok' : 'error'} className="friend-message">{message.text}</Notice>}
     </div>
   );
 }

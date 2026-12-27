@@ -25,27 +25,6 @@
   margin-bottom: 16px;
 }
 
-.friends-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 48px 24px;
-}
-
-.friends-empty-icon {
-  width: 56px;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 8px;
-  border-radius: 50%;
-  font-size: 1.3rem;
-  color: #c3cdf7;
-  background: var(--glass-raised);
-  box-shadow: var(--glass-raised-shadow);
-}
-
 /* Friend requests */
 .request-list {
   display: flex;

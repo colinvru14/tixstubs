@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faLock, faMagnifyingGlass, faRotateRight, faStar, faTicket, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faCircleExclamation, faLock, faMagnifyingGlass, faRotateRight, faStar, faTicket, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { EmptyState, SheetEmpty } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { useOpenBand } from '../Band/openBand';
 import { SheetSection } from '../EventDetails/EventSheet';
@@ -133,17 +134,14 @@ export function ProfilePage({ username, onBack, onOpenPost }: Props) {
       <div className="profile">
         {back}
         {failed === 'closed' ? (
-          <div className="empty-state feed-empty">
-            <span className="feed-empty-icon" aria-hidden="true"><FontAwesomeIcon icon={faLock} /></span>
-            <strong>Profiles are between friends</strong>
+          <EmptyState icon={faLock} title="Profiles are between friends">
             Once you’re friends with someone, you can see their profile here.
-          </div>
+          </EmptyState>
         ) : failed ? (
-          <div className="empty-state feed-empty">
-            <strong>Couldn’t load this profile</strong>
+          <EmptyState icon={faCircleExclamation} title="Couldn’t load this profile" role="alert">
             Check your connection and try again.
-            <button className="glass feed-empty-action" onClick={load}><FontAwesomeIcon icon={faRotateRight} /> Try again</button>
-          </div>
+            <button className="glass empty-action" onClick={load}><FontAwesomeIcon icon={faRotateRight} /> Try again</button>
+          </EmptyState>
         ) : (
           <div aria-busy="true" aria-label="Loading">
             <div className="profile-hero skeleton" />
@@ -189,11 +187,9 @@ export function ProfilePage({ username, onBack, onOpenPost }: Props) {
       )}
 
       {stats.shows === 0 && together.length === 0 ? (
-        <div className="empty-state feed-empty">
-          <span className="feed-empty-icon" aria-hidden="true"><FontAwesomeIcon icon={faStar} /></span>
-          <strong>{person.me ? 'Nothing here yet' : `Nothing on ${first}’s profile yet`}</strong>
+        <EmptyState icon={faStar} title={person.me ? 'Nothing here yet' : `Nothing on ${first}’s profile yet`}>
           {person.me ? 'Add a show you’ve been to, and it shows up here for your friends.' : 'When they add shows they’ve been to, you’ll see them here.'}
-        </div>
+        </EmptyState>
       ) : (
         <div className="profile-layout">
           <section className="profile-shows" aria-labelledby="profile-shows-title">
@@ -212,12 +208,10 @@ export function ProfilePage({ username, onBack, onOpenPost }: Props) {
               )}
             </div>
             {query && (nothing ? (
-              <div className="empty-state feed-empty profile-nothing" role="status">
-                <span className="feed-empty-icon" aria-hidden="true"><FontAwesomeIcon icon={faMagnifyingGlass} /></span>
-                <strong>{nothing.failed ? 'Couldn’t search just now' : `No results for “${query}” found`}</strong>
+              <EmptyState icon={faMagnifyingGlass} title={nothing.failed ? 'Couldn’t search just now' : `No results for “${query}” found`} role="status">
                 {nothing.failed ? 'Check your connection and try again.' : person.me ? 'There’s nothing by them on your profile. Check the spelling, or try another artist.' : `There’s nothing by them on ${first}’s profile. Check the spelling, or try another artist.`}
-                <button type="button" className="glass feed-empty-action" onClick={() => setSearch('')}><FontAwesomeIcon icon={faXmark} /> Clear search</button>
-              </div>
+                <button type="button" className="glass empty-action" onClick={() => setSearch('')}><FontAwesomeIcon icon={faXmark} /> Clear search</button>
+              </EmptyState>
             ) : (
               <p className="profile-found" role="status">
                 {found?.q !== query ? 'Searching…'
@@ -225,7 +219,7 @@ export function ProfilePage({ username, onBack, onOpenPost }: Props) {
               </p>
             ))}
             {posts.length === 0 ? (
-              <p className="profile-none">No shows to see here yet.</p>
+              <SheetEmpty icon={<FontAwesomeIcon icon={faTicket} />}>No shows to see here yet.</SheetEmpty>
             ) : (
               <TileGrid>
                 {(list?.posts ?? []).map((post) => (

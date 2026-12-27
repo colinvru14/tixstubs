@@ -14,6 +14,7 @@ export function useEventList<T>(endpoint: string, coverOf: (item: T) => string |
   const key = `${username}|${endpoint}`;
   const [items, setItemsState] = useState<T[] | null>(() => (lists.get(key) as T[] | undefined) ?? null);
   const [error, setError] = useState(false);
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -35,7 +36,13 @@ export function useEventList<T>(endpoint: string, coverOf: (item: T) => string |
     };
     // coverOf is a fixed accessor
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, endpoint]);
+  }, [key, endpoint, tries]);
+
+  /** Try again after it failed. */
+  const reload = useCallback(() => {
+    setError(false);
+    setTries((n) => n + 1);
+  }, []);
 
   /** Change the list here (e.g. a new rating) and in the cache. */
   const setItems = useCallback(
@@ -48,5 +55,5 @@ export function useEventList<T>(endpoint: string, coverOf: (item: T) => string |
     [key],
   );
 
-  return { items, setItems, error };
+  return { items, setItems, error, reload };
 }

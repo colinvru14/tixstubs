@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faBan } from '@fortawesome/free-solid-svg-icons';
+import { faBan, faUserShield } from '@fortawesome/free-solid-svg-icons';
+import { Notice, SheetEmpty } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { Avatar, Person, fullName } from '../People';
 import './css/Safety.css';
@@ -33,9 +34,11 @@ export function BlockedPeople() {
   return (
     <section className="account-panel">
       <h2 className="account-panel-title"><FontAwesomeIcon icon={faBan} /> Blocked people</h2>
-      <p className="account-panel-sub">
-        {people?.length ? 'You don’t see each other’s ratings, comments, photos or videos. Unblocking doesn’t make you friends again.' : people ? 'You haven’t blocked anyone.' : 'One moment…'}
-      </p>
+      {!people && !error && <p className="account-panel-sub">One moment…</p>}
+      {people && people.length > 0 && (
+        <p className="account-panel-sub">You don’t see each other’s ratings, comments, photos or videos. Unblocking doesn’t make you friends again.</p>
+      )}
+      {people?.length === 0 && <SheetEmpty icon={<FontAwesomeIcon icon={faUserShield} />}>You haven’t blocked anyone.</SheetEmpty>}
       {people && people.length > 0 && (
         <ul className="blocked-people">
           {people.map((p) => (
@@ -47,7 +50,7 @@ export function BlockedPeople() {
           ))}
         </ul>
       )}
-      {error && <p className="account-error" role="alert">{error}</p>}
+      {error && <Notice className="account-error">{error}</Notice>}
     </section>
   );
 }
