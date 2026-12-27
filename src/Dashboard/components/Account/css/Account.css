@@ -217,14 +217,8 @@
 }
 
 .account-saved {
-  font-size: 0.9rem;
-  color: #8be0b0;
-}
-
-.account-error {
-  margin: 0;
-  font-size: 0.9rem;
-  color: #ffb3b3;
+  margin-right: auto;
+  padding: 8px 13px;
 }
 
 .account-profile .account-error {
@@ -318,9 +312,7 @@
   display: grid;
   place-items: center;
   margin: 0;
-  padding: 40px;
-  font-size: 0.9rem;
-  color: #ffb3b3;
+  padding: 30px;
 }
 
 .cropper-zoom {

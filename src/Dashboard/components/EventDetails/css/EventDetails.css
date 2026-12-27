@@ -330,30 +330,6 @@
   gap: 16px;
 }
 
-.sheet-empty {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 16px;
-  border: 1px dashed rgba(255, 255, 255, 0.12);
-  font-size: 0.9rem;
-  color: #8f96b8;
-}
-
-.sheet-empty-icon {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  font-size: 0.85rem;
-  color: #b9c3f0;
-  background: var(--glass-raised);
-  box-shadow: var(--glass-raised-shadow);
-}
-
 /* ---- Editing ---- */
 .sheet-form {
   display: grid;
@@ -397,6 +373,14 @@
 
 .sheet-actions .sheet-delete {
   margin-right: auto;
+}
+
+.sheet-delete-failed {
+  flex: 1 1 100%;
+}
+
+.sheet-actions.confirming {
+  flex-wrap: wrap;
 }
 
 .sheet-confirm {

@@ -1,0 +1,183 @@
+/* Messages, the same everywhere: a line about something (.notice), and what stands in for an empty list (.empty-state,
+   and .sheet-empty for one section). Where one sits is up to the page; how it looks is here. */
+.notice {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 15px;
+  border-radius: 16px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+  color: #ffc9c9;
+  background: rgba(232, 76, 90, 0.13);
+  box-shadow: inset 0 0 0 1px rgba(255, 120, 130, 0.24);
+  animation: notice-in 0.3s var(--glass-ease) both;
+}
+
+.notice > svg {
+  flex: none;
+  margin-top: 0.22em;
+  color: #ff8b93;
+}
+
+.notice > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notice.ok {
+  color: #c4f0d5;
+  background: rgba(64, 190, 120, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(110, 220, 155, 0.24);
+}
+
+.notice.ok > svg {
+  color: #7edda5;
+}
+
+.notice.check {
+  color: #f8e2b4;
+  background: rgba(240, 180, 60, 0.11);
+  box-shadow: inset 0 0 0 1px rgba(245, 200, 110, 0.24);
+}
+
+.notice.check > svg {
+  color: #f5c76a;
+}
+
+.notice.info,
+.notice.busy {
+  color: #ccd5fb;
+  background: rgba(114, 140, 233, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(114, 140, 233, 0.26);
+}
+
+.notice.info > svg,
+.notice.busy > svg {
+  color: #8fa4f5;
+}
+
+@keyframes notice-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 52px 24px;
+  border: 1px dashed rgba(114, 140, 233, 0.3);
+  border-radius: 26px;
+  color: #9aa0b8;
+  font-size: 1rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.empty-state strong {
+  max-width: 100%;
+  color: #e6e9f7;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  color: #c3cdf7;
+  font-size: 1.3rem;
+  background: var(--glass-raised);
+  box-shadow: var(--glass-raised-shadow);
+}
+
+.empty-state.small {
+  padding: 26px 22px 30px;
+  border: none;
+  font-size: 0.92rem;
+}
+
+.empty-state.small strong {
+  font-size: 1.02rem;
+}
+
+.empty-state.small .empty-icon {
+  width: 46px;
+  height: 46px;
+  font-size: 1.05rem;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 10px;
+}
+
+.empty-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 11px 20px;
+  border-radius: 999px;
+  color: #eef1ff;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sheet-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  color: #9aa0b8;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.sheet-empty-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: #b9c3f0;
+  font-size: 0.85rem;
+  background: var(--glass-raised);
+  box-shadow: var(--glass-raised-shadow);
+}
+
+.friends-panel > .sheet-empty,
+.account-panel > .sheet-empty {
+  margin-top: 14px;
+}
+
+.sheet-empty button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #a8b8ff;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice {
+    animation: none;
+  }
+}

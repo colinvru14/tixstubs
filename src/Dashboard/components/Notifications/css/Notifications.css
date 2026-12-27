@@ -1,0 +1,168 @@
+/* The bell in the top bar and its list. The count is the same bubble as on Friends (.friends-badge). */
+.bell {
+  position: relative;
+}
+
+.bell-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  color: #dfe5ff;
+}
+
+.bell-button.active {
+  background: var(--glass-primary);
+  box-shadow: var(--glass-primary-shadow);
+  color: #ffffff;
+}
+
+.bell-menu {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 400px;
+  max-height: min(600px, calc(100vh - 110px));
+  padding: 8px;
+  border-radius: 24px;
+}
+
+.bell-menu h2 {
+  margin: 0;
+  padding: 10px 12px 12px;
+  color: #ffffff;
+  font-size: 1.1rem;
+}
+
+.bell-menu ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.bell-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  padding: 11px 12px;
+  border: none;
+  border-radius: 16px;
+  background: none;
+  color: #b7bdd6;
+  font: inherit;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.bell-item.new {
+  background: rgba(114, 140, 233, 0.13);
+}
+
+.bell-item:hover,
+.bell-item:focus-visible {
+  outline: none;
+  background: rgba(150, 168, 240, 0.2);
+}
+
+.bell-item strong {
+  color: #ffffff;
+  font-weight: 650;
+}
+
+.bell-who {
+  position: relative;
+  flex: none;
+}
+
+.bell-anyone {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: #a9b8f3;
+  background: rgba(114, 140, 233, 0.2);
+}
+
+.bell-kind {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 0.6rem;
+  background: linear-gradient(180deg, #7d95ee, #4f66c4);
+  box-shadow: 0 0 0 2px #1c1c33;
+}
+
+.bell-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bell-text > * {
+  display: block;
+}
+
+.bell-quote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-top: 3px;
+  overflow: hidden;
+  color: #d5daf0;
+}
+
+.bell-text time {
+  margin-top: 3px;
+  color: #8a90b0;
+  font-size: 0.8rem;
+}
+
+.bell-dot {
+  flex: none;
+  align-self: center;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #8fa4f5;
+}
+
+/* on a phone it's as wide as the screen, under the bar's first row */
+@media (max-width: 560px) {
+  .bell {
+    position: static;
+  }
+
+  .bell-menu {
+    top: 70px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-height: calc(100vh - 96px);
+    max-height: calc(100dvh - 96px);
+  }
+}
+
+@media (max-width: 480px) {
+  .bell-button {
+    width: 42px;
+    height: 42px;
+  }
+}

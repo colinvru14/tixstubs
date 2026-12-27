@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCalendarDays, faCampground, faCheck, faChevronRight, faLocationDot, faUsers, faStar } from '@fortawesome/free-solid-svg-icons';
+import { Notice, SheetEmpty } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { Concert } from '../Home';
 import { daysFromToday } from '../EventTile';
 import { StarInput, ratingWords } from '../StarRating';
 import { Visibility, VisibilityPicker } from '../Visibility';
-import { Fact, SheetEmpty, SheetHero, SheetSection, longDate, splitVenue } from './EventSheet';
+import { Fact, SheetHero, SheetSection, longDate, splitVenue } from './EventSheet';
 import { Comments, WentWith, useStub } from './StubPanels';
 import { SetlistSection } from './Setlist';
 import { MediaSection } from './Media';
@@ -40,6 +41,7 @@ interface Props {
 export function ConcertDetails({ concert, onChange, onDeleted, onLeave }: Props) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
   const edit = useEditEvent();
   const openBand = useOpenBand();
   const openEvent = useOpenEvent();
@@ -51,13 +53,14 @@ export function ConcertDetails({ concert, onChange, onDeleted, onLeave }: Props)
 
   const remove = () => {
     setBusy(true);
+    setDeleteFailed(false);
     api
       .delete('concert/', { params: { id: concert.id } })
       .then(() => onDeleted?.())
       .catch((error) => {
         console.error(error);
         setBusy(false);
-        alert("Couldn't delete this concert. Please try again.");
+        setDeleteFailed(true);
       });
   };
 
@@ -118,8 +121,9 @@ export function ConcertDetails({ concert, onChange, onDeleted, onLeave }: Props)
       <footer className={`sheet-actions${confirmingDelete ? ' confirming' : ''}`}>
         {confirmingDelete ? (
           <>
+            {deleteFailed && <Notice className="sheet-delete-failed">That didn’t work, so your concert is still here. Please try again.</Notice>}
             <span className="sheet-confirm">Delete this concert?</span>
-            <button type="button" className="glass" onClick={() => setConfirmingDelete(false)} disabled={busy}>Cancel</button>
+            <button type="button" className="glass" onClick={() => { setConfirmingDelete(false); setDeleteFailed(false); }} disabled={busy}>Cancel</button>
             <button type="button" className="glass glass-danger" onClick={remove} disabled={busy}>
               {busy ? 'Deleting…' : 'Delete'}
             </button>
@@ -269,7 +273,7 @@ function VisibilitySection({ concert, shared, upcoming, onChange }: { concert: C
   return (
     <SheetSection title="Who can see this" tab="privacy">
       <VisibilityPicker value={value} onChange={pick} upcoming={upcoming} shared={shared} disabled={busy} />
-      {error && <p className="visibility-error" role="alert">{error}</p>}
+      {error && <Notice className="visibility-error">{error}</Notice>}
     </SheetSection>
   );
 }

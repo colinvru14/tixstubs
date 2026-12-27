@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faArrowUpRightFromSquare, faHeart, faListOl, faRotateRight, faStar, faTicket } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faArrowUpRightFromSquare, faCircleExclamation, faHeart, faListOl, faRotateRight, faStar, faTicket } from '@fortawesome/free-solid-svg-icons';
+import { EmptyState, SheetEmpty } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { CoverImage } from '../EventTile/CoverImage';
-import { SheetEmpty, SheetSection } from '../EventDetails/EventSheet';
+import { SheetSection } from '../EventDetails/EventSheet';
 import { PostCard } from '../Feed/Feed';
 import { FeedPost } from '../Feed/useFeed';
 import { Avatar, fullName } from '../People';
@@ -139,11 +140,10 @@ export function BandPage({ name, onBack, onOpenPost }: Props) {
       </header>
 
       {failed && !data ? (
-        <div className="empty-state feed-empty">
-          <strong>Couldn’t load this band</strong>
+        <EmptyState icon={faCircleExclamation} title="Couldn’t load this band" role="alert">
           Check your connection and try again.
-          <button className="glass feed-empty-action" onClick={load}><FontAwesomeIcon icon={faRotateRight} /> Try again</button>
-        </div>
+          <button className="glass empty-action" onClick={load}><FontAwesomeIcon icon={faRotateRight} /> Try again</button>
+        </EmptyState>
       ) : (
         <div className="band-layout">
           <section className="band-reviews" aria-labelledby="band-reviews-title">

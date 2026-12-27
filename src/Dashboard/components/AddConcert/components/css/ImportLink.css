@@ -58,17 +58,6 @@
 
 .import-link-note {
   margin: 10px 2px 0;
-  font-size: 0.88rem;
-  line-height: 1.4;
-  color: #c8d2f8;
-}
-
-.import-link-note.check {
-  color: #f5d38a;
-}
-
-.import-link-note.error {
-  color: #ffb3b3;
 }
 
 .import-link-history {

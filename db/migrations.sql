@@ -427,6 +427,16 @@ PREPARE step FROM @step;
 EXECUTE step;
 DEALLOCATE PREPARE step;
 
+-- 2026-12: the bell. How far each person has looked.
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE users ADD COLUMN bell_seen_at datetime DEFAULT NULL',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'bell_seen_at');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
 -- 2026-12: likes on ratings and comments (see api/lib/likes.php).
 CREATE TABLE IF NOT EXISTS `likes` (
   `kind` enum('rating','comment','stub_comment') NOT NULL,

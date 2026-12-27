@@ -68,13 +68,6 @@
   background: rgba(255, 255, 255, 0.07);
 }
 
-.band-search-hint {
-  margin: 0;
-  padding: 20px;
-  color: #9aa0b8;
-  font-size: 0.92rem;
-}
-
 .band-search-results {
   max-height: min(60vh, 480px);
   margin: 0;
@@ -175,4 +168,8 @@
   .band-search-card {
     animation: none;
   }
+}
+
+.band-search-busy {
+  margin: 14px;
 }

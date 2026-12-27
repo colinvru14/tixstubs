@@ -1,5 +1,8 @@
 import { useState } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faCircleExclamation, faPlus, faRotateRight, faTicket } from '@fortawesome/free-solid-svg-icons';
 import './css/Home.css';
+import { EmptyState } from '../../../CrowdNote/Message';
 import { Concert } from '.';
 import { ConcertDetails, EventModal } from '../EventDetails';
 import { EventTile, TileGrid, TileGridSkeleton, daysFromToday, invalidateList, useEventList } from '../EventTile';
@@ -8,10 +11,12 @@ interface Props {
   upcoming: boolean;
   /** Open this concert's pop-up straight away (coming back from editing it). */
   openId?: number | null;
+  /** Opens the form to add a concert. */
+  onAdd: () => void;
 }
 
-export function Home({ upcoming, openId = null }: Props) {
-  const { items: concerts, setItems: setConcerts, error } = useEventList<Concert>('concerts/', (c) => c.cover_img);
+export function Home({ upcoming, openId = null, onAdd }: Props) {
+  const { items: concerts, setItems: setConcerts, error, reload } = useEventList<Concert>('concerts/', (c) => c.cover_img);
   const [selectedCard, setSelectedCard] = useState<number | null>(openId);
   const [isModalOpen, setIsModalOpen] = useState(openId !== null);
 
@@ -45,7 +50,12 @@ export function Home({ upcoming, openId = null }: Props) {
   const selected = concerts?.find((c) => c.id === selectedCard);
 
   if (error) {
-    return <div className="empty-state"><strong>Couldn't load your shows</strong>Check your connection and refresh the page.</div>;
+    return (
+      <EmptyState icon={faCircleExclamation} title="Couldn’t load your shows" role="alert">
+        Check your connection and try again.
+        <button type="button" className="glass empty-action" onClick={reload}><FontAwesomeIcon icon={faRotateRight} /> Try again</button>
+      </EmptyState>
+    );
   }
   if (concerts === null) {
     return <TileGridSkeleton />;
@@ -59,12 +69,10 @@ export function Home({ upcoming, openId = null }: Props) {
           <span className="count">{shown.length}</span>
         </div>
         {shown.length === 0 ? (
-          <div className="empty-state">
-            <strong>{upcoming ? 'No upcoming shows yet' : 'No shows yet'}</strong>
-            {upcoming
-              ? 'Got tickets? Use Add event to add the concert.'
-              : 'Use Add event to add a concert you\u2019ve been to.'}
-          </div>
+          <EmptyState icon={faTicket} title={upcoming ? 'No upcoming shows yet' : 'No shows yet'}>
+            {upcoming ? 'Got tickets to something? Add it, and we’ll count down the days.' : 'Every concert you add gets its own ticket stub here.'}
+            <button type="button" className="glass glass-primary empty-action" onClick={onAdd}><FontAwesomeIcon icon={faPlus} /> Add a concert</button>
+          </EmptyState>
         ) : (
           <TileGrid>
             {shown.map((concert) => (

@@ -168,15 +168,6 @@
   font-size: 0.85rem;
 }
 
-.auth-error {
-  margin: 0;
-  padding: 10px 16px;
-  border-radius: 14px;
-  background: rgba(220, 60, 60, 0.12);
-  color: #ffc2c2;
-  font-size: 0.92rem;
-}
-
 .auth-notice {
   display: flex;
   gap: 12px;

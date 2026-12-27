@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBan, faCheck, faEllipsis, faFlag, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { Notice } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { Person, fullName } from '../People';
 import './css/Safety.css';
@@ -131,7 +132,7 @@ function SafetyDialog({ person, target, onClose }: Props & { onClose: () => void
               ))}
             </fieldset>
             <textarea className="glass-input" rows={3} maxLength={1000} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="Anything else we should know? (optional)" aria-label="Anything else we should know?" />
-            {error && <p className="safety-error" role="alert">{error}</p>}
+            {error && <Notice className="safety-error">{error}</Notice>}
             <div className="safety-actions">
               <button type="button" className="glass" onClick={() => setStep('choose')} disabled={busy}>Back</button>
               <button type="submit" className="glass glass-primary" disabled={busy || !reason}>{busy ? 'Sending…' : 'Send report'}</button>
@@ -147,7 +148,7 @@ function SafetyDialog({ person, target, onClose }: Props & { onClose: () => void
               <li>Shows you already share stay on both your lists, and you’ll each still see that the other is on them.</li>
               <li>{first} isn’t told. You can unblock them on your Account page.</li>
             </ul>
-            {error && <p className="safety-error" role="alert">{error}</p>}
+            {error && <Notice className="safety-error">{error}</Notice>}
             <div className="safety-actions">
               <button type="button" className="glass" onClick={() => setStep('choose')} disabled={busy}>Back</button>
               <button type="button" className="glass glass-danger" onClick={block} disabled={busy}>{busy ? 'Blocking…' : `Block ${first}`}</button>
@@ -157,7 +158,7 @@ function SafetyDialog({ person, target, onClose }: Props & { onClose: () => void
 
         {step === 'reported' && (
           <>
-            <p className="safety-done"><FontAwesomeIcon icon={faCheck} /> We’ll take a look. {first} isn’t told that you reported it.</p>
+            <div className="safety-done"><span aria-hidden="true"><FontAwesomeIcon icon={faCheck} /></span><p role="status">We’ll take a look. {first} isn’t told that you reported it.</p></div>
             <div className="safety-actions">
               {canBlock && <button type="button" className="glass" onClick={() => setStep('block')}>Block {first} too</button>}
               <button type="button" className="glass glass-primary" onClick={close}>Done</button>
@@ -167,7 +168,7 @@ function SafetyDialog({ person, target, onClose }: Props & { onClose: () => void
 
         {step === 'blocked' && (
           <>
-            <p className="safety-done"><FontAwesomeIcon icon={faCheck} /> You won’t see each other any more. You can undo this on your Account page.</p>
+            <div className="safety-done"><span aria-hidden="true"><FontAwesomeIcon icon={faCheck} /></span><p role="status">You won’t see each other any more. You can undo this on your Account page.</p></div>
             <div className="safety-actions"><button type="button" className="glass glass-primary" onClick={close}>Done</button></div>
           </>
         )}

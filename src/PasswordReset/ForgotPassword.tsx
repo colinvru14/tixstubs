@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircleInfo, faUser } from '@fortawesome/free-solid-svg-icons';
+import { Notice } from '../CrowdNote/Message';
 import { api } from '../api';
 import { AuthField, AuthLayout } from '../SignIn';
 
@@ -43,7 +44,7 @@ export function ForgotPassword() {
           id="who" icon={faUser} label="Username or email" placeholder="Username or email" autoComplete="username" autoCapitalize="none"
           maxLength={100} value={who} onChange={(e) => setWho(e.target.value)} required autoFocus
         />
-        {error && <p className="auth-error" role="alert">{error}</p>}
+        {error && <Notice>{error}</Notice>}
         <button type="submit" className="glass glass-primary auth-submit" disabled={busy}>{busy ? 'Sending…' : 'Email me a link'}</button>
       </form>
       <p className="auth-switch"><Link to="/login">Back to log in</Link></p>

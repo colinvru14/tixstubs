@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck, faCopy, faEnvelope, faUserGroup, faUserPlus } from '@fortawesome/free-solid-svg-icons';
+import { EmptyState, Notice, SheetEmpty } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { NavItem } from '../../../CrowdNote';
 import { useUser } from '../../../auth';
@@ -42,11 +43,9 @@ export function FriendsPage({ invites, friends, reloadInvites, reloadFriends, on
         <ShowInvites invites={invites} reload={reloadInvites} onGoTo={onGoTo} />
         <Requests requests={friends.incoming} reload={reloadFriends} />
         {nothingWaiting && (
-          <div className="empty-state friends-empty">
-            <span className="friends-empty-icon" aria-hidden="true"><FontAwesomeIcon icon={faUserGroup} /></span>
-            <strong>Nothing waiting for you</strong>
+          <EmptyState icon={faUserGroup} title="Nothing waiting for you">
             Friend requests and shows your friends add you to land here.
-          </div>
+          </EmptyState>
         )}
       </div>
       <div className="friends-side">
@@ -178,7 +177,7 @@ function AddFriend({ outgoing, emailed, reload }: { outgoing: FriendRequest[]; e
           {busy ? 'Sending…' : typingEmail ? 'Email invite' : 'Send request'}
         </button>
       </form>
-      {message && <p className={`friend-message${message.ok ? ' ok' : ''}`} role="status">{message.text}</p>}
+      {message && <Notice tone={message.ok ? 'ok' : 'error'} className="friend-message">{message.text}</Notice>}
 
       <div className="my-username">
         <span>Yours is <strong>@{user.username}</strong></span>
@@ -252,7 +251,7 @@ function FriendList({ friends, reload }: { friends: FriendsData; reload: () => P
         {friends.friends.length > 0 && <span className="count">{friends.friends.length}</span>}
       </h2>
       {friends.friends.length === 0 ? (
-        <p className="friends-panel-hint">No friends yet. Once someone accepts, you can add each other to the shows you went to together.</p>
+        <SheetEmpty icon={<FontAwesomeIcon icon={faUserPlus} />}>No friends yet. Once someone accepts, you can add each other to the shows you went to together.</SheetEmpty>
       ) : (
         <ul className="friend-list">
           {friends.friends.map((f) => (

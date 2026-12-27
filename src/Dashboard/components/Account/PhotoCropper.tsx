@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faMagnifyingGlassMinus, faMagnifyingGlassPlus } from '@fortawesome/free-solid-svg-icons';
+import { Notice } from '../../../CrowdNote/Message';
 
 /** The circle the picture is framed in, in CSS pixels, and the size of the square that's uploaded. */
 const FRAME = 280;
@@ -157,7 +158,7 @@ export function PhotoCropper({ file, busy, error, onCancel, onSave }: Props) {
               }}
             />
           )}
-          {failed && <p className="cropper-failed">That picture couldn’t be opened. Try a JPEG or PNG.</p>}
+          {failed && <div className="cropper-failed"><Notice>That picture couldn’t be opened. Try a JPEG or PNG.</Notice></div>}
           <span className="cropper-ring" aria-hidden="true" />
         </div>
         <div className="cropper-zoom">
@@ -178,7 +179,7 @@ export function PhotoCropper({ file, busy, error, onCancel, onSave }: Props) {
             <FontAwesomeIcon icon={faMagnifyingGlassPlus} />
           </button>
         </div>
-        {error && <p className="account-error" role="alert">{error}</p>}
+        {error && <Notice className="account-error">{error}</Notice>}
         <div className="cropper-actions">
           <button type="button" className="glass" onClick={onCancel} disabled={busy}>Cancel</button>
           <button type="button" className="glass glass-primary" onClick={save} disabled={!image || busy}>

@@ -1,12 +1,15 @@
 import { useState } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faCampground, faCircleExclamation, faPlus, faRotateRight } from '@fortawesome/free-solid-svg-icons';
 import './css/Festivals.css';
+import { EmptyState } from '../../../CrowdNote/Message';
 import { Festival } from '.';
 import { EventModal, FestivalDetails } from '../EventDetails';
 import { EventTile, TileGrid, TileGridSkeleton, invalidateList, useEventList } from '../EventTile';
 
-/** openId: open this festival's pop-up straight away (coming back from editing it). */
-export function Festivals({ openId = null }: { openId?: number | null }) {
-  const { items: festivals, setItems: setFestivals, error } = useEventList<Festival>('festivals/', (f) => f.cover_img);
+/** openId: open this festival's pop-up straight away (coming back from editing it). onAdd: opens the form to add one. */
+export function Festivals({ openId = null, onAdd }: { openId?: number | null; onAdd: () => void }) {
+  const { items: festivals, setItems: setFestivals, error, reload } = useEventList<Festival>('festivals/', (f) => f.cover_img);
   const [selectedCard, setSelectedCard] = useState<number | null>(openId);
   const [isModalOpen, setIsModalOpen] = useState(openId !== null);
 
@@ -26,7 +29,12 @@ export function Festivals({ openId = null }: { openId?: number | null }) {
   };
 
   if (error) {
-    return <div className="empty-state"><strong>Couldn't load your festivals</strong>Check your connection and refresh the page.</div>;
+    return (
+      <EmptyState icon={faCircleExclamation} title="Couldn’t load your festivals" role="alert">
+        Check your connection and try again.
+        <button type="button" className="glass empty-action" onClick={reload}><FontAwesomeIcon icon={faRotateRight} /> Try again</button>
+      </EmptyState>
+    );
   }
   if (festivals === null) {
     return <TileGridSkeleton />;
@@ -45,10 +53,10 @@ export function Festivals({ openId = null }: { openId?: number | null }) {
           <span className="count">{shown.length}</span>
         </div>
         {shown.length === 0 ? (
-          <div className="empty-state">
-            <strong>No festivals yet</strong>
-            Use Add event to add a festival.
-          </div>
+          <EmptyState icon={faCampground} title="No festivals yet">
+            Add one, then pick the artists you saw there.
+            <button type="button" className="glass glass-primary empty-action" onClick={onAdd}><FontAwesomeIcon icon={faPlus} /> Add a festival</button>
+          </EmptyState>
         ) : (
           <TileGrid>
             {shown.map((festival) => (

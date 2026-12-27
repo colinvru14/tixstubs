@@ -157,19 +157,8 @@
   line-height: 1.5;
 }
 
-.safety-done {
-  margin: 0;
-  line-height: 1.5;
-}
-
-.safety-done svg {
-  margin-right: 6px;
-  color: #8fe3b0;
-}
-
 .safety-error {
   margin: 12px 0 0;
-  color: #ff9d9d;
 }
 
 .safety-actions {
@@ -210,4 +199,28 @@
 .blocked-people button {
   padding: 8px 16px;
   border-radius: 999px;
+}
+
+.safety-done {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  line-height: 1.5;
+}
+
+.safety-done p {
+  margin: 0;
+}
+
+.safety-done span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 1.1rem;
+  background: linear-gradient(180deg, #4fc98a, #26895a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }

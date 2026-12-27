@@ -1,9 +1,10 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCamera, faKey, faLock, faTrashCan, faUser, faAt, faEye } from '@fortawesome/free-solid-svg-icons';
+import { faCamera, faCircleExclamation, faKey, faLock, faRotateRight, faTrashCan, faUser, faAt, faEye } from '@fortawesome/free-solid-svg-icons';
 import { FaApple } from 'react-icons/fa';
 import { FcGoogle } from 'react-icons/fc';
+import { EmptyState, Notice } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { useAuth } from '../../../auth';
 import { AuthField } from '../../../SignIn/AuthField';
@@ -60,15 +61,22 @@ export function AccountPage() {
   const [loadError, setLoadError] = useState(false);
   const { refresh } = useAuth();
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoadError(false);
     api
       .get<AccountData>('account/')
       .then(({ data }) => setAccount(data))
       .catch(() => setLoadError(true));
   }, []);
+  useEffect(load, [load]);
 
   if (loadError) {
-    return <div className="empty-state">Your account couldn’t be loaded. Please reload the page.</div>;
+    return (
+      <EmptyState icon={faCircleExclamation} title="Couldn’t load your account" role="alert">
+        Check your connection and try again.
+        <button type="button" className="glass empty-action" onClick={load}><FontAwesomeIcon icon={faRotateRight} /> Try again</button>
+      </EmptyState>
+    );
   }
   if (!account) {
     return (
@@ -180,7 +188,7 @@ function ProfileCard({ account, onChange }: { account: AccountData; onChange: (c
         <p className="account-note">Profile photos aren’t available yet.</p>
       )}
       <p className="account-note">Your photo shows wherever your name does: to friends, in the Feed and on shared shows.</p>
-      {error && !file && <p className="account-error" role="alert">{error}</p>}
+      {error && !file && <Notice className="account-error">{error}</Notice>}
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} />
 
       <dl className="account-facts">
@@ -237,9 +245,9 @@ function NameForm({ account, onChange }: { account: AccountData; onChange: (c: P
           <AuthField id="account-fname" icon={faUser} label="First name" placeholder="First name" autoComplete="given-name" value={fname} onChange={(e) => { setFname(e.target.value); setSaved(false); }} required />
           <AuthField id="account-lname" icon={faUser} label="Last name" placeholder="Last name" autoComplete="family-name" value={lname} onChange={(e) => { setLname(e.target.value); setSaved(false); }} required />
         </div>
-        {error && <p className="account-error" role="alert">{error}</p>}
+        {error && <Notice className="account-error">{error}</Notice>}
         <div className="account-actions">
-          {saved && <span className="account-saved" role="status">Saved</span>}
+          {saved && <Notice tone="ok" className="account-saved">Saved</Notice>}
           <button type="submit" className="glass glass-primary" disabled={busy || !changed}>{busy ? 'Saving…' : 'Save name'}</button>
         </div>
       </form>
@@ -277,7 +285,7 @@ function PrivacyForm({ account, onChange }: { account: AccountData; onChange: (c
         </span>
         <input type="checkbox" role="switch" checked={shown} disabled={busy} onChange={flip} />
       </label>
-      {error && <p className="account-error" role="alert">{error}</p>}
+      {error && <Notice className="account-error">{error}</Notice>}
     </section>
   );
 }
@@ -321,9 +329,9 @@ function PasswordForm() {
           <AuthField id="account-new" type="password" icon={faKey} label="New password" placeholder="New password" autoComplete="new-password" minLength={8} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} required />
           <AuthField id="account-confirm" type="password" icon={faKey} label="New password again" placeholder="New password again" autoComplete="new-password" minLength={8} maxLength={72} value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
         </div>
-        {error && <p className="account-error" role="alert">{error}</p>}
+        {error && <Notice className="account-error">{error}</Notice>}
         <div className="account-actions">
-          {saved && <span className="account-saved" role="status">Password changed</span>}
+          {saved && <Notice tone="ok" className="account-saved">Password changed</Notice>}
           <button type="submit" className="glass glass-primary" disabled={busy || !current || !password || !confirm}>
             {busy ? 'Saving…' : 'Change password'}
           </button>
@@ -371,7 +379,7 @@ function DeleteAccount({ account }: { account: AccountData }) {
           ) : (
             <AuthField id="account-delete-username" icon={faAt} label="Your username" placeholder={`Type ${account.username} to confirm`} autoComplete="off" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} required autoFocus />
           )}
-          {error && <p className="account-error" role="alert">{error}</p>}
+          {error && <Notice className="account-error">{error}</Notice>}
           <div className="account-actions">
             <button type="button" className="glass" onClick={() => { setOpen(false); setConfirmation(''); setError(null); }} disabled={busy}>Cancel</button>
             <button type="submit" className="glass glass-danger" disabled={busy || !confirmation || (!account.has_password && confirmation !== account.username)}>

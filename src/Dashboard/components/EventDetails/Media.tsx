@@ -4,10 +4,11 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faCamera, faChevronLeft, faChevronRight, faCircleExclamation, faDownload, faPlay, faPlus, faTrashCan, faVideo, faXmark,
 } from '@fortawesome/free-solid-svg-icons';
+import { SheetEmpty } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { Avatar, fullName, timeAgo } from '../People';
 import { SafetyButton } from '../Safety';
-import { SheetEmpty, SheetSection } from './EventSheet';
+import { SheetSection } from './EventSheet';
 import { MediaItem, MediaLimits, Upload, addUploads, dismissUpload, mediaUrl, useUploadDone, useUploads } from './mediaUploads';
 import { StubRef, isFestivalRef, stubParams } from './stubRef';
 import './css/Media.css';

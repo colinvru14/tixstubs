@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck, faLink } from '@fortawesome/free-solid-svg-icons';
+import { Notice } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { NavItem } from '../../../CrowdNote';
 import { CoverImage, daysFromToday, invalidateList, relativeLabel } from '../EventTile';
@@ -162,13 +163,13 @@ function InviteCard({ invite, answer, onAnswer, onGoTo }: {
             <span className="invite-result declined">Declined</span>
           ) : step === 'artists' ? (
             <>
-              {answer?.state === 'error' && <span className="invite-error" role="alert">{answer.message}</span>}
+              {answer?.state === 'error' && <Notice className="invite-error">{answer.message}</Notice>}
               <button type="button" className="glass" onClick={() => setStep('choose')} disabled={busy}>Choose mine</button>
               <button type="button" className="glass glass-primary" onClick={() => onAnswer('accept', 'all')} disabled={busy}>{busy ? 'One sec…' : 'All the same'}</button>
             </>
           ) : step === 'choose' ? (
             <>
-              {answer?.state === 'error' && <span className="invite-error" role="alert">{answer.message}</span>}
+              {answer?.state === 'error' && <Notice className="invite-error">{answer.message}</Notice>}
               <button type="button" className="glass" onClick={() => setStep('artists')} disabled={busy}>Back</button>
               <button type="button" className="glass glass-primary" onClick={() => onAnswer('accept', picks)} disabled={busy}>
                 {busy ? 'One sec…' : picks.length ? `Add ${picks.length} artist${picks.length === 1 ? '' : 's'}` : 'None of these'}
@@ -176,7 +177,7 @@ function InviteCard({ invite, answer, onAnswer, onGoTo }: {
             </>
           ) : (
             <>
-              {answer?.state === 'error' && <span className="invite-error" role="alert">{answer.message}</span>}
+              {answer?.state === 'error' && <Notice className="invite-error">{answer.message}</Notice>}
               <button type="button" className="glass" onClick={() => onAnswer('decline')} disabled={busy}>Decline</button>
               <button type="button" className="glass glass-primary" onClick={() => (saw.length ? setStep('artists') : onAnswer('accept'))} disabled={busy}>
                 {busy ? 'One sec…' : upcoming ? 'I’m going' : 'I was there'}

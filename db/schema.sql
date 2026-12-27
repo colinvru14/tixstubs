@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `photo` varchar(64) NOT NULL DEFAULT '' COMMENT 'profile photo file name in upload_dir/avatars, or empty',
   `hide_unrated` tinyint DEFAULT 0 COMMENT '1: friends do not see past shows without a rating; null: they do, but this person has not been told yet',
   `login_version` int NOT NULL DEFAULT 0 COMMENT 'goes up with a new password, which ends older sessions',
+  `bell_seen_at` datetime DEFAULT NULL COMMENT 'UTC: the latest thing in the bell they have seen (see api/lib/notifications.php)',
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

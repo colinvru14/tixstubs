@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faChevronRight, faComment, faHeart, faMagnifyingGlass, faRotateRight, faStar, faTicket, faUserGroup, faUserPlus } from '@fortawesome/free-solid-svg-icons';
+import { faChevronRight, faCircleExclamation, faComment, faHeart, faMagnifyingGlass, faRotateRight, faStar, faTicket, faUserGroup, faUserPlus } from '@fortawesome/free-solid-svg-icons';
+import { EmptyState } from '../../../CrowdNote/Message';
 import { NavItem } from '../../../CrowdNote';
 import { useStickyBubble } from '../../../CrowdNote/useStickyBubble';
 import { Avatar, fullName, namesList, timeAgo } from '../People';
@@ -72,13 +73,12 @@ function FeedList({ who, friendCount, onGoTo, onOpenPost, onFindBand }: FeedProp
 
   if (!feed) {
     return failed ? (
-      <div className="empty-state feed-empty">
-        <strong>Couldn’t load the feed</strong>
+      <EmptyState icon={faCircleExclamation} title="Couldn’t load the feed" role="alert">
         Check your connection and try again.
-        <button className="glass feed-empty-action" onClick={refresh}>
+        <button className="glass empty-action" onClick={refresh}>
           <FontAwesomeIcon icon={faRotateRight} /> Try again
         </button>
-      </div>
+      </EmptyState>
     ) : (
       <ol className="feed-list" aria-busy="true" aria-label="Loading">
         {[0, 1, 2].map((i) => <li key={i} className="post skeleton" />)}
@@ -89,35 +89,35 @@ function FeedList({ who, friendCount, onGoTo, onOpenPost, onFindBand }: FeedProp
   if (feed.posts.length === 0) {
     if (who === 'friends' && friendCount === 0) {
       return (
-        <Empty icon={faUserGroup} title="Your feed is waiting for friends">
+        <EmptyState icon={faUserGroup} title="Your feed is waiting for friends">
           Add friends, and every show they rate shows up here for you to talk about.
-          <button className="glass glass-primary feed-empty-action" onClick={() => onGoTo('friends')}>
+          <button className="glass glass-primary empty-action" onClick={() => onGoTo('friends')}>
             <FontAwesomeIcon icon={faUserPlus} /> Find friends
           </button>
-        </Empty>
+        </EmptyState>
       );
     }
     if (who === 'everyone') {
       return (
-        <Empty icon={faStar} title="Nothing here yet">
+        <EmptyState icon={faStar} title="Nothing here yet">
           When anyone on CrowdNote rates a band you’ve seen, it shows up here. Meanwhile, look up any band.
-          <button className="glass feed-empty-action" onClick={onFindBand}>
+          <button className="glass empty-action" onClick={onFindBand}>
             <FontAwesomeIcon icon={faMagnifyingGlass} /> Find a band
           </button>
-        </Empty>
+        </EmptyState>
       );
     }
     return who === 'friends' ? (
-      <Empty icon={faStar} title="No ratings yet">
+      <EmptyState icon={faStar} title="No ratings yet">
         When your friends rate a show, it shows up here.
-      </Empty>
+      </EmptyState>
     ) : (
-      <Empty icon={faStar} title="You haven’t rated a show yet">
+      <EmptyState icon={faStar} title="You haven’t rated a show yet">
         Open a show from Home and give it some stars. They show up here and on the band’s page.
-        <button className="glass feed-empty-action" onClick={() => onGoTo('home')}>
+        <button className="glass empty-action" onClick={() => onGoTo('home')}>
           <FontAwesomeIcon icon={faTicket} /> Go to your shows
         </button>
-      </Empty>
+      </EmptyState>
     );
   }
 
@@ -142,16 +142,6 @@ function FeedList({ who, friendCount, onGoTo, onOpenPost, onFindBand }: FeedProp
         </div>
       )}
     </>
-  );
-}
-
-function Empty({ icon, title, children }: { icon: typeof faStar; title: string; children: React.ReactNode }) {
-  return (
-    <div className="empty-state feed-empty">
-      <span className="feed-empty-icon" aria-hidden="true"><FontAwesomeIcon icon={icon} /></span>
-      <strong>{title}</strong>
-      {children}
-    </div>
   );
 }
 

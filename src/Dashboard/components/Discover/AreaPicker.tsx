@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLocationCrosshairs, faLocationDot } from '@fortawesome/free-solid-svg-icons';
+import { Notice } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { DiscoverArea } from './useDiscover';
 
@@ -140,7 +141,7 @@ export function AreaPicker({ area, onSaved, onCancel, onCleared }: Props) {
         </div>
       </div>
 
-      {error && <p className="area-error" role="alert">{error}</p>}
+      {error && <Notice className="area-error">{error}</Notice>}
 
       <div className="area-actions">
         {area && onCleared && (

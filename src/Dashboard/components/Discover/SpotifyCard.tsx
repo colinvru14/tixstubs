@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FaSpotify } from 'react-icons/fa';
+import { Notice } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { timeAgo } from '../People';
 import { SpotifyStatus } from './useDiscover';
@@ -60,7 +61,7 @@ export function SpotifyCard({ status, onChange }: Props) {
         ) : (
           <p className="spotify-off">Connecting Spotify isn’t switched on yet.</p>
         )}
-        {error && <p className="spotify-error" role="alert">{error}</p>}
+        {error && <Notice className="spotify-error">{error}</Notice>}
       </section>
     );
   }
@@ -109,7 +110,7 @@ export function SpotifyCard({ status, onChange }: Props) {
           </>
         )}
       </div>
-      {error && <p className="spotify-error" role="alert">{error}</p>}
+      {error && <Notice className="spotify-error">{error}</Notice>}
     </section>
   );
 }

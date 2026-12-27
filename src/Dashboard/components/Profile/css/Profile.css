@@ -157,16 +157,6 @@
   color: #ffd77a;
 }
 
-.profile-nothing strong {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
-.profile-none {
-  margin: 0;
-  color: #a9b0cc;
-}
-
 .profile-side {
   display: flex;
   flex-direction: column;

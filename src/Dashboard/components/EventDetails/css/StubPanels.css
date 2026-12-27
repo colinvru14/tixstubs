@@ -152,12 +152,6 @@
 
 .friend-message {
   margin: 10px 2px 0;
-  font-size: 0.88rem;
-  color: #ff9a9a;
-}
-
-.friend-message.ok {
-  color: #9be2b4;
 }
 
 .people-loading {

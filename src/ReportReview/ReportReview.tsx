@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { Notice } from '../CrowdNote/Message';
 import { api } from '../api';
 import { AuthLayout } from '../SignIn';
 import { mediaUrl } from '../Dashboard/components/EventDetails/mediaUploads';
@@ -56,9 +57,9 @@ export function ReportReview() {
     <AuthLayout page="login" title={`Reported ${what}`} subtitle={<>By <strong>{who}</strong></>}>
       <div className="review">
         {review.kind !== 'person' && (
-          <p className="review-state" role="status">
+          <Notice tone={gone || review.held ? 'ok' : 'info'} className="review-state">
             {gone ? `This ${what} has been deleted.` : review.held ? 'Hidden from everyone except the person who posted it.' : `This ${what} is up.${decided ? ' You left it up.' : ''}`}
-          </p>
+          </Notice>
         )}
         {review.media ? (
           review.media.kind === 'photo' ? <img src={mediaUrl(review.media.file)} alt="What was reported" /> : <video src={mediaUrl(review.media.file)} controls playsInline />
@@ -74,7 +75,7 @@ export function ReportReview() {
           ))}
         </ul>
 
-        {error && <p className="auth-error" role="alert">{error}</p>}
+        {error && <Notice>{error}</Notice>}
         {review.kind === 'person' ? (
           <p className="review-before">There’s nothing to hide here. If they broke the rules, email them or close their account.</p>
         ) : !gone && (

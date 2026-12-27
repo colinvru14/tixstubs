@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faCommentSlash } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faCommentSlash, faLock } from '@fortawesome/free-solid-svg-icons';
+import { EmptyState, SheetEmpty } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { CommentThread, ThreadComment } from '../Comments';
 import { SetlistSection } from '../EventDetails';
@@ -85,11 +86,9 @@ export function PostPage({ postId, compose, onBack, backLabel }: PostPageProps) 
       </button>
 
       {missing ? (
-        <div className="empty-state feed-empty">
-          <span className="feed-empty-icon" aria-hidden="true"><FontAwesomeIcon icon={faCommentSlash} /></span>
-          <strong>This post isn’t here any more</strong>
+        <EmptyState icon={faCommentSlash} title="This post isn’t here any more">
           The rating may have been cleared, or the show deleted.
-        </div>
+        </EmptyState>
       ) : !data ? (
         <div className="post-layout">
           <div className="post skeleton" aria-busy="true" aria-label="Loading" />
@@ -118,7 +117,7 @@ export function PostPage({ postId, compose, onBack, backLabel }: PostPageProps) 
             </section>
             ) : (
               <div className="post-conversation">
-                <p className="post-friends-only">Comments are between friends, so you can’t see or add any here.</p>
+                <SheetEmpty icon={<FontAwesomeIcon icon={faLock} />}>Comments are between friends, so you can’t see or add any here.</SheetEmpty>
               </div>
             )}
           </PostCard>

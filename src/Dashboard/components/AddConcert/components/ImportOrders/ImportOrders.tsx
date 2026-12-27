@@ -1,9 +1,12 @@
 import { useState } from "react";
+import { faFootball } from "@fortawesome/free-solid-svg-icons";
+import { EmptyState, Notice } from '../../../../../CrowdNote/Message';
 import { api } from "../../../../../api";
 import { useSetlistFmImport } from '../../../../../auth';
+import { ImportDone } from "./ImportDone";
 import { ImportProgress } from "./ImportProgress";
 import { OrderRow, mergeOrders, parseOrders } from "./parseOrders";
-import { coverUrl } from '../../../EventTile/CoverImage';
+import { CoverImage } from '../../../EventTile/CoverImage';
 import './css/ImportOrders.css';
 
 type Kind = 'concert' | 'festival' | 'sport' | 'other';
@@ -15,7 +18,6 @@ interface FoundEvent {
   end_date: string;
   location: string;
   cover_img: string;
-  thumb: string;
   shared_with: string[]; // the other headliners of a co-headlined show, each added as its own concert
   duplicate: boolean;
   /** Its page on setlist.fm, for shows from there. */
@@ -109,9 +111,9 @@ export function ImportOrders() {
         }
         for (const e of data.events) {
           const same = found.some((f) => f.date === e.date && f.name.toLowerCase() === e.name.toLowerCase());
-          if (!same) found.push({ ...e, thumb: coverUrl(e.thumb, 'tile'), checked: !e.duplicate });
+          if (!same) found.push({ ...e, checked: !e.duplicate });
         }
-        setPhotos(Array.from(new Set(found.map((f) => f.thumb).filter(Boolean))));
+        setPhotos(Array.from(new Set(found.map((f) => f.cover_img).filter(Boolean))));
         setProgress({ done: Math.min(page * 20, data.total), total: data.total });
       }
     } catch (err: any) {
@@ -149,7 +151,7 @@ export function ImportOrders() {
           const same = found.some((f) => f.kind === e.kind && f.date === e.date && f.name.toLowerCase() === e.name.toLowerCase());
           if (!same) found.push({ ...e, checked: (e.kind === 'concert' || e.kind === 'festival') && !e.duplicate });
         }
-        setPhotos(Array.from(new Set(found.map((f) => f.thumb).filter(Boolean))));
+        setPhotos(Array.from(new Set(found.map((f) => f.cover_img).filter(Boolean))));
         setProgress({ done: Math.min(i + BATCH, orders.length), total: orders.length });
       }
     } catch (err: any) {
@@ -219,15 +221,30 @@ export function ImportOrders() {
           await api.post('concerts/', { artist: r.name, shared_with: listNames(r.shared_with), date: r.date, location: r.location, cover_img: r.cover_img });
           done.concerts++;
         }
+        if (r.cover_img) setPhotos((p) => [...p, r.cover_img]);
       } catch (err) {
         console.error(err);
         done.failed.push(`${r.name} (${formatDate(r.date)})`);
       }
-      if (r.thumb) setPhotos((p) => [...p, r.thumb]);
       setProgress({ done: i + 1, total: chosen.length });
     }
     setResult(done);
     setStep('done');
+  };
+
+  /** Back to the start, for another file or site. */
+  const again = () => {
+    setStep('start');
+    setRows([]);
+    setSports([]);
+    setPhotos([]);
+    setProgress({ done: 0, total: 0 });
+    setError('');
+    setSetlistError('');
+    setPartial(false);
+    setPasted('');
+    setPasteOpen(false);
+    window.scrollTo(0, 0);
   };
 
   const checkedCount = rows.filter((r) => r.checked).length;
@@ -249,7 +266,7 @@ export function ImportOrders() {
             />
             <button type="submit" className="import-orders-primary glass glass-primary" disabled={!username.trim()}>Find my shows</button>
           </div>
-          {setlistError && <p className="import-orders-error" role="alert">{setlistError}</p>}
+          {setlistError && <Notice className="import-orders-error">{setlistError}</Notice>}
         </form>
         )}
         <div className="import-orders-start glass-panel">
@@ -272,7 +289,7 @@ export function ImportOrders() {
             <input type="file" accept="application/pdf,.pdf" multiple onChange={(e) => handleFiles(e.target.files)} />
             <span className="glass glass-primary">Choose PDFs</span>
           </label>
-          {error && <p className="import-orders-error" role="alert">{error}</p>}
+          {error && <Notice className="import-orders-error">{error}</Notice>}
           <button type="button" className="import-orders-link" onClick={() => setPasteOpen(!pasteOpen)}>
             {pasteOpen ? 'Hide' : 'No PDF? Paste the page text instead'}
           </button>
@@ -306,21 +323,29 @@ export function ImportOrders() {
       )}
 
       {step === 'review' && rows.length === 0 && (
-        <div className="import-orders-start glass-panel">
-          <p className="import-orders-summary">There are only sports events in there, and CrowdNote is for concerts and festivals.</p>
-          <button type="button" className="import-orders-primary glass glass-primary" onClick={() => setStep('start')}>Try another file</button>
+        <>
+          <EmptyState icon={faFootball} title="Only sports in there" role="status">
+            CrowdNote is for concerts and festivals.
+            <button type="button" className="glass glass-primary empty-action" onClick={again}>Try another file</button>
+          </EmptyState>
           <LeftOut sports={sports} />
-        </div>
+        </>
       )}
 
       {step === 'review' && rows.length > 0 && (
         <>
+          <h2 className="import-orders-found">Found {plural(rows.length, 'event')}</h2>
+          {[counts.concert, counts.festival, counts.other].filter(Boolean).length > 1 && (
+            <ul className="import-orders-counts">
+              {counts.concert ? <li>{plural(counts.concert, 'concert')}</li> : null}
+              {counts.festival ? <li>{plural(counts.festival, 'festival')}</li> : null}
+              {counts.other ? <li>{counts.other} other</li> : null}
+            </ul>
+          )}
           <p className="import-orders-summary">
-            Found {plural(rows.length, 'event')}: {plural(counts.concert ?? 0, 'concert')}, {plural(counts.festival ?? 0, 'festival')}
-            {counts.other ? `, ${counts.other} other` : ''}.
-            {counts.other ? ' Concerts and festivals are ticked; tick anything else you want to keep.' : ' Untick anything you don’t want to add.'}
+            {counts.other ? 'Concerts and festivals are ticked. Tick anything else you want to keep.' : 'Untick anything you don’t want to add.'}
           </p>
-          {partial && <p className="import-orders-error" role="alert">setlist.fm stopped answering partway, so this isn’t all of them. Add these, then import again later for the rest.</p>}
+          {partial && <Notice tone="check" className="import-orders-error">setlist.fm stopped answering partway, so this isn’t all of them. Add these, then import again later for the rest.</Notice>}
           {source && (
             <p className="import-orders-source">
               Source: <a href={source.url} target="_blank" rel="noopener noreferrer">{source.username}’s shows on setlist.fm</a>. Artists you saw at a festival are listed one by one.
@@ -336,7 +361,7 @@ export function ImportOrders() {
               <li key={`${r.name}|${r.date}|${i}`} className={r.checked ? 'checked' : ''}>
                 <label>
                   <input type="checkbox" className="glass-check" checked={r.checked} onChange={() => toggle(i)} />
-                  <span className="import-orders-thumb" style={r.thumb ? { backgroundImage: `url(${r.thumb})` } : undefined} />
+                  <span className="import-orders-thumb"><CoverImage src={r.cover_img} size="tile" className="import-photo" /></span>
                   <span className="import-orders-text">
                     <span className="import-orders-name">{r.name}</span>
                     <span className="import-orders-meta">
@@ -373,15 +398,7 @@ export function ImportOrders() {
       )}
 
       {step === 'done' && (
-        <div className="import-orders-done">
-          <p>
-            Added {plural(result.concerts, 'concert')}{result.festivals ? ` and ${plural(result.festivals, 'festival')}` : ''}.
-          </p>
-          {result.failed.length > 0 && (
-            <p className="import-orders-error">Couldn't add: {result.failed.join(', ')}. You can add these by hand.</p>
-          )}
-          <button type="button" className="import-orders-primary glass glass-primary" onClick={() => { window.location.href = '/'; }}>See my concerts</button>
-        </div>
+        <ImportDone concerts={result.concerts} festivals={result.festivals} failed={result.failed} photos={photos} onAgain={again} />
       )}
     </div>
   );

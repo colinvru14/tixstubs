@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faPaperPlane } from '@fortawesome/free-solid-svg-icons';
+import { faCommentDots, faPaperPlane } from '@fortawesome/free-solid-svg-icons';
+import { Notice, SheetEmpty } from '../../../CrowdNote/Message';
 import { Avatar, Person, fullName, timeAgo } from '../People';
 import { LikeButton } from '../Likes';
 import { PersonLink } from '../Profile/PersonLink';
@@ -69,7 +70,7 @@ export function CommentThread({ kind, comments, onPost, onDelete, placeholder, e
   return (
     <div className="comments">
       {count === 0 ? (
-        emptyText && <p className="comments-empty">{emptyText}</p>
+        emptyText && <div className="comments-empty"><SheetEmpty icon={<FontAwesomeIcon icon={faCommentDots} />}>{emptyText}</SheetEmpty></div>
       ) : (
         <ol className="comment-list" ref={list}>
           {comments.map((c) => (
@@ -115,7 +116,7 @@ export function CommentThread({ kind, comments, onPost, onDelete, placeholder, e
           <FontAwesomeIcon icon={faPaperPlane} />
         </button>
       </form>
-      {error && <p className="comment-error" role="alert">{error}</p>}
+      {error && <Notice className="comment-error">{error}</Notice>}
     </div>
   );
 }

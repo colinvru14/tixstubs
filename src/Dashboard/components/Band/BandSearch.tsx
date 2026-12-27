@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faMagnifyingGlass, faMusic, faStar } from '@fortawesome/free-solid-svg-icons';
+import { faCircleExclamation, faMagnifyingGlass, faMusic, faStar } from '@fortawesome/free-solid-svg-icons';
+import { EmptyState, Notice } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { Avatar, Person, fullName } from '../People';
 import './css/BandSearch.css';
@@ -149,15 +150,19 @@ export function BandSearch({ friends: allFriends, onOpen, onOpenFriend, onClose 
           </ul>
         )}
         {bands.length === 0 && !(friends.length > 0 && query.length < 2) && (
-          <p className="band-search-hint" role="status">
-            {query.length < 2
-              ? 'Open a friend’s profile, or a band’s reviews, average rating and usual setlist.'
-              : found?.q !== query
-                ? friends.length > 0 ? 'Searching bands…' : 'Searching…'
-                : found.failed
-                  ? 'Couldn’t search bands just now. Please try again.'
-                  : `No ${friends.length > 0 ? 'band' : 'friend or band'} called “${query}” turned up.`}
-          </p>
+          query.length < 2 ? (
+            <EmptyState small icon={faMagnifyingGlass} title="Find friends and bands" role="status">
+              Open a friend’s profile, or a band’s reviews, average rating and usual setlist.
+            </EmptyState>
+          ) : found?.q !== query ? (
+            <Notice tone="busy" className="band-search-busy">{friends.length > 0 ? 'Searching bands…' : 'Searching…'}</Notice>
+          ) : found.failed ? (
+            <EmptyState small icon={faCircleExclamation} title="Couldn’t search bands just now" role="status">Please try again in a moment.</EmptyState>
+          ) : (
+            <EmptyState small icon={faMagnifyingGlass} title={`No results for “${query}”`} role="status">
+              No {friends.length > 0 ? 'band' : 'friend or band'} by that name turned up. Check the spelling, or try another.
+            </EmptyState>
+          )
         )}
       </div>
     </div>,

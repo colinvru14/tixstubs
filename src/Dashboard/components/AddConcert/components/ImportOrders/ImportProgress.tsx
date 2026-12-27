@@ -1,3 +1,5 @@
+import { CoverImage } from '../../../EventTile/CoverImage';
+
 interface Props {
   title: string;
   /** What's happening right now, under the title. */
@@ -21,7 +23,7 @@ export function ImportProgress({ title, detail, done, total, photos }: Props) {
     <div className="import-progress glass-panel">
       <div className="import-progress-photos" aria-hidden="true">
         {latest.map((url, i) => (
-          <span key={first + i} style={{ backgroundImage: `url("${url}")` }} />
+          <span key={first + i}><CoverImage src={url} size="tile" className="import-photo" eager /></span>
         ))}
         {Array.from({ length: PHOTOS - latest.length }, (_, i) => <span key={`empty${i}`} className="empty" />)}
       </div>

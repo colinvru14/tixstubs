@@ -198,7 +198,7 @@ function tidy_stub(?int $stubId): void
     drop_likes('stub_comment', 'SELECT id FROM stub_comments WHERE stub_id = ?', [$stubId]);
     db()->prepare('DELETE FROM stub_comments WHERE stub_id = ?')->execute([$stubId]);
     media_delete_where('stub_id = ?', [$stubId]); // lib/media.php: load it wherever a stub can empty
-    db()->prepare("UPDATE stub_invites SET status = 'cancelled', responded_at = NOW() WHERE stub_id = ? AND status = 'pending'")->execute([$stubId]);
+    db()->prepare("UPDATE stub_invites SET status = 'cancelled', responded_at = UTC_TIMESTAMP() WHERE stub_id = ? AND status = 'pending'")->execute([$stubId]);
     db()->prepare('DELETE FROM stubs WHERE id = ?')->execute([$stubId]);
 }
 

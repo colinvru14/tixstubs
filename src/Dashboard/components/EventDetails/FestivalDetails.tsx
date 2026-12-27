@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCalendarDays, faLocationDot } from '@fortawesome/free-solid-svg-icons';
+import { Notice } from '../../../CrowdNote/Message';
 import { Festival } from '../Festivals';
 import { daysFromToday } from '../EventTile';
 import { Fact, SheetHero, dateRange, dayCount, splitVenue } from './EventSheet';
@@ -30,6 +31,7 @@ interface Props {
 export function FestivalDetails({ festival, onDeleted }: Props) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
   const [saw, setSaw] = useState(0);
   const edit = useEditEvent();
   const ref: StubRef = `festival/${festival.id}`;
@@ -42,13 +44,14 @@ export function FestivalDetails({ festival, onDeleted }: Props) {
 
   const remove = () => {
     setBusy(true);
+    setDeleteFailed(false);
     api
       .delete('festival/', { params: { id: festival.id } })
       .then(() => onDeleted?.())
       .catch((error) => {
         console.error(error);
         setBusy(false);
-        alert("Couldn't delete this festival. Please try again.");
+        setDeleteFailed(true);
       });
   };
 
@@ -79,8 +82,9 @@ export function FestivalDetails({ festival, onDeleted }: Props) {
       <footer className={`sheet-actions${confirmingDelete ? ' confirming' : ''}`}>
         {confirmingDelete ? (
           <>
+            {deleteFailed && <Notice className="sheet-delete-failed">That didn’t work, so your festival is still here. Please try again.</Notice>}
             <span className="sheet-confirm">Delete this festival?{saw > 0 && ` Your ${saw} concert stub${saw === 1 ? '' : 's'} from it will stay.`}{friends.length > 0 && ' Your friends keep theirs.'}</span>
-            <button type="button" className="glass" onClick={() => setConfirmingDelete(false)} disabled={busy}>Cancel</button>
+            <button type="button" className="glass" onClick={() => { setConfirmingDelete(false); setDeleteFailed(false); }} disabled={busy}>Cancel</button>
             <button type="button" className="glass glass-danger" onClick={remove} disabled={busy}>
               {busy ? 'Deleting…' : 'Delete'}
             </button>

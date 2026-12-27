@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowUpRightFromSquare, faChevronDown, faHeart, faListOl } from '@fortawesome/free-solid-svg-icons';
+import { SheetEmpty } from '../../../CrowdNote/Message';
 import { daysFromToday } from '../EventTile';
-import { SheetEmpty, SheetSection } from './EventSheet';
+import { SheetSection } from './EventSheet';
 import { Setlist, loadSetlist } from './setlistCache';
 import './css/EventDetails.css';
 

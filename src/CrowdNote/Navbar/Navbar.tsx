@@ -7,6 +7,7 @@ import { NavItem } from "..";
 import { useDismiss } from "../useDismiss";
 import { useStickyBubble } from "../useStickyBubble";
 import { CurrentUser } from "../../api";
+import { NotificationBell, NotificationTarget } from "../../Dashboard/components/Notifications";
 import { photoUrl } from "../../Dashboard/components/People";
 
 interface NavbarProps {
@@ -18,6 +19,7 @@ interface NavbarProps {
   onFindBand: () => void;
   /** Friend requests and invites to shows waiting for an answer; shown as a badge. */
   waitingCount: number;
+  onNotification: (target: NotificationTarget) => void;
 }
 
 const TABS: { id: NavItem; label: string }[] = [
@@ -28,7 +30,7 @@ const TABS: { id: NavItem; label: string }[] = [
   { id: "discover", label: "Discover" },
 ];
 
-export function Navbar({ currentNav, onNavItemClick, user, onLogout, onProfile, onFindBand, waitingCount }: NavbarProps) {
+export function Navbar({ currentNav, onNavItemClick, user, onLogout, onProfile, onFindBand, waitingCount, onNotification }: NavbarProps) {
   const tabsRef = useRef<HTMLElement>(null);
   const bubbleRef = useRef<HTMLSpanElement>(null);
   useStickyBubble(tabsRef, bubbleRef, currentNav);
@@ -58,6 +60,7 @@ export function Navbar({ currentNav, onNavItemClick, user, onLogout, onProfile, 
         <button className="search-button glass" onClick={onFindBand} aria-label="Find a friend or a band" title="Find a friend or a band">
           <FontAwesomeIcon icon={faMagnifyingGlass} />
         </button>
+        <NotificationBell onOpen={onNotification} />
         <button
           className={`friends-button glass${currentNav === "friends" ? " active" : ""}`}
           onClick={() => onNavItemClick("friends")}

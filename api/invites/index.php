@@ -74,7 +74,7 @@ if (!$invite) {
 $stubId = (int) $invite['stub_id'];
 
 if ($action === 'decline') {
-    db()->prepare("UPDATE stub_invites SET status = 'declined', responded_at = NOW() WHERE id = ?")->execute([$id]);
+    db()->prepare("UPDATE stub_invites SET status = 'declined', responded_at = UTC_TIMESTAMP() WHERE id = ?")->execute([$id]);
     respond(['status' => 1, 'message' => 'Invite declined']);
 }
 
@@ -84,7 +84,7 @@ if ($festival) {
     join_festival($festival, $stubId, $userId, json_body_raw()['sets'] ?? []);
 }
 if (!$concert) {
-    db()->prepare("UPDATE stub_invites SET status = 'cancelled', responded_at = NOW() WHERE id = ?")->execute([$id]);
+    db()->prepare("UPDATE stub_invites SET status = 'cancelled', responded_at = UTC_TIMESTAMP() WHERE id = ?")->execute([$id]);
     respond(['status' => 0, 'message' => 'Everyone on this stub has removed it.'], 410);
 }
 
@@ -103,7 +103,7 @@ if ($copy && (int) $copy['stub_id'] === $stubId) {
     $concertId = (int) $pdo->lastInsertId();
 }
 // any other invites to the same stub are answered too
-$pdo->prepare("UPDATE stub_invites SET status = 'accepted', responded_at = NOW() WHERE to_user = ? AND stub_id = ? AND status = 'pending'")
+$pdo->prepare("UPDATE stub_invites SET status = 'accepted', responded_at = UTC_TIMESTAMP() WHERE to_user = ? AND stub_id = ? AND status = 'pending'")
     ->execute([$userId, $stubId]);
 $pdo->commit();
 respond(['status' => 1, 'message' => 'Added to your shows', 'concert_id' => $concertId, 'linked' => $copy !== null]);
@@ -141,7 +141,7 @@ function join_festival(array $festival, int $stubId, int $userId, mixed $picks):
         }
         add_festival_sets($id, $userId, array_map(fn ($s) => $s + ['location' => $festival['location']], $saw));
         share_festival_concerts($stubId);
-        $pdo->prepare("UPDATE stub_invites SET status = 'accepted', responded_at = NOW() WHERE to_user = ? AND stub_id = ? AND status = 'pending'")
+        $pdo->prepare("UPDATE stub_invites SET status = 'accepted', responded_at = UTC_TIMESTAMP() WHERE to_user = ? AND stub_id = ? AND status = 'pending'")
             ->execute([$userId, $stubId]);
         $pdo->commit();
     } catch (Throwable $e) {

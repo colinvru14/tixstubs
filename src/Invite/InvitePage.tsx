@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Notice } from '../CrowdNote/Message';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { AuthLayout } from '../SignIn';
@@ -121,7 +122,7 @@ function StopInvites({ token }: { token: string }) {
       <button type="button" className="glass glass-primary auth-submit" onClick={stop} disabled={state === 'busy'}>
         {state === 'busy' ? 'One moment…' : 'Stop emailing me'}
       </button>
-      {error && <p className="auth-error invite-error-text" role="alert">{error}</p>}
+      {error && <Notice className="auth-error invite-error-text">{error}</Notice>}
     </AuthLayout>
   );
 }
