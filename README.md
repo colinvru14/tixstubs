@@ -26,6 +26,8 @@ the site at `/`, the API at `/api/`.
   setlistfm_key=...       # https://api.setlist.fm/docs/1.0/index.html
   beta_setlistfm_import=... # who can import from setlist.fm: usernames with commas between them, or *
   ticketmaster_key=...    # https://developer.ticketmaster.com (also powers Discover)
+  apns_key_id=...         # notifications on the iPhone app: a "Sandbox & Production" key for "Apple Push Notifications service (APNs)", made at
+  apns_private_key_file=... # developer.apple.com > Keys, and the path to its .p8 file, outside public_html (see api/lib/push.php)
   spotify_client_id=...   # optional, for Connect Spotify: an app at https://developer.spotify.com/dashboard
   spotify_client_secret=...
   ```

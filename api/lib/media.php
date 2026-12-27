@@ -22,6 +22,7 @@
  * it can't start its worker threads, and the JPEG encoder then fails to open.
  */
 require_once __DIR__ . '/media-queue.php';
+require_once __DIR__ . '/push.php';
 // uses person(), utc_iso() and utc_now() from stubs.php, which every media endpoint loads
 
 const MEDIA_CHUNK = 4 * 1024 * 1024;
@@ -218,6 +219,8 @@ function media_finish(array $row): array
     )->execute([$status, $done['file'], $done['thumb'], $done['width'], $done['height'], $done['duration'], $done['bytes'], $later ? null : utc_now(), $id]);
     if ($later) {
         media_wake();
+    } else {
+        push_media((int) $row['stub_id'], (int) $row['user_id']);
     }
     return array_merge($row, $done, ['status' => $status]);
 }

@@ -51,6 +51,8 @@ export const PRIVACY: LegalDoc = {
             one invite, with your name and the show if there is one. We don't use it for anything else.</p>
           <p><strong>Your contacts stay on your phone.</strong> In the iPhone app you can pick a contact to invite. The app only gets the
             contact you pick, uses their name to write the message, and keeps the name on your phone. It isn't sent to us.</p>
+          <p><strong>Notifications, if you allow them.</strong> In the iPhone app, the address Apple gives the app on your phone, which
+            notifications you want, and which friends you want to hear from when they rate a show. They aren't told that you do.</p>
           <p><strong>Discover.</strong> The area you want shows suggested in: a city you type, or your location if you
             choose to share it, which we round to about a kilometre before keeping it. Also how far you'll travel.</p>
           <p><strong>Spotify, if you connect it.</strong> Your Spotify display name and user id, the artists you play most
@@ -156,6 +158,8 @@ export const PRIVACY: LegalDoc = {
               CrowdNote read your top and followed artists. We never see your Spotify password.</li>
             <li><strong>Google and Apple</strong>, only if you sign in with them: you log in on their own site, and they
               tell us who you are (see above). We never see your Google or Apple password.</li>
+            <li><strong>Apple's push service</strong>, only if you allow notifications in the iPhone app: it carries each one to your phone,
+              with what it says, such as a friend's name, the show and the start of a comment.</li>
             <li><strong>setlist.fm</strong> receives your username there if you import your shows from it, artist names you look up, and a show's date, to find setlists, and a
               festival's place and dates, to find who played.</li>
             <li><strong>Images</strong> such as artist photos load directly from where they're hosted (usually Ticketmaster's
@@ -188,6 +192,7 @@ export const PRIVACY: LegalDoc = {
             delete the keys and the artists we read from it straight away. You can also remove CrowdNote's access from
             your Spotify account settings. Clearing your area in Discover deletes it. If you sign in with Google or Apple, you
             can remove CrowdNote from your Google or Apple account settings at any time.</p>
+          <p>When you log out of the iPhone app, we forget that phone's address for notifications.</p>
           <p>Reports are kept for up to a year, with a copy of what was reported. We keep the list of people you've blocked until you unblock them.</p>
           <p>The address on an email invite is deleted when the invite is used or taken back, and after 60 days at most. If
             someone asks for no more invites, we keep a scrambled form of their address, only so we can keep that promise.</p>

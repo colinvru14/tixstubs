@@ -31,6 +31,7 @@
  * The *_auth_url, *_token_url and *_issuer settings point somewhere else only for tests.
  */
 require_once __DIR__ . '/accounts.php';
+require_once __DIR__ . '/jwt.php';
 
 const OAUTH_PROVIDERS = ['google', 'apple'];
 const APPLE_APP_ID = 'com.colinmatti.crowdnote';
@@ -189,11 +190,6 @@ function jwt_claims(string $jwt): ?array
     return is_array($claims) ? $claims : null;
 }
 
-function base64url(string $bytes): string
-{
-    return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
-}
-
 /**
  * Apple's "client secret" is a short-lived JWT signed (ES256) with our private key,
  * for the Services ID (the website) or the bundle id (the iPhone app).
@@ -201,37 +197,13 @@ function base64url(string $bytes): string
  */
 function apple_client_secret(string $clientId): ?string
 {
-    $key = openssl_pkey_get_private((string) @file_get_contents((string) config('crowdnote', 'apple_private_key_file')));
-    if ($key === false) {
-        error_log('[crowdnote api] apple_private_key_file is missing or not a private key');
-        return null;
-    }
-    $header = base64url(json_encode(['alg' => 'ES256', 'kid' => config('crowdnote', 'apple_key_id')]));
-    $payload = base64url(json_encode([
+    return apple_jwt((string) config('crowdnote', 'apple_private_key_file'), (string) config('crowdnote', 'apple_key_id'), [
         'iss' => config('crowdnote', 'apple_team_id'),
         'iat' => time(),
         'exp' => time() + 300,
         'aud' => oauth_setting('apple', 'issuer'),
         'sub' => $clientId,
-    ]));
-    if (!openssl_sign("$header.$payload", $der, $key, OPENSSL_ALGO_SHA256)) {
-        return null;
-    }
-    return "$header.$payload." . base64url(der_to_jose($der));
-}
-
-/** OpenSSL signs ECDSA as DER (SEQUENCE of two INTEGERs); a JWT wants the two 32-byte numbers joined. */
-function der_to_jose(string $der): string
-{
-    $pos = 2 + (ord($der[1]) & 0x80 ? ord($der[1]) & 0x7f : 0); // past SEQUENCE and its length
-    $out = '';
-    for ($i = 0; $i < 2; $i++) {
-        $len = ord($der[$pos + 1]);
-        $int = ltrim(substr($der, $pos + 2, $len), "\0");
-        $out .= str_pad($int, 32, "\0", STR_PAD_LEFT);
-        $pos += 2 + $len;
-    }
-    return $out;
+    ]);
 }
 
 /** The account that has signed in with this identity before, or null. */

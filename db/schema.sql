@@ -315,3 +315,33 @@ CREATE TABLE IF NOT EXISTS `likes` (
   PRIMARY KEY (`kind`, `target_id`, `user_id`),
   KEY `user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: notifications on the iPhone app (see api/lib/push.php).
+CREATE TABLE IF NOT EXISTS `push_devices` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL COMMENT 'who is logged in on it',
+  `token` varchar(200) CHARACTER SET ascii NOT NULL COMMENT 'Apple''s address for the app on that phone',
+  `environment` enum('production','sandbox') DEFAULT NULL COMMENT 'which of Apple''s servers knows it; NULL until one took a notification',
+  `login_version` int NOT NULL COMMENT 'users.login_version when it logged in',
+  `seen_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `token` (`token`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Which of them someone gets. No row: all.
+CREATE TABLE IF NOT EXISTS `push_settings` (
+  `user_id` int NOT NULL,
+  `likes` tinyint NOT NULL DEFAULT 1,
+  `comments` tinyint NOT NULL DEFAULT 1,
+  `photos` tinyint NOT NULL DEFAULT 1,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Friends whose new ratings someone wants to hear of.
+CREATE TABLE IF NOT EXISTS `friend_alerts` (
+  `user_id` int NOT NULL COMMENT 'who is notified',
+  `friend_id` int NOT NULL,
+  PRIMARY KEY (`user_id`, `friend_id`),
+  KEY `friend_id` (`friend_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

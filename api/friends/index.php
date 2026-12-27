@@ -52,6 +52,7 @@ if ($method === 'DELETE') {
         "UPDATE stub_invites SET status = 'cancelled', responded_at = ? WHERE status = 'pending'
           AND ((from_user = ? AND to_user = ?) OR (from_user = ? AND to_user = ?))"
     )->execute([utc_now(), $userId, $friendId, $friendId, $userId]);
+    drop_alerts($userId, $friendId);
     respond(['status' => 1, 'message' => 'Friend removed']);
 }
 

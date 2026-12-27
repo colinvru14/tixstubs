@@ -44,12 +44,19 @@ function blocked_sql(int $userId): string
     return implode(',', blocked_ids($userId) ?: [0]);
 }
 
+/** Neither hears of the other's new ratings any more (see push.php). */
+function drop_alerts(int $a, int $b): void
+{
+    db()->prepare('DELETE FROM friend_alerts WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)')->execute([$a, $b, $b, $a]);
+}
+
 /** Ends what's between two people: the friendship or request, and invites to shows. */
 function part_ways(int $a, int $b): void
 {
     $pair = '((from_user = ? AND to_user = ?) OR (from_user = ? AND to_user = ?))';
     db()->prepare("UPDATE friendships SET status = 'removed', responded_at = ? WHERE status IN ('accepted', 'pending') AND $pair")->execute([utc_now(), $a, $b, $b, $a]);
     db()->prepare("UPDATE stub_invites SET status = 'cancelled', responded_at = ? WHERE status = 'pending' AND $pair")->execute([utc_now(), $a, $b, $b, $a]);
+    drop_alerts($a, $b);
 }
 
 /** Emails a report, with the link to decide about it. */

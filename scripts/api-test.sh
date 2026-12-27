@@ -11,7 +11,7 @@ D=$(mktemp -d); pass=0; fail=0
 # The checks expect no Spotify, Google or Apple app on the main test server (they get mock ones further
 # down), so leave out any real ones set up for trying the app.
 FFMPEG=$(awk -F= '$1 == "ffmpeg_path" { print $2 }' "$CROWDNOTE_CONFIG"); FFPROBE=$(awk -F= '$1 == "ffprobe_path" { print $2 }' "$CROWDNOTE_CONFIG")
-(umask 077; grep -vE '^(spotify|google|apple|setlistfm|beta)_|^(mail_dir|mail_from|site_url|upload_dir|ffmpeg_path|ffprobe_path)=' "$CROWDNOTE_CONFIG" > "$D/test.cnf"; printf "upload_dir=%s/uploads\nmail_dir=%s/mail\n" "$D" "$D" >> "$D/test.cnf")
+(umask 077; grep -vE '^(spotify|google|apple|apns|setlistfm|beta)_|^(mail_dir|push_dir|mail_from|site_url|upload_dir|ffmpeg_path|ffprobe_path)=' "$CROWDNOTE_CONFIG" > "$D/test.cnf"; printf "upload_dir=%s/uploads\nmail_dir=%s/mail\npush_dir=%s/push\n" "$D" "$D" "$D" >> "$D/test.cnf")
 export CROWDNOTE_CONFIG="$D/test.cnf"
 TEST_PORT=8788
 start_api "$TEST_PORT"
@@ -33,6 +33,9 @@ delete_test_accounts() {
   mysql_cli "$DB_NAME" -e "
     DELETE FROM password_resets WHERE user_id IN ($test_users) OR user_id NOT IN (SELECT id FROM users);
     DELETE FROM likes WHERE user_id IN ($test_users);
+    DELETE FROM push_devices WHERE user_id IN ($test_users);
+    DELETE FROM push_settings WHERE user_id IN ($test_users);
+    DELETE FROM friend_alerts WHERE user_id IN ($test_users) OR friend_id IN ($test_users);
     DELETE FROM stub_comments WHERE user_id IN ($test_users);
     DELETE FROM stub_media WHERE user_id IN ($test_users);
     DELETE FROM rating_comments WHERE user_id IN ($test_users) OR concert_id IN (SELECT id FROM concerts WHERE user_id IN ($test_users));
@@ -1164,6 +1167,89 @@ req p DELETE account/ '{"password":"safe-pass-123"}' >/dev/null
 check "deleted: reports and blocks go too" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT (SELECT COUNT(*) FROM reports WHERE $PID IN (reporter_id, owner_id)) + (SELECT COUNT(*) FROM blocks WHERE $PID IN (user_id, blocked_id))")"
 check "deleted: likes of theirs go too" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM likes WHERE user_id = $PID OR (kind = 'rating' AND target_id = $PR) OR (kind = 'comment' AND target_id = $QCM)")"
 for j in q r w; do req $j DELETE account/ '{"password":"safe-pass-123"}' >/dev/null; done
+
+# notifications: G owns the shows, H is a friend on one of them, I a stranger (see api/lib/push.php). They're written to $D/push.
+for j in g h i; do
+  declare "N$j=tester$RANDOM$RANDOM"; n="N$j"
+  req $j POST signup/ "{\"username\":\"${!n}\",\"password\":\"push-pass-123\",\"fname\":\"Push$j\",\"lname\":\"Er\",\"email\":\"push-$j@example.com\"}" >/dev/null
+done
+pals g h "$Nh" "$Ng"
+phone() { printf "$1%.0s" $(seq 1 64); } # a made-up token
+pushed() { req z GET me/ >/dev/null; cat "$D"/push/*.json 2>/dev/null || true; rm -f "$D"/push/*.json; } # the server does one thing at a time, so after this the last one is written
+t "push: needs login"               ' 401' z GET push/
+t "push: all on to start with"      '"available":true,"likes":true,"comments":true,"photos":true,"friends":[]' g GET push/
+t "push: me says it's here"         '"push":true' g GET me/
+t "push: not a token"               ' 422' g POST push/ '{"token":"hello"}'
+for j in g:a h:b i:c; do req ${j%:*} POST push/ "{\"token\":\"$(phone ${j#*:})\"}" >/dev/null; done
+GR=$(req g POST concerts/ '{"artist":"Push Band","date":"2022-03-03","rating":4}' | newid)
+HR=$(req h POST concerts/ '{"artist":"Push Band","date":"2022-03-03"}' | newid)
+check "push: a rating nobody follows" '' "$(pushed)"; check "push: none was written" '0' "$(ls "$D/push" 2>/dev/null | wc -l | tr -d ' ')"
+req i POST "likes/?kind=rating&id=$GR" >/dev/null; P=$(pushed)
+check "push: a stranger isn't named" '"title": "Someone liked your rating"' "$P"; check "push: to its owner" "$(phone a)" "$P"
+check "push: opens the rating"      "\"post\": $GR" "$P"
+req h POST "likes/?kind=rating&id=$GR" >/dev/null; check "push: a friend is" 'Pushh Er liked your rating' "$(pushed)"
+req h DELETE "likes/?kind=rating&id=$GR" >/dev/null; req h POST "likes/?kind=rating&id=$GR" >/dev/null
+check "push: liking again says nothing" '0' "$(pushed | grep -c liked || true)"
+req h POST "rating-comments/?id=$GR" '{"body":"What a night 🎸"}' >/dev/null; P=$(pushed)
+check "push: a comment on a rating" 'Pushh Er commented on your rating of Push Band' "$P"; check "push: with what it says" 'What a night 🎸' "$P"
+req g POST "rating-comments/?id=$GR" '{"body":"Mine"}' >/dev/null; check "push: not your own" '0' "$(pushed | grep -c commented || true)"
+SI=$(req g POST "stub-invite/?id=$GR" "{\"username\":\"$Nh\"}" | newid); req h POST "invites/?id=$SI" '{"action":"accept"}' >/dev/null; pushed >/dev/null
+req g POST "comments/?id=$GR" '{"body":"On the stub"}' >/dev/null; P=$(pushed)
+check "push: a comment on a stub"   'Pushg Er commented on Push Band' "$P"; check "push: to the others on it" "$(phone b)" "$P"
+check "push: opens their own show"  "\"concert\": $HR" "$P"; check "push: only the others" '1' "$(echo "$P" | grep -c '"to"')"
+GCM=$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM stub_comments WHERE body = 'On the stub' ORDER BY id DESC LIMIT 1")
+req h POST "likes/?kind=stub_comment&id=$GCM" >/dev/null; P=$(pushed)
+check "push: liking a stub comment" 'Pushh Er liked your comment' "$P"; check "push: opens that show" "\"concert\": $GR" "$P"
+media_up h "$HR" photo "$D/pic.png" >/dev/null; P=$(pushed)
+check "push: a photo"               'Pushh Er added a photo' "$P"; check "push: with a sound" '"sound"' "$P"
+media_up h "$HR" photo "$D/pic.png" >/dev/null; P=$(pushed)
+check "push: more photos count up"  'Pushh Er added 2 photos' "$P"; check "push: quietly" '"passive"' "$P"
+check "push: in the first one's place" "\"replaces\": \"media-" "$P"
+t "push: turn photos off"           '"photos":false' g POST push/settings/ '{"photos":false}'
+t "push: settings must be yes or no" ' 422' g POST push/settings/ '{"photos":"no"}'
+t "push: the others stay on"        '"likes":true,"comments":true,"photos":false' g GET push/
+media_up h "$HR" photo "$D/pic.png" >/dev/null; check "push: off is off" '0' "$(pushed | grep -c added || true)"
+t "push: only for friends"          ' 404' i POST push/friend/ "{\"username\":\"$Ng\",\"on\":true}"
+t "push: a friend's ratings"        '"on":true' g POST push/friend/ "{\"username\":\"$Nh\",\"on\":true}"
+t "push: listed"                    "\"friends\":[\"$Nh\"]" g GET push/
+HP=$(req h POST concerts/ '{"artist":"Push Secret","date":"2022-03-05","rating":2,"visibility":"private"}' | newid)
+check "push: Only me stays private" '0' "$(pushed | grep -c rated || true)"
+req h POST "rating/?id=$HR" '{"rating":5}' >/dev/null; P=$(pushed)
+check "push: a friend rated"        'Pushh Er rated Push Band' "$P"; check "push: opens their rating" "\"post\": $HR" "$P"
+req h POST "rating/?id=$HR" '{"rating":4}' >/dev/null; check "push: changing it says nothing" '0' "$(pushed | grep -c rated || true)"
+req h POST concerts/ '{"artist":"Push Two","date":"2022-03-06","rating":3}' >/dev/null; P=$(pushed)
+check "push: several become one"    'Pushh Er rated 2 shows' "$P"; check "push: which opens their profile" "\"person\": \"$Nh\"" "$P"
+req h POST push/ "{\"token\":\"$(phone a)\"}" >/dev/null; req h POST "rating-comments/?id=$GR" '{"body":"Moved"}' >/dev/null
+check "push: a phone is one person's" '0' "$(pushed | grep -c Moved || true)"
+req g POST push/ "{\"token\":\"$(phone a)\"}" >/dev/null
+t "push: logging out"               ' 200' g DELETE "push/?token=$(phone a)"
+req h POST "rating-comments/?id=$GR" '{"body":"Gone"}' >/dev/null; check "push: not after that" '0' "$(pushed | grep -c Gone || true)"
+req g POST push/ "{\"token\":\"$(phone a)\"}" >/dev/null
+mysql_cli "$DB_NAME" -e "UPDATE push_devices SET login_version = login_version - 1 WHERE token = '$(phone a)'"
+req h POST "rating-comments/?id=$GR" '{"body":"Old login"}' >/dev/null; check "push: not to an ended login" '0' "$(pushed | grep -c 'Old login' || true)"
+req g POST push/ "{\"token\":\"$(phone a)\"}" >/dev/null
+
+# the same through a stand-in for Apple's servers, which checks our signature. It knows phone a only on its test server; phone d has deleted the app.
+APNS=8791; APNS_API=8792; port_free $APNS && port_free $APNS_API || { APNS=8795; APNS_API=8796; } # the iPhone app's tests use the first two
+MOCK_APPLE_PUBLIC_KEY="$D/apple.pub" MOCK_APNS_LOG="$D/apns.log" "$PHP" -S "127.0.0.1:$APNS" "$ROOT/scripts/mock-providers.php" >> "$ROOT/.dev/api.log" 2>&1 & BG_PIDS+=($!)
+APNS_KEY="KEY$RANDOM$RANDOM" # a new one each run, like the key itself: the pass made with it is kept in session_dir
+{ cat "$CROWDNOTE_CONFIG"; printf '\n[crowdnote]\npush_dir=\napple_team_id=TEAMID1234\napple_app_id=com.example.crowdnote.app\napns_key_id=%s\napns_private_key_file=%s\napns_url=http://127.0.0.1:%s/apns/production\napns_sandbox_url=http://127.0.0.1:%s/apns/sandbox\n' "$APNS_KEY" "$D/apple.p8" $APNS $APNS; } > "$D/apns.cnf"
+MAIN_CONFIG="$CROWDNOTE_CONFIG"; export CROWDNOTE_CONFIG="$D/apns.cnf"; start_api $APNS_API; export CROWDNOTE_CONFIG="$MAIN_CONFIG"
+MAIN_B="$B"; B="http://127.0.0.1:$APNS_API/api"
+req g POST push/ "{\"token\":\"$(phone d)\"}" >/dev/null
+req h POST "rating-comments/?id=$GR" '{"body":"By Apple"}' >/dev/null; req z GET me/ >/dev/null
+check "apple: signed and delivered" "sandbox $(phone a) 200" "$(cat "$D/apns.log")"; check "apple: with what it says" 'By Apple' "$(cat "$D/apns.log")"
+check "apple: remembers which server" 'sandbox' "$(mysql_cli "$DB_NAME" -N -e "SELECT environment FROM push_devices WHERE token = '$(phone a)'")"
+check "apple: a deleted app is forgotten" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM push_devices WHERE token = '$(phone d)'")"
+: > "$D/apns.log"; req h POST "rating-comments/?id=$GR" '{"body":"Again"}' >/dev/null; req z GET me/ >/dev/null
+check "apple: straight there next time" '1' "$(grep -c . "$D/apns.log")"
+B="$MAIN_B"; rm -f "$(sed -n 's/^session_dir=//p' "$CROWDNOTE_CONFIG" | tail -1)/apns-$APNS_KEY.jwt"
+
+req g DELETE "friends/?username=$Nh" >/dev/null; t "push: unfriending ends it" '"friends":[]' g GET push/
+check "push: for good"              '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM friend_alerts WHERE friend_id = (SELECT id FROM users WHERE username = '$Nh')")"
+GID=$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM users WHERE username = '$Ng'")
+for j in g h i; do req $j DELETE account/ '{"password":"push-pass-123"}' >/dev/null; done
+check "push: phones go with the account" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT (SELECT COUNT(*) FROM push_devices WHERE user_id = $GID) + (SELECT COUNT(*) FROM push_settings WHERE user_id = $GID)")"
 
 sed -i '' '/^mail_dir=/d' "$D/test.cnf"
 t "email: not set up"               ' 503' b POST "$(EI)" '{"email":"more@example.com"}'

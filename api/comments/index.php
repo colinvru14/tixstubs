@@ -5,6 +5,7 @@
  */
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/stubs.php';
+require __DIR__ . '/../lib/push.php';
 
 $method = method('POST', 'DELETE');
 $userId = require_user();
@@ -29,4 +30,6 @@ if ($body === '' || mb_strlen($body) > 2000) {
     respond(['status' => 0, 'message' => 'A comment needs some text (up to 2000 characters).'], 422);
 }
 db()->prepare('INSERT INTO stub_comments (stub_id, user_id, body, created_at) VALUES (?, ?, ?, ?)')->execute([$concert['stub_id'], $userId, $body, utc_now()]);
-respond(['status' => 1, 'message' => 'Comment added', 'id' => (int) db()->lastInsertId()], 201);
+$id = (int) db()->lastInsertId();
+push_stub_comment((int) $concert['stub_id'], $userId, $body);
+respond(['status' => 1, 'message' => 'Comment added', 'id' => $id], 201);
