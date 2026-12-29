@@ -1,7 +1,8 @@
 import { KeyboardEvent, PointerEvent, useRef, useState } from 'react';
 import './css/StarRating.css';
 
-const STAR = 'M12 2.6l2.9 5.98 6.58.92-4.79 4.6 1.17 6.53L12 17.5l-5.86 3.13 1.17-6.53L2.52 9.5l6.58-.92z';
+/** One star, in a box of 24 by 24. */
+export const STAR = 'M12 2.6l2.9 5.98 6.58.92-4.79 4.6 1.17 6.53L12 17.5l-5.86 3.13 1.17-6.53L2.52 9.5l6.58-.92z';
 
 /** A few words for each rating, shown next to the stars. */
 export function ratingWords(value: number): string {

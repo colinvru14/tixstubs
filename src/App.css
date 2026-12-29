@@ -42,3 +42,12 @@ html {
 }
 
 
+
+/* when a page couldn't be drawn (errors.tsx) */
+.broken-page {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 24px;
+}

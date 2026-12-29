@@ -10,5 +10,5 @@ if (PHP_SAPI !== 'cli') {
 require __DIR__ . '/bootstrap.php';
 require __DIR__ . '/notify.php';
 set_time_limit(600);
-$did = notify_run(array_slice($argv, 1) ?: ['prices', 'reminders', 'shows', 'emails']);
+$did = notify_run(array_slice($argv, 1) ?: NOTIFY_WORK);
 echo $did === null ? "Another one is at it.\n" : json_encode($did) . "\n";

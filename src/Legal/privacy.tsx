@@ -65,6 +65,8 @@ export const PRIVACY: LegalDoc = {
             Like any website, our host's servers also record standard request logs, such as your IP address, browser type and
             the pages requested. To stop password guessing, we count recent tries to log in or reset a password for up to a
             day, by username or email and IP address, stored in a scrambled form.</p>
+          <p><strong>Error reports.</strong> When something breaks in the website, your browser tells us what went wrong, on which kind of page and in
+            which browser. We don't keep who it happened to, and delete the report 30 days after the error last happened.</p>
         </>
       ),
     },
@@ -219,7 +221,8 @@ export const PRIVACY: LegalDoc = {
             someone asks for no more invites, we keep a scrambled form of their address, only so we can keep that promise.</p>
           <p>When your account is deleted, we delete your account, profile photo, the photos and videos you added, shows, ratings, friendships, comments, likes, area and
             anything from Spotify, along with the link to your Google or Apple sign-in. Server logs
-            and backups are kept by our host for a limited time before they're overwritten.</p>
+            and backups are kept by our host for a limited time before they're overwritten. We also keep a daily backup of our own on a computer we control, in case
+            something happens to our host, and delete each one after about a month.</p>
         </>
       ),
     },
@@ -230,8 +233,8 @@ export const PRIVACY: LegalDoc = {
         <>
           <p>In the app you can edit or delete your shows, ratings and notes, delete your comments, remove friends, leave a
             shared show by deleting it from your list, change your Discover area, and connect or disconnect Spotify.</p>
-          <p>On the Account page you can change your name, email address, photo and password, and delete your account. To get a copy of
-            your information, correct anything else or delete your account another way, email <Contact privacy />.
+          <p>On the Account page you can change your name, email address, photo and password, download a copy of your information, and delete your account. To
+            correct anything else or delete your account another way, email <Contact privacy />.
             Depending on where you live, privacy laws such as Quebec's Act respecting the protection of personal
             information in the private sector, Canada's PIPEDA, the EU and UK GDPR or California's CCPA may give you
             further rights, and you can complain to your local data protection authority (in Quebec, the Commission

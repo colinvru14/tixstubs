@@ -31,12 +31,23 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 
+require_once __DIR__ . '/errors.php';
+
 set_exception_handler(function (Throwable $e): void {
     error_log('[crowdnote api] ' . $e);
+    record_exception($e);
     if (!headers_sent()) {
         http_response_code(500);
     }
     echo json_encode(['status' => -1, 'message' => 'Something went wrong on our end. Please try again later.']);
+});
+
+// what no handler can catch, like running out of memory
+register_shutdown_function(function (): void {
+    $e = error_get_last();
+    if ($e && in_array($e['type'], [E_ERROR, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        record_error('server', strtok($e['message'], "\n"), substr((string) strstr($e['file'], '/api/'), 1) . ":{$e['line']}", (string) ($_SERVER['REQUEST_URI'] ?? ''));
+    }
 });
 
 const SESSION_LIFETIME = 60 * 60 * 24 * 30; // 30 days

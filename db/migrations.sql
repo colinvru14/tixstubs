@@ -732,3 +732,27 @@ SET @step := (SELECT IF(COUNT(*) = 0,
 PREPARE step FROM @step;
 EXECUTE step;
 DEALLOCATE PREPARE step;
+
+CREATE TABLE IF NOT EXISTS `error_reports` (
+  `error_key` char(64) CHARACTER SET ascii NOT NULL COMMENT 'the same problem has the same one',
+  `source` enum('server','browser') NOT NULL,
+  `message` varchar(500) NOT NULL,
+  `detail` text NOT NULL COMMENT 'where in the code',
+  `page` varchar(200) NOT NULL DEFAULT '' COMMENT 'the last one it happened on, without ids',
+  `browser` varchar(300) NOT NULL DEFAULT '',
+  `times` int NOT NULL DEFAULT 1,
+  `waiting` int NOT NULL DEFAULT 1 COMMENT 'times since it was last emailed',
+  `first_at` datetime NOT NULL COMMENT 'UTC',
+  `last_at` datetime NOT NULL COMMENT 'UTC; deleted 30 days later',
+  PRIMARY KEY (`error_key`),
+  KEY `last_at` (`last_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE users ADD COLUMN start_done tinyint NOT NULL DEFAULT 0 COMMENT \'1: they put the first steps on the home page away\'',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'start_done');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;

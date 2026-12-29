@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `email_confirmed_at` datetime DEFAULT NULL COMMENT 'UTC: when they showed that the address is theirs; no notifications are emailed before',
   `new_email` varchar(100) NOT NULL DEFAULT '' COMMENT 'the address they want instead, until its link is opened',
   `bell_seen_at` datetime DEFAULT NULL COMMENT 'UTC: the latest thing in the bell they have seen (see api/lib/notifications.php)',
+  `start_done` tinyint NOT NULL DEFAULT 0 COMMENT '1: they put the first steps on the home page away',
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -505,4 +506,19 @@ CREATE TABLE IF NOT EXISTS `site_state` (
   `name` varchar(40) NOT NULL,
   `value` text NOT NULL,
   PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `error_reports` (
+  `error_key` char(64) CHARACTER SET ascii NOT NULL COMMENT 'the same problem has the same one',
+  `source` enum('server','browser') NOT NULL,
+  `message` varchar(500) NOT NULL,
+  `detail` text NOT NULL COMMENT 'where in the code',
+  `page` varchar(200) NOT NULL DEFAULT '' COMMENT 'the last one it happened on, without ids',
+  `browser` varchar(300) NOT NULL DEFAULT '',
+  `times` int NOT NULL DEFAULT 1,
+  `waiting` int NOT NULL DEFAULT 1 COMMENT 'times since it was last emailed',
+  `first_at` datetime NOT NULL COMMENT 'UTC',
+  `last_at` datetime NOT NULL COMMENT 'UTC; deleted 30 days later',
+  PRIMARY KEY (`error_key`),
+  KEY `last_at` (`last_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

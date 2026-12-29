@@ -77,6 +77,18 @@ SiteGround's Site Tools (Devs > Cron Jobs), every 15 minutes:
 
 To see what it would do locally: `CROWDNOTE_CONFIG=~/.config/crowdnote/local-dev.cnf php api/lib/notify-worker.php` (emails go to `mail_dir`).
 
+### Backups
+
+`bash scripts/backup.sh install` makes this Mac copy the live database and uploads to `~/CrowdNote-backups/` once a day, and keep each copy
+for 30 days. It checks every hour, so a day when the Mac was asleep is caught up later. Its settings go in
+`~/.config/crowdnote/backup.cnf` (see the top of the script). They hold people's personal information, and the live site's config
+(`~/.crowdnote-db.cnf`, with the keys) isn't in them. If there hasn't been one for three days, the site emails errors@crowdnote.colinmatti.com.
+
+### Errors
+
+What breaks on the server or in someone's browser is kept in the `error_reports` table for 30 days, without who it happened to, and emailed to
+errors@crowdnote.colinmatti.com once a day at most, only if something did (`api/lib/errors.php`, `src/errors.tsx`). The background work sends it.
+
 ---
 
 # Getting Started with Create React App

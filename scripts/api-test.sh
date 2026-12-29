@@ -1543,7 +1543,7 @@ if [ -x "$FFMPEG" ] && [ -x "$FFPROBE" ]; then
   check "video: thumbnail meanwhile"     ' 200' "$(curl -s -b "$D/a" -o /dev/null -w ' %{http_code}' "$B/media/?f=$VT")"
   check "video: thumbnail only for the stub" ' 404' "$(curl -s -b "$D/b" -o /dev/null -w ' %{http_code}' "$B/media/?f=$VT")"
   # stopped after its first piece: the next look at the show carries on from there
-  for _ in $(seq 1 200); do [ -f "$T/$VID.pieces/0000.mp4" ] && break; sleep 0.1; done
+  for _ in $(seq 1 600); do [ -f "$T/$VID.pieces/0000.mp4" ] && break; sleep 0.1; done
   WORKER=$(lsof -t "$T/worker.lock" 2>/dev/null | head -1 || true)
   if [ -n "$WORKER" ]; then kill -9 "$WORKER" 2>/dev/null || true; pkill -9 -f "$T/$VID.pieces" || true; fi # the worker, then its ffmpeg
   FIRST=$(stat -f %m%i "$T/$VID.pieces/0000.mp4" 2>/dev/null || echo gone)
@@ -1799,6 +1799,67 @@ req sc POST "festival-page/watch/?id=$SP" >/dev/null; SCID=$(mysql_cli "$DB_NAME
 req sc DELETE account/ '{"password":"show-pass"}' >/dev/null
 check "show page: prices and tracking go with the account" '0 0' "$(mysql_cli "$DB_NAME" -N -e "SELECT (SELECT COUNT(*) FROM show_prices WHERE user_id = $SCID), (SELECT COUNT(*) FROM show_watches WHERE user_id = $SCID)" | tr '\t' ' ')"
 cat "$D/before-fp.cnf" > "$D/test.cnf"
+
+# errors that are told, and the email about them
+grep -q '^mail_dir=' "$D/test.cnf" || printf 'mail_dir=%s/mail\n' "$D" >> "$D/test.cnf" # taken out further up
+errs() { sql "SELECT CONCAT_WS('|', message, detail, page, times, waiting) FROM error_reports WHERE message LIKE '%Zzerr%' ORDER BY message"; }
+sql "DELETE FROM error_reports; DELETE FROM site_state WHERE name IN ('errors_sent_at', 'backup_at', 'backup_told'); DELETE FROM attempts"
+t "errors: anyone can tell"         '{"status":1} 200' nobody POST error-report/ '{"message":"TypeError: Zzerr one is undefined","stack":"at draw (https://x.example/static/js/main.1a2b.js?token=zzsecret:2:345)\nat run","page":"/feed/123?go=zzsecret"}'
+check "errors: kept, without what's private" 'TypeError: Zzerr one is undefined|at draw (https://x.example/static/js/main.1a2b.js:2:345)' "$(errs)"
+check "errors: nor ids"             '|/feed/#|1|1' "$(errs)"
+req nobody POST error-report/ '{"message":"TypeError: Zzerr one is undefined","stack":"at draw (https://x.example/static/js/main.1a2b.js?token=other:2:345)\nat run","page":"/u/someone"}' >/dev/null
+check "errors: the same one is one" '|/u/…|2|2' "$(errs)"; check "errors: only one row" '1' "$(errs | grep -c Zzerr)"
+req nobody POST error-report/ '{"message":"Zzerr two for ann@example.com with 0123456789abcdef0123456789abcdef","stack":"","page":"/reset"}' >/dev/null
+check "errors: no emails or codes"  'Zzerr two for (email) with (code)' "$(errs)"
+t "errors: not a form"              ' 415' nobody POST error-report/
+t "errors: too long"                ' 413' nobody POST error-report/ "{\"message\":\"$(printf 'a%.0s' {1..20001})\"}"
+echo '<?php require $argv[1] . "/api/lib/bootstrap.php"; function zzfail($password) { throw new RuntimeException("Zzerr three"); } zzfail("zzpassword");' > "$D/fail.php"
+"$PHP" "$D/fail.php" "$ROOT" >/dev/null 2>&1 || true
+check "errors: the server's own"    'RuntimeException: Zzerr three|' "$(errs)"; check "errors: without what was passed" '0' "$(sql "SELECT COUNT(*) FROM error_reports WHERE CONCAT(message, detail) LIKE '%zzpassword%'")"
+"$PHP" -d memory_limit=8M -r 'require $argv[1] . "/api/lib/bootstrap.php"; $a = []; while (true) { $a[] = str_repeat("Zz", 100000); }' "$ROOT" >/dev/null 2>&1 || true
+check "errors: out of memory too"   '1' "$(sql "SELECT COUNT(*) FROM error_reports WHERE message LIKE 'Allowed memory size%'")"
+mailed >/dev/null; work errors >/dev/null; R=$(mailed)
+check "errors: emailed"             'To: errors@crowdnote.colinmatti.com' "$R"; check "errors: how many" 'Subject: CrowdNote: 4 things broke' "$R"
+check "errors: the most frequent first" 'Zzerr one is undefined' "$(grep -m1 -E 'Zzerr|Allowed' <<< "$R")"
+req nobody POST error-report/ '{"message":"TypeError: Zzerr one is undefined","stack":"at draw (https://x.example/static/js/main.1a2b.js:2:345)","page":"/"}' >/dev/null
+work errors >/dev/null; check "errors: once a day" 'none' "none$(mailed | grep Zzerr || true)"
+sql "UPDATE site_state SET value = value - 86400 WHERE name = 'errors_sent_at'"; work errors >/dev/null; R=$(mailed)
+check "errors: only what's new"     'Subject: CrowdNote: something broke' "$R"
+sql "REPLACE INTO site_state (name, value) VALUES ('backup_at', UNIX_TIMESTAMP() - 2 * 86400)"; work errors >/dev/null
+check "backup: two days is fine"    'none' "none$(mailed | grep 'backed up' || true)"
+sql "REPLACE INTO site_state (name, value) VALUES ('backup_at', UNIX_TIMESTAMP() - 4 * 86400)"; work errors >/dev/null
+check "backup: says when it stopped" 'backed up for 4 days' "$(mailed)"; work errors >/dev/null; check "backup: once a week" 'none' "none$(mailed | grep 'backed up' || true)"
+sql "UPDATE error_reports SET last_at = last_at - INTERVAL 31 DAY WHERE message LIKE '%Zzerr one%'"; work errors >/dev/null; check "errors: gone after a month" '0' "$(errs | grep -c 'Zzerr one' || true)"
+sql "DELETE FROM error_reports WHERE message LIKE '%Zzerr%' OR message LIKE 'Allowed memory%'; DELETE FROM site_state WHERE name IN ('errors_sent_at', 'backup_at', 'backup_told'); DELETE FROM attempts"
+for i in $(seq 1 32); do req nobody POST error-report/ "{\"message\":\"Zzerr flood $(printf "\\$(printf '%03o' $((64 + i)))" | tr -c 'A-Z' x)$(printf 'q%.0s' $(seq 1 $i))\"}" >/dev/null; done
+check "errors: not endlessly"       '30' "$(sql "SELECT COUNT(*) FROM error_reports WHERE message LIKE 'Zzerr flood%'")"
+sql "DELETE FROM error_reports WHERE message LIKE '%Zzerr%'; DELETE FROM attempts"
+
+# the first steps, and downloading everything
+EX=tester$RANDOM$RANDOM; EY=other$RANDOM$RANDOM
+req ex POST signup/ "{\"username\":\"$EX\",\"password\":\"export-pass\",\"fname\":\"Ex\",\"lname\":\"Port\",\"email\":\"export@example.com\"}" >/dev/null
+req ey POST signup/ "{\"username\":\"$EY\",\"password\":\"export-pass\",\"fname\":\"Pal\",\"lname\":\"Zzpal\",\"email\":\"zzpal@example.com\"}" >/dev/null
+t "start: for a new account"        '"start_done":false' ex GET me/
+t "new: says so"                    '"is_new":true' ex GET me/
+sql "UPDATE users SET account_made = account_made - INTERVAL 25 HOUR WHERE username = '$EY'"; t "new: not after a day" '"is_new":false' ey GET me/
+t "start: needs login"              ' 401' nobody POST account/start/
+t "start: put away"                 '"status":1' ex POST account/start/
+t "start: stays away"               '"start_done":true' ex GET me/; t "start: only theirs" '"start_done":false' ey GET me/
+EC=$(req ex POST concerts/ '{"artist":"=HYPERLINK(1)","date":"2024-05-01","location":"Zz \"Hall\", Zzcity","rating":4.5,"rating_note":"Löud, and long"}' | sed -E 's/.*"id":([0-9]+).*/\1/')
+req ey POST concerts/ '{"artist":"Not Yours","date":"2024-05-02"}' >/dev/null
+req ex POST friends/ "{\"username\":\"$EY\"}" >/dev/null; EXR=$(sql "SELECT id FROM friendships WHERE to_user = (SELECT id FROM users WHERE username = '$EY')"); req ey POST "friend-request/?id=$EXR" '{"action":"accept"}' >/dev/null
+up ex account/photo/ "$D/pic.png" >/dev/null; media_up ex "$EC" photo "$D/pic.png" >/dev/null
+t "export: needs login"             ' 401' nobody GET account/export/
+check "export: a zip"               '200 application/zip' "$(curl -s -b "$D/ex" -o "$D/ex.zip" -w '%{http_code} %{content_type}' "$B/account/export/")"
+check "export: whole"               'No errors' "$(unzip -t "$D/ex.zip" 2>&1)"
+CSV=$(unzip -p "$D/ex.zip" shows.csv); ALL=$(unzip -p "$D/ex.zip" crowdnote.json)
+check "export: the spreadsheet"     "\"'=HYPERLINK(1)\",\"\",\"2024-05-01\",\"Zz \"\"Hall\"\", Zzcity\",\"\",\"\",\"4.5\",\"Löud, and long\"" "$CSV"
+check "export: it's all JSON"       'export@example.com|1|4.5|Pal Zzpal|1' "$("$PHP" -r '$d = json_decode(stream_get_contents(STDIN), true); echo $d["account"]["email"], "|", count($d["concerts"]), "|", $d["concerts"][0]["rating"], "|", $d["friends"][0]["name"], "|", count($d["photos_and_videos"]);' <<< "$ALL")"
+check "export: the photos"          '2' "$(unzip -Z1 "$D/ex.zip" | grep -cE '^(photos/[0-9]+\.webp|profile-photo\.[a-z]+)$')"
+check "export: nothing secret or someone else's" 'none' "none$(grep -oE 'zzpal@|Not Yours|\$2y\$|password|login_version' <<< "$ALL" || true)"
+check "export: nothing left behind" '0' "$(find "$D/uploads/media/tmp" -name 'export*' | wc -l | tr -d ' ')"
+for i in 1 2 3 4; do curl -s -b "$D/ex" -o /dev/null "$B/account/export/"; done; t "export: not all day" ' 429' ex GET account/export/
+req ex DELETE account/ '{"password":"export-pass"}' >/dev/null
 
 X=tester$RANDOM$RANDOM
 req x POST signup/ "{\"username\":\"$X\",\"password\":\"bye-bye-123\",\"fname\":\"Del\",\"lname\":\"Ete\",\"email\":\"del@example.com\"}" >/dev/null
