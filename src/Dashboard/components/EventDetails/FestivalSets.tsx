@@ -310,6 +310,11 @@ function LineupPicker({ festival, friends, sets, onCancel, onSaved }: PickerProp
               <div className="lineup-chips">{here.filter((a) => a.stage === stage).map(chip)}</div>
             </div>
           ))}
+          {stages.length === 0 && !typed && (
+            <SheetEmpty icon={<FontAwesomeIcon icon={faMusic} />} role="status">
+              None of the shows setlist.fm lists that day look like they were at this festival. Check its dates and location, or type artists in above.
+            </SheetEmpty>
+          )}
           {elsewhere.length > 0 && (typed || showElsewhere ? (
             <div className="lineup-group">
               <h4>Elsewhere in town that day</h4>
@@ -317,7 +322,7 @@ function LineupPicker({ festival, friends, sets, onCancel, onSaved }: PickerProp
             </div>
           ) : (
             <button type="button" className="lineup-more" onClick={() => setShowElsewhere(true)}>
-              Missing someone? Show {elsewhere.length} more who played in town that day
+              {stages.length ? 'Missing someone? Show' : 'Show'} {elsewhere.length} {stages.length ? 'more ' : ''}who played in town that day
             </button>
           ))}
           {matches.length === 0 && <SheetEmpty icon={<FontAwesomeIcon icon={faMusic} />}>No one by that name is listed that day.</SheetEmpty>}

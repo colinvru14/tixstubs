@@ -4,6 +4,7 @@ import { api, CurrentUser } from './api';
 import { clearEventLists } from './Dashboard/components/EventTile/listCache';
 import { clearFeed } from './Dashboard/components/Feed/useFeed';
 import { clearBands } from './Dashboard/components/Band/BandPage';
+import { clearFestivalPages } from './Dashboard/components/FestivalPage/FestivalPage';
 import { clearProfiles } from './Dashboard/components/Profile/ProfilePage';
 import { clearDiscover } from './Dashboard/components/Discover/useDiscover';
 
@@ -44,6 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearEventLists(); // the next person to log in here mustn't see these
       clearFeed();
       clearBands();
+      clearFestivalPages();
       clearProfiles();
       clearDiscover();
       setAuth({ status: 'out' });

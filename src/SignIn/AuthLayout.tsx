@@ -78,9 +78,9 @@ export function AuthLayout({ page, title, subtitle, children }: Props) {
           <EventTile title="Your next show" location="Wherever the music is" coverImg={ticketPhoto} start={soon()} rating={5} preview />
         </div>
         <div className="auth-visual-card">
-          <div className="auth-visual-pills">
-            <span className="auth-pill"><FontAwesomeIcon icon={faTicket} /> Your concert diary</span>
-            <span className="auth-pill"><FontAwesomeIcon icon={faUserGroup} /> With your friends</span>
+          <div className="auth-visual-points">
+            <span className="auth-point"><FontAwesomeIcon icon={faTicket} /> Your concert diary</span>
+            <span className="auth-point"><FontAwesomeIcon icon={faUserGroup} /> With your friends</span>
           </div>
           <p>Every show, every rating and every setlist, in one place.</p>
         </div>

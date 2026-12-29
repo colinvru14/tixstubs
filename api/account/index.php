@@ -13,6 +13,7 @@ require __DIR__ . '/../lib/accounts.php';
 require __DIR__ . '/../lib/stubs.php';
 require __DIR__ . '/../lib/photos.php';
 require __DIR__ . '/../lib/media.php';
+require __DIR__ . '/../lib/festival-pages.php';
 
 $method = method('GET', 'POST', 'DELETE');
 $userId = require_user();
@@ -100,7 +101,12 @@ function delete_account(int $userId): void
         $run('DELETE FROM friend_alerts WHERE user_id = ? OR friend_id = ?', [$userId, $userId]);
         $run('DELETE FROM reports WHERE reporter_id = ? OR owner_id = ?', [$userId, $userId]);
         $run('DELETE FROM concerts WHERE user_id = ?', [$userId]);
+        $stmt = $pdo->prepare('SELECT page_id FROM festivals WHERE user_id = ? AND page_id IS NOT NULL UNION SELECT page_id FROM festival_posts WHERE user_id = ?');
+        $stmt->execute([$userId, $userId]);
+        $pages = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        drop_festival_posts('user_id = ?', [$userId]);
         $run('DELETE FROM festivals WHERE user_id = ?', [$userId]);
+        array_map(fn ($pageId) => tidy_festival_page((int) $pageId), $pages);
         foreach (array_filter($stubs) as $stubId) {
             tidy_stub((int) $stubId);
         }

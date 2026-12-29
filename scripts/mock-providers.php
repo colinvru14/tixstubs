@@ -97,6 +97,8 @@ if (str_starts_with($path, '/setlistfm/')) {
             }
             $page = (int) ($_GET['p'] ?? 1);
             out(200, ['itemsPerPage' => 20, 'total' => count($all), 'setlist' => array_slice($all, 20 * ($page - 1), 20)]);
+        } elseif ($city === 'Zzclubs') { // no festival that day, though a club calls its room a stage
+            out(200, ['itemsPerPage' => 20, 'total' => 2, 'setlist' => [$set('ZZ Bar Band', 'Zz Bar'), $set('ZZ Room Band', 'Zz Club Main Stage')]]);
         } elseif ($city === 'Zzbroken') {
             out(500, ['message' => 'oops']);
         } elseif ($city !== '') {
@@ -113,6 +115,32 @@ if (str_starts_with($path, '/setlistfm/')) {
     } else {
         out(404, ['message' => 'not found']);
     }
+    return;
+}
+
+if ($path === '/geocode') { // Open-Meteo
+    out(200, ($_GET['name'] ?? '') === 'Zzcity' ? ['results' => [['name' => 'Zzcity', 'latitude' => 45.5, 'longitude' => -73.6, 'admin1' => 'Quebec']]] : ['generationtime_ms' => 0.1]);
+    return;
+}
+if ($path === '/forecast' || $path === '/archive') {
+    $days = [];
+    for ($d = strtotime($_GET['start_date']); $d <= strtotime($_GET['end_date']); $d += 86400) {
+        $days[] = date('Y-m-d', $d);
+    }
+    $each = fn ($v) => array_fill(0, count($days), $v);
+    out(200, ['daily' => ['time' => $days, 'weather_code' => $each(61), 'temperature_2m_max' => $each(25.6), 'temperature_2m_min' => $each(14.2),
+        'precipitation_probability_max' => $each(40), 'precipitation_sum' => $each(3.1)]]);
+    return;
+}
+if ($path === '/ticketmaster/events.json') {
+    $at = substr($_GET['startDateTime'] ?? '', 0, 10);
+    $on = date('Y-m-d', strtotime("$at +1 day"));
+    $event = fn (string $name, string $date, string $city, array $acts) => ['name' => $name, 'url' => 'https://www.ticketmaster.ca/' . md5($name), 'dates' => ['start' => ['localDate' => $date]],
+        '_embedded' => ['venues' => [['city' => ['name' => $city]]], 'attractions' => array_map(fn ($n) => ['name' => $n], $acts)]];
+    out(200, ['_embedded' => ['events' => stripos($_GET['keyword'] ?? '', 'zzfest') === false ? [] : [
+        $event('Someone Else in Zzcity', $on, 'Zzcity', ['Wrong Act']), $event('ZZFEST in another town', $on, 'Zzelsewhere', ['Wrong Town Act']),
+        $event('ZZFEST weekend pass', $on, 'Zzcity', ['Zzfest', 'ZZ Headliner', 'ZZ Opener']),
+    ]]]);
     return;
 }
 

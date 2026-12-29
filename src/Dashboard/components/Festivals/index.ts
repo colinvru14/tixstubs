@@ -9,6 +9,8 @@ export interface Festival {
   location: string;
   /** Set once it's shared with friends who went, or has photos. */
   stub_id: number | null;
+  /** Its page, shared with everyone who's added the same festival. */
+  page_id: number | null;
   /** The other people on it. */
   friends: Person[];
 };

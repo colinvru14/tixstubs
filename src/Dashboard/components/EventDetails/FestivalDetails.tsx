@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCalendarDays, faLocationDot } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRight, faCalendarDays, faComments, faLocationDot } from '@fortawesome/free-solid-svg-icons';
 import { Notice } from '../../../CrowdNote/Message';
 import { Festival } from '../Festivals';
 import { daysFromToday } from '../EventTile';
@@ -12,6 +12,8 @@ import { Comments, WentWith, useStub } from './StubPanels';
 import { StubRef } from './stubRef';
 import { SheetTab, SheetTabs } from './SheetTabs';
 import { useEditEvent } from './editEvent';
+import { useOpenFestivalPage } from '../FestivalPage/openFestivalPage';
+import '../FestivalPage/css/FestivalPage.css';
 import './css/EventDetails.css';
 
 const TABS: SheetTab[] = [
@@ -34,6 +36,7 @@ export function FestivalDetails({ festival, onDeleted }: Props) {
   const [deleteFailed, setDeleteFailed] = useState(false);
   const [saw, setSaw] = useState(0);
   const edit = useEditEvent();
+  const openPage = useOpenFestivalPage();
   const ref: StubRef = `festival/${festival.id}`;
   const { stub, reload: reloadStub, failed: stubFailed } = useStub(ref);
   const friends = stub?.members.filter((m) => !m.me) ?? [];
@@ -70,6 +73,13 @@ export function FestivalDetails({ festival, onDeleted }: Props) {
           <Fact icon={<FontAwesomeIcon icon={faCalendarDays} />} label="Dates" value={dateRange(festival.start_date, festival.end_date)} detail={length} />
           <Fact icon={<FontAwesomeIcon icon={faLocationDot} />} label="Where" value={venue} detail={city} />
         </div>
+        {openPage && festival.page_id && (
+          <button type="button" className="glass festival-page-link" onClick={() => openPage(festival.page_id!)}>
+            <FontAwesomeIcon icon={faComments} />
+            <span><strong>Festival page</strong><small>Forum, chat, {upcoming ? 'weather, tips and a packing list' : 'line-up and ratings'}</small></span>
+            <FontAwesomeIcon icon={faArrowRight} />
+          </button>
+        )}
         <FestivalSets festival={festival} friends={friends} onCount={setSaw} onSaved={reloadStub} />
 
         <WentWith of={ref} stub={stub} failed={stubFailed} reload={reloadStub} upcoming={upcoming} />

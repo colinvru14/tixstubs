@@ -2,12 +2,14 @@
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/events.php';
 require __DIR__ . '/../lib/stubs.php';
+require __DIR__ . '/../lib/festival-pages.php';
 
 $method = method('GET', 'POST');
 $userId = require_user();
 
 if ($method === 'GET') {
-    $stmt = db()->prepare('SELECT id, festival, start_date, end_date, location, cover_img, stub_id FROM festivals WHERE user_id = ? ORDER BY start_date');
+    fill_festival_pages();
+    $stmt = db()->prepare('SELECT id, festival, start_date, end_date, location, cover_img, stub_id, page_id FROM festivals WHERE user_id = ? ORDER BY start_date');
     $stmt->execute([$userId]);
     respond(with_friends($stmt->fetchAll(), $userId, 'festivals'));
 }

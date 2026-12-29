@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCircleExclamation, faMagnifyingGlass, faMusic, faStar } from '@fortawesome/free-solid-svg-icons';
+import { faCampground, faCircleExclamation, faMagnifyingGlass, faMusic, faStar } from '@fortawesome/free-solid-svg-icons';
 import { EmptyState, Notice } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
+import { dateRange } from '../EventDetails/EventSheet';
 import { Avatar, Person, fullName } from '../People';
 import './css/BandSearch.css';
 
@@ -14,10 +15,20 @@ interface FoundBand {
   count: number;
 }
 
+interface FoundFestival {
+  id: number;
+  name: string;
+  location: string;
+  start_date: string;
+  end_date: string;
+  cover_img: string;
+}
+
 interface Props {
   /** Yours, to find by name or username. */
   friends: Person[];
   onOpen: (name: string) => void;
+  onOpenFestival: (pageId: number) => void;
   onOpenFriend: (username: string) => void;
   onClose: () => void;
 }
@@ -37,10 +48,10 @@ function matchFriends(friends: Person[], query: string): Person[] {
     .slice(0, MAX_FRIENDS);
 }
 
-/** The search in the top bar: type a friend or a band, pick one, and their page opens. Over everything, like the event pop-up. */
-export function BandSearch({ friends: allFriends, onOpen, onOpenFriend, onClose }: Props) {
+/** The search in the top bar: type a friend, a band or a festival, pick one, and their page opens. Over everything, like the event pop-up. */
+export function BandSearch({ friends: allFriends, onOpen, onOpenFestival, onOpenFriend, onClose }: Props) {
   const [q, setQ] = useState('');
-  const [found, setFound] = useState<{ q: string; bands: FoundBand[]; failed?: boolean } | null>(null);
+  const [found, setFound] = useState<{ q: string; bands: FoundBand[]; festivals: FoundFestival[]; failed?: boolean } | null>(null);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const query = q.trim();
@@ -64,12 +75,13 @@ export function BandSearch({ friends: allFriends, onOpen, onOpenFriend, onClose 
     }
     const stop = new AbortController();
     const timer = window.setTimeout(() => {
-      api
-        .get<{ bands: FoundBand[] }>('bands/', { params: { q: query }, signal: stop.signal })
-        .then(({ data }) => {
-          setFound({ q: query, bands: data.bands });
-        })
-        .catch(() => !stop.signal.aborted && setFound({ q: query, bands: [], failed: true }));
+      const ask = { params: { q: query }, signal: stop.signal };
+      Promise.all([
+        api.get<{ bands: FoundBand[] }>('bands/', ask),
+        api.get<{ festivals: FoundFestival[] }>('festival-pages/', ask).then(({ data }) => data.festivals, () => []),
+      ])
+        .then(([{ data }, festivals]) => !stop.signal.aborted && setFound({ q: query, bands: data.bands, festivals }))
+        .catch(() => !stop.signal.aborted && setFound({ q: query, bands: [], festivals: [], failed: true }));
     }, 280);
     return () => {
       window.clearTimeout(timer);
@@ -79,11 +91,15 @@ export function BandSearch({ friends: allFriends, onOpen, onOpenFriend, onClose 
 
   const friends = matchFriends(allFriends, query);
   const bands = found?.bands ?? [];
-  const count = friends.length + bands.length;
+  const festivals = found?.festivals ?? [];
+  const beforeBands = friends.length + festivals.length;
+  const count = beforeBands + bands.length;
   const current = Math.min(active, count - 1); // the bands under the friends can change while you're on one
   const openCurrent = () => {
     if (current < friends.length) onOpenFriend(friends[current].username);
-    else if (found?.q === query) onOpen(bands[current - friends.length].name);
+    else if (found?.q !== query) return;
+    else if (current < beforeBands) onOpenFestival(festivals[current - friends.length].id);
+    else onOpen(bands[current - beforeBands].name);
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') onClose();
@@ -103,7 +119,7 @@ export function BandSearch({ friends: allFriends, onOpen, onOpenFriend, onClose 
 
   return createPortal(
     <div className="band-search" onClick={onClose} onKeyDown={onKeyDown}>
-      <div className="band-search-card" role="dialog" aria-modal="true" aria-label="Find a friend or a band" onClick={(e) => e.stopPropagation()}>
+      <div className="band-search-card" role="dialog" aria-modal="true" aria-label="Find a friend, a band or a festival" onClick={(e) => e.stopPropagation()}>
         <div className="band-search-box">
           <FontAwesomeIcon icon={faMagnifyingGlass} />
           <input
@@ -113,8 +129,8 @@ export function BandSearch({ friends: allFriends, onOpen, onOpenFriend, onClose 
             aria-expanded={count > 0}
             aria-controls="band-search-results"
             aria-activedescendant={count ? `band-search-${current}` : undefined}
-            aria-label="Find a friend or a band"
-            placeholder="Find a friend or any band"
+            aria-label="Find a friend, a band or a festival"
+            placeholder="Find a friend, band or festival"
             autoComplete="off"
             enterKeyHint="search"
             maxLength={100}
@@ -124,7 +140,7 @@ export function BandSearch({ friends: allFriends, onOpen, onOpenFriend, onClose 
           <button type="button" className="band-search-cancel" onClick={onClose}>Cancel</button>
         </div>
         {count > 0 && (
-          <ul id="band-search-results" className="band-search-results" role="listbox" aria-label="Friends and bands">
+          <ul id="band-search-results" className="band-search-results" role="listbox" aria-label="Friends, festivals and bands">
             {friends.length > 0 && <li className="band-search-group" role="presentation">Friends</li>}
             {friends.map((friend, i) => (
               <li key={friend.username} {...option(i)} onClick={() => onOpenFriend(friend.username)}>
@@ -132,9 +148,19 @@ export function BandSearch({ friends: allFriends, onOpen, onOpenFriend, onClose 
                 <span className="band-search-name">{fullName(friend)}<small>@{friend.username}</small></span>
               </li>
             ))}
-            {friends.length > 0 && bands.length > 0 && <li className="band-search-group" role="presentation">Bands</li>}
+            {festivals.length > 0 && <li className="band-search-group" role="presentation">Festivals</li>}
+            {festivals.map((festival, i) => (
+              <li key={festival.id} {...option(friends.length + i)} onClick={() => onOpenFestival(festival.id)}>
+                <span className="band-search-photo" aria-hidden="true">
+                  <FontAwesomeIcon icon={faCampground} />
+                  {festival.cover_img && <img src={festival.cover_img} alt="" loading="lazy" onError={(e) => e.currentTarget.remove()} />}
+                </span>
+                <span className="band-search-name">{festival.name}<small>{[dateRange(festival.start_date, festival.end_date), festival.location].filter(Boolean).join(' · ')}</small></span>
+              </li>
+            ))}
+            {beforeBands > 0 && bands.length > 0 && <li className="band-search-group" role="presentation">Bands</li>}
             {bands.map((band, i) => (
-              <li key={band.name} {...option(friends.length + i)} onClick={() => onOpen(band.name)}>
+              <li key={band.name} {...option(beforeBands + i)} onClick={() => onOpen(band.name)}>
                 <span className="band-search-photo" aria-hidden="true">
                   <FontAwesomeIcon icon={faMusic} />
                   {band.image && <img src={band.image} alt="" loading="lazy" onError={(e) => e.currentTarget.remove()} />}
@@ -149,18 +175,18 @@ export function BandSearch({ friends: allFriends, onOpen, onOpenFriend, onClose 
             ))}
           </ul>
         )}
-        {bands.length === 0 && !(friends.length > 0 && query.length < 2) && (
+        {bands.length === 0 && festivals.length === 0 && !(friends.length > 0 && query.length < 2) && (
           query.length < 2 ? (
-            <EmptyState small icon={faMagnifyingGlass} title="Find friends and bands" role="status">
-              Open a friend’s profile, or a band’s reviews, average rating and usual setlist.
+            <EmptyState small icon={faMagnifyingGlass} title="Find friends, bands and festivals" role="status">
+              Open a friend’s profile, a band’s reviews and usual setlist, or a festival’s forum and chat.
             </EmptyState>
           ) : found?.q !== query ? (
-            <Notice tone="busy" className="band-search-busy">{friends.length > 0 ? 'Searching bands…' : 'Searching…'}</Notice>
+            <Notice tone="busy" className="band-search-busy">{friends.length > 0 ? 'Searching…' : 'Searching…'}</Notice>
           ) : found.failed ? (
             <EmptyState small icon={faCircleExclamation} title="Couldn’t search bands just now" role="status">Please try again in a moment.</EmptyState>
           ) : (
             <EmptyState small icon={faMagnifyingGlass} title={`No results for “${query}”`} role="status">
-              No {friends.length > 0 ? 'band' : 'friend or band'} by that name turned up. Check the spelling, or try another.
+              No {friends.length > 0 ? 'band or festival' : 'friend, band or festival'} by that name turned up. Check the spelling, or try another.
             </EmptyState>
           )
         )}

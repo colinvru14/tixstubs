@@ -130,20 +130,27 @@ function lineup_day(string $location, string $date): ?array
     return $sets;
 }
 
+const FESTIVAL_VENUE_ACTS = 8; // in a day: more than a club night has
+const FESTIVAL_STAGE_ACTS = 4; // on stages, all together
+
 /**
  * Marks which sets were at the festival itself ("here"), one row an artist.
- * A venue is the festival's if it's named in the location, is called a stage, or had five acts or more that day.
+ * A venue is the festival's if it's named in the location or had FESTIVAL_VENUE_ACTS acts that day. So is one called a
+ * stage, if the grounds had someone too or the stages had FESTIVAL_STAGE_ACTS between them: a club can have a "Main Stage".
+ * On a day with none of those, nobody is: it's just who played in town, which can mean the festival's dates are wrong.
  */
 function lineup_split(array $sets, string $location): array
 {
     $acts = array_count_values(array_map(fn ($s) => band_key($s['stage']), $sets));
     $named = array_map('band_key', explode(',', $location));
+    $isStage = fn (string $name) => (bool) preg_match('/\b(stage|sc[eè]ne|b[uü]hne|escenario|palco|tent|festival|event grounds)\b/iu', $name);
+    $isGrounds = fn (string $venue) => $venue !== '' && (in_array($venue, $named, true) || $acts[$venue] >= FESTIVAL_VENUE_ACTS);
+    $stagesCount = array_filter($sets, fn ($s) => $isGrounds(band_key($s['stage'])))
+        || count(array_filter($sets, fn ($s) => $isStage($s['stage']))) >= FESTIVAL_STAGE_ACTS;
     $rows = [];
     foreach ($sets as $s) {
         $venue = band_key($s['stage']);
-        $grounds = $venue !== '' && in_array($venue, $named, true);
-        $stage = (bool) preg_match('/\b(stage|sc[eè]ne|b[uü]hne|escenario|palco|tent|festival|event grounds)\b/iu', $s['stage']);
-        $row = $s + ['here' => $grounds || $stage || $acts[$venue] >= 5];
+        $row = $s + ['here' => $isGrounds($venue) || ($stagesCount && $isStage($s['stage']))];
         $key = band_key($s['artist']);
         // listed twice: keep the one at the festival, and a stage's name over the whole site's
         $rank = fn ($r) => ($r['here'] ? 2 : 0) + (in_array(band_key($r['stage']), $named, true) ? 0 : 1);
@@ -152,9 +159,6 @@ function lineup_split(array $sets, string $location): array
         }
     }
     $rows = array_values($rows);
-    if (!array_filter($rows, fn ($r) => $r['here'])) {
-        $rows = array_map(fn ($r) => ['here' => true] + $r, $rows); // can't tell, so don't hide them
-    }
     usort($rows, fn ($a, $b) => strnatcasecmp($a['artist'], $b['artist']));
     return $rows;
 }

@@ -67,6 +67,9 @@ function push_later(Closure $work): void
 /** Someone liked a rating, or a comment on a rating or a stub. Liking it again the same day says nothing. */
 function push_liked(string $kind, int $id, int $owner, int $by): void
 {
+    if ($kind === 'festival_post') {
+        return; // the app has no festival pages yet
+    }
     push_later(function () use ($kind, $id, $owner, $by): void {
         $sql = [
             'rating' => 'SELECT id AS post, artist, NULL AS stub_id FROM concerts WHERE id = ?',

@@ -3,11 +3,11 @@ import { api } from '../../../api';
 import { Person } from '../People';
 
 /** What tapping one opens. */
-export type NotificationTarget = { post: number } | { concert: number; date: string } | { festival: number } | { person: string } | { friends: true };
+export type NotificationTarget = { post: number } | { concert: number; date: string } | { festival: number } | { person: string } | { festival_page: number; topic: number | null } | { friends: true };
 
 export interface Notification {
   key: string;
-  kind: 'like_rating' | 'like_comment' | 'comment' | 'reply' | 'stub_comment' | 'media' | 'friends' | 'request' | 'invite' | 'joined';
+  kind: 'like_rating' | 'like_comment' | 'comment' | 'reply' | 'stub_comment' | 'media' | 'friends' | 'request' | 'invite' | 'joined' | 'festival_reply' | 'like_post';
   at: string;
   /** Since you last opened the bell. */
   new: boolean;

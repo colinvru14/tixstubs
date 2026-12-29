@@ -2,7 +2,7 @@
 /**
  * People you've blocked (see lib/safety.php for what that does).
  *   GET → {"blocked": [{id, fname, lname, photo}]}
- *   POST {"username": "..."} or {"post_id": <a rating you can see>} → blocks them. A stranger's username isn't known,
+ *   POST {"username": "..."} or {"post_id": <a rating you can see>} or {"festival_post": <id>} → blocks them. A stranger's username isn't known,
  *     so from the feed it goes by the rating.
  *   DELETE ?id=<from the list> → unblocks. You aren't friends again by itself.
  */
@@ -28,6 +28,8 @@ if (isset($in['post_id'])) {
     $stmt = db()->prepare('SELECT c.user_id FROM concerts c WHERE c.id = ? AND c.rating IS NOT NULL AND ' . visible_to($userId, friend_ids($userId)));
     $stmt->execute([(int) $in['post_id']]);
     $them = (int) $stmt->fetchColumn();
+} elseif (isset($in['festival_post'])) {
+    $them = post_owner('festival_post', (int) $in['festival_post'], $userId);
 } else {
     $them = (int) (user_by_username($in['username'] ?? '')['id'] ?? 0);
 }

@@ -23,7 +23,7 @@ function summary({ likes, liked, liked_by }: Liked) {
 }
 
 interface LikeButtonProps extends Liked {
-  kind: 'rating' | 'comment' | 'stub_comment';
+  kind: 'rating' | 'comment' | 'stub_comment' | 'festival_post';
   id: number;
   /** You wrote it: you see how many liked it, but can't like it. */
   mine: boolean;

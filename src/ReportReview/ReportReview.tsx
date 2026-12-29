@@ -7,7 +7,7 @@ import { mediaUrl } from '../Dashboard/components/EventDetails/mediaUploads';
 import './ReportReview.css';
 
 interface Review {
-  kind: 'rating' | 'comment' | 'stub_comment' | 'media' | 'person';
+  kind: 'rating' | 'comment' | 'stub_comment' | 'media' | 'person' | 'festival_post';
   person: { username: string; fname: string; lname: string } | null;
   /** What it says now; null if it's gone. */
   text: string | null;
@@ -18,7 +18,7 @@ interface Review {
   reports: { reason: string; details: string; created_at: string; status: 'open' | 'kept' | 'hidden' }[];
 }
 
-const WHAT = { rating: 'rating', comment: 'comment', stub_comment: 'comment', media: 'photo or video', person: 'person' };
+const WHAT = { rating: 'rating', comment: 'comment', stub_comment: 'comment', media: 'photo or video', person: 'person', festival_post: 'post on a festival page' };
 
 /** /report#<secret>, from the email about a report: see it, and leave it up or hide it. The part after # is never sent to a server log. */
 export function ReportReview() {

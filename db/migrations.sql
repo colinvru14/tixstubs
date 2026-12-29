@@ -476,3 +476,81 @@ CREATE TABLE IF NOT EXISTS `friend_alerts` (
   PRIMARY KEY (`user_id`, `friend_id`),
   KEY `friend_id` (`friend_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: festival pages (see api/lib/festival-pages.php). Everyone has their own row in festivals; those of the
+-- same festival in the same year share one of these.
+CREATE TABLE IF NOT EXISTS `festival_pages` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `name_key` varchar(200) NOT NULL COMMENT 'see festival_name_key()',
+  `year` smallint NOT NULL COMMENT 'it starts in',
+  `place_key` varchar(200) NOT NULL COMMENT 'its city; empty until someone gives one',
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  `info_key` char(64) NOT NULL DEFAULT '' COMMENT 'the place and dates the info is for',
+  `info` mediumtext COMMENT 'JSON: see festival_info()',
+  `info_until` datetime DEFAULT NULL COMMENT 'UTC; when to look it up again',
+  PRIMARY KEY (`id`),
+  KEY `name_key` (`name_key`, `year`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- What people write on them: forum topics and replies, tips, and the chat.
+CREATE TABLE IF NOT EXISTS `festival_posts` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `page_id` int NOT NULL,
+  `user_id` int NOT NULL,
+  `kind` enum('topic','reply','tip','chat') NOT NULL,
+  `parent_id` int DEFAULT NULL COMMENT 'the topic a reply is to',
+  `section` varchar(20) NOT NULL DEFAULT '' COMMENT 'what a tip is about: see TIP_SECTIONS',
+  `title` varchar(150) NOT NULL DEFAULT '' COMMENT 'of a topic',
+  `body` text NOT NULL,
+  `held` tinyint NOT NULL DEFAULT 0 COMMENT 'hidden after reports',
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`id`),
+  KEY `page` (`page_id`, `kind`, `id`),
+  KEY `parent_id` (`parent_id`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE festivals ADD COLUMN page_id int DEFAULT NULL COMMENT \'its festival page; NULL: not worked out yet\', ADD KEY page_id (page_id)',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'festivals' AND COLUMN_NAME = 'page_id');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE festivals ADD COLUMN chat_seen_id int NOT NULL DEFAULT 0 COMMENT \'the last chat message read\'',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'festivals' AND COLUMN_NAME = 'chat_seen_id');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE festivals ADD COLUMN packing text COMMENT \'JSON: your packing list; NULL: the usual one\'',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'festivals' AND COLUMN_NAME = 'packing');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+SET @step := (SELECT IF(COUNT(*) = 1,
+  'ALTER TABLE reports MODIFY COLUMN kind enum(\'rating\',\'comment\',\'stub_comment\',\'media\',\'person\',\'festival_post\') NOT NULL',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reports' AND COLUMN_NAME = 'kind' AND COLUMN_TYPE NOT LIKE '%festival_post%');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+SET @step := (SELECT IF(COUNT(*) = 1,
+  'ALTER TABLE likes MODIFY COLUMN kind enum(\'rating\',\'comment\',\'stub_comment\',\'festival_post\') NOT NULL',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'likes' AND COLUMN_NAME = 'kind' AND COLUMN_TYPE NOT LIKE '%festival_post%');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;

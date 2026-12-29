@@ -42,7 +42,7 @@ export function useStickyBubble(
               { transform: 'scale(1.015, 0.98)', offset: 0.88 },
               { transform: 'scale(1, 1)' },
             ],
-            { duration: 760, easing: 'ease-out' },
+            { duration: 420, easing: 'ease-out' },
           );
         }
       } else {

@@ -43,7 +43,7 @@ function open_rating(int $concertId, int $userId): ?array
     return $row['user_id'] === $userId || ($row['visibility'] !== 'private' && !$row['held'] && are_friends($row['user_id'], $userId)) ? $row : null;
 }
 
-/** Who posted this, if you can see it; 0 if not. $kind is a rating, comment, stub_comment or media (see REPORT_TABLES). */
+/** Who posted this, if you can see it; 0 if not. $kind is a rating, comment, stub_comment, media or festival_post (see REPORT_TABLES). */
 function post_owner(string $kind, int $id, int $userId): int
 {
     if ($kind === 'rating') {
@@ -57,6 +57,10 @@ function post_owner(string $kind, int $id, int $userId): int
         $stmt->execute([$id]);
         $row = $stmt->fetch();
         return $row && open_rating((int) $row['concert_id'], $userId) ? (int) $row['user_id'] : 0;
+    }
+    if ($kind === 'festival_post') {
+        require_once __DIR__ . '/festival-pages.php';
+        return (int) (festival_post($id, $userId)['user_id'] ?? 0);
     }
     $stmt = db()->prepare('SELECT stub_id, user_id FROM ' . REPORT_TABLES[$kind] . " WHERE $shown" . ($kind === 'media' ? " AND status = 'ready'" : ''));
     $stmt->execute([$id]);
