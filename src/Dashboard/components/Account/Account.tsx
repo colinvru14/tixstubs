@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCamera, faCircleExclamation, faKey, faLock, faRotateRight, faTrashCan, faUser, faAt, faEye } from '@fortawesome/free-solid-svg-icons';
+import { faCamera, faCircleExclamation, faEnvelope, faKey, faLock, faRotateRight, faTrashCan, faUser, faAt, faEye } from '@fortawesome/free-solid-svg-icons';
 import { FaApple } from 'react-icons/fa';
 import { FcGoogle } from 'react-icons/fc';
 import { EmptyState, Notice } from '../../../CrowdNote/Message';
@@ -21,6 +21,9 @@ interface AccountData {
   fname: string;
   lname: string;
   email: string;
+  email_confirmed: boolean;
+  /** The address they want instead, until they open its link. */
+  new_email: string;
   photo: string;
   member_since: string; // YYYY-MM-DD
   has_password: boolean;
@@ -60,6 +63,7 @@ export function memberFor(ymd: string, now = new Date()): string {
 export function AccountPage() {
   const [account, setAccount] = useState<AccountData | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [editEmail, setEditEmail] = useState(false);
   const { refresh } = useAuth();
 
   const load = useCallback(() => {
@@ -70,6 +74,15 @@ export function AccountPage() {
       .catch(() => setLoadError(true));
   }, []);
   useEffect(load, [load]);
+
+  // the link may be opened in another tab
+  const waiting = !!account?.new_email;
+  useEffect(() => {
+    if (!waiting) return;
+    const back = () => document.visibilityState === 'visible' && load();
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [waiting, load]);
 
   if (loadError) {
     return (
@@ -101,7 +114,15 @@ export function AccountPage() {
       <ProfileCard account={account} onChange={update} />
       <div className="account-main">
         <NameForm account={account} onChange={update} />
-        <NotificationSettings />
+        <EmailForm account={account} open={editEmail} setOpen={setEditEmail} onChange={(new_email) => setAccount({ ...account, new_email })} />
+        <NotificationSettings
+          key={account.email /* another address: ask again whether it's confirmed */}
+          newEmail={account.new_email}
+          onChangeEmail={() => {
+            setEditEmail(true);
+            document.getElementById('email')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }}
+        />
         <PrivacyForm account={account} onChange={update} />
         <BlockedPeople />
         {account.has_password && <PasswordForm />}
@@ -253,6 +274,79 @@ function NameForm({ account, onChange }: { account: AccountData; onChange: (c: P
           <button type="submit" className="glass glass-primary" disabled={busy || !changed}>{busy ? 'Saving…' : 'Save name'}</button>
         </div>
       </form>
+    </section>
+  );
+}
+
+/** The address emails go to, and changing it: the new one gets a link, and nothing changes until it's opened. */
+function EmailForm({ account, open, setOpen, onChange }: { account: AccountData; open: boolean; setOpen: (open: boolean) => void; onChange: (newEmail: string) => void }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [again, setAgain] = useState(false);
+
+  const run = (request: Promise<unknown>, done: () => void) => {
+    setBusy(true);
+    setError('');
+    request
+      .then(done)
+      .catch((e) => setError(errorMessage(e, 'That didn’t work. Please try again.')))
+      .finally(() => setBusy(false));
+  };
+  const close = () => {
+    setOpen(false);
+    setEmail('');
+    setPassword('');
+    setError('');
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const wanted = email.trim();
+    run(api.post('account/email/', { email: wanted, ...(account.has_password && { password }) }), () => {
+      close();
+      setAgain(false);
+      onChange(wanted);
+    });
+  };
+
+  return (
+    <section className="account-panel" id="email">
+      <h2 className="account-panel-title"><FontAwesomeIcon icon={faEnvelope} /> Your email</h2>
+      <p className="account-panel-sub">
+        <strong className="account-address">{account.email || 'None yet'}</strong> Only you see it. It’s where notifications{account.has_password && ' and password resets'} go.
+      </p>
+      {account.new_email && !open && (
+        <div className="notify-confirm" role="status">
+          <span>
+            <strong>{again ? 'Sent again' : 'Check your new email'}</strong>
+            <small>Open the link we sent to {account.new_email} and it becomes your email. If it isn’t there in a few minutes, look in your spam folder.</small>
+          </span>
+          <div className="account-email-actions">
+            <button type="button" className="glass" disabled={busy} onClick={() => run(api.delete('account/email/'), () => onChange(''))}>Cancel</button>
+            <button type="button" className="glass" disabled={busy} onClick={() => run(api.post('account/email/'), () => setAgain(true))}>Send again</button>
+          </div>
+        </div>
+      )}
+      {open && (
+        <form className="account-form" onSubmit={submit}>
+          <div className={account.has_password ? 'account-row' : undefined}>
+            <AuthField id="account-email" type="email" icon={faEnvelope} label="New email" placeholder="New email" autoComplete="email" maxLength={100} value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+            {account.has_password && <AuthField id="account-email-password" type="password" icon={faLock} label="Your password" placeholder="Your password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
+          </div>
+          {error && <Notice className="account-error">{error}</Notice>}
+          <div className="account-actions">
+            <button type="button" className="glass" onClick={close} disabled={busy}>Cancel</button>
+            <button type="submit" className="glass glass-primary" disabled={busy || !email.trim() || (account.has_password && !password)}>{busy ? 'Sending…' : 'Send the link'}</button>
+          </div>
+        </form>
+      )}
+      {!open && error && <Notice className="account-error">{error}</Notice>}
+      {!open && (
+        <div className="account-actions">
+          <button type="button" className="glass" onClick={() => setOpen(true)}>{account.new_email ? 'Use a different one…' : 'Change email…'}</button>
+        </div>
+      )}
     </section>
   );
 }

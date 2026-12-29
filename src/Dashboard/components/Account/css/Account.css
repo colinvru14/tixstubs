@@ -549,3 +549,36 @@
     width: 64px;
   }
 }
+
+.account-address {
+  display: block;
+  margin-bottom: 4px;
+  color: #eef1ff;
+  font-size: 1.02rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.account-email-actions {
+  display: flex;
+  gap: 10px;
+}
+
+#email .notify-confirm + .account-actions,
+#email .notify-confirm + .account-error {
+  margin-top: 14px;
+}
+
+.notify-waiting {
+  margin-top: 12px;
+}
+
+.notify-confirm small .link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #a9b8f3;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

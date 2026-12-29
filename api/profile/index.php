@@ -8,6 +8,8 @@
  *   rated it). Someone can keep the unrated ones to themselves (account/privacy/): then they aren't in the stats either.
  *   Upcoming shows are never here. "together" is the past shows you share a stub for; the ids are yours.
  *   404 for anyone who isn't your friend, as for a username nobody has. &before=<next> → just the next page of posts.
+ * &stacks=1 → posts has one show for each festival, the latest, with a "stack" if there are more (see profile_stacks), and
+ *   &festival=<its festival_id> → just a page of posts with all of them.
  * &q=<artist> → {"found": {count, rated, average}, "posts", "next"}: their shows with an artist like that, on the bill too.
  */
 require __DIR__ . '/../lib/bootstrap.php';
@@ -36,8 +38,20 @@ if ($q !== '') {
     $where .= ' AND (c.artist_key LIKE ? OR c.shared_with LIKE ?)';
     array_push($params, '%' . addcslashes(band_key($q), '%_\\') . '%', '%' . addcslashes($q, '%_\\') . '%');
 }
+$festival = (int) ($_GET['festival'] ?? 0);
+if ($festival) {
+    $where .= ' AND c.festival_id = ?';
+    $params[] = $festival;
+}
+$stacks = ($_GET['stacks'] ?? '') === '1' && $q === '' && !$festival;
+if ($stacks) {
+    $where .= ' AND (c.festival_id IS NULL OR ' . one_per_festival($theirId) . ')';
+}
 $page = feed_page($where, $params, $before, $userId, friend_ids($userId), "TIMESTAMP(c.date, '12:00:00')", $shown);
-if ($before !== '') {
+if ($stacks) {
+    $page['posts'] = profile_stacks($page['posts'], $theirId);
+}
+if ($before !== '' || $festival) {
     respond($page);
 }
 if ($q !== '') {

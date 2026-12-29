@@ -187,7 +187,7 @@ function email_token_user(string $token): ?array
 
 function email_user(int $userId): ?array
 {
-    $stmt = db()->prepare('SELECT id, username, fname, email, email_confirmed_at FROM users WHERE id = ?');
+    $stmt = db()->prepare('SELECT id, username, fname, email, email_confirmed_at, new_email FROM users WHERE id = ?');
     $stmt->execute([$userId]);
     $user = $stmt->fetch();
     return $user ? ['id' => (int) $user['id']] + $user : null;
@@ -200,37 +200,85 @@ function confirm_email(int $userId): void
     db()->prepare('UPDATE users SET email_confirmed_at = ? WHERE id = ? AND email_confirmed_at IS NULL')->execute([gmdate('Y-m-d H:i:s'), $userId]);
 }
 
-function confirm_token(array $user, int $until): string
+function confirm_token(array $user, string $email, int $until): string
 {
-    return "{$user['id']}-$until-" . email_signature("confirm|{$user['id']}|$until|" . mb_strtolower($user['email']));
+    return "{$user['id']}-$until-" . email_signature("confirm|{$user['id']}|$until|" . mb_strtolower($email));
 }
 
-/** Whose address a link confirms, or null if it's old or made up. */
+/** Whose address a link confirms, or null if it's old or made up. 'opened' is the address: their email, or the new_email they want. */
 function confirm_token_user(string $token): ?array
 {
     if (!preg_match('/^(\d{1,10})-(\d{10})-[0-9a-f]{40}$/', $token, $m) || (int) $m[2] < time()) {
         return null;
     }
     $user = email_user((int) $m[1]);
-    return $user && hash_equals(confirm_token($user, (int) $m[2]), $token) ? $user : null;
+    foreach ($user ? array_filter([$user['email'], $user['new_email']]) : [] as $email) {
+        if (hash_equals(confirm_token($user, $email, (int) $m[2]), $token)) {
+            return $user + ['opened' => $email];
+        }
+    }
+    return null;
 }
 
-/** Emails the link. Returns false if it can't be sent now: not set up, a bad address, or asked for too often. */
-function send_confirm_email(int $userId): bool
+/** Makes the address they asked for theirs, now that its link was opened, and tells the old one. False if they've changed their mind since. */
+function change_email(array $user): bool
 {
-    $user = email_user($userId);
-    if (!$user || !mail_ready() || !filter_var($user['email'], FILTER_VALIDATE_EMAIL)
-        || take_attempt('confirm-email', mb_strtolower($user['email']), 3, 86400) === null || take_attempt('confirm-place', client_place(), 20, 3600) === null) {
+    $stmt = db()->prepare("UPDATE users SET email = new_email, new_email = '', email_confirmed_at = ? WHERE id = ? AND new_email = ?");
+    $stmt->execute([gmdate('Y-m-d H:i:s'), $user['id'], $user['new_email']]);
+    if (!$stmt->rowCount()) {
         return false;
     }
+    db()->prepare('DELETE FROM password_resets WHERE user_id = ?')->execute([$user['id']]); // their links went to the old address
+    if (mail_ready() && filter_var($user['email'], FILTER_VALIDATE_EMAIL)) {
+        send_page(
+            $user['email'],
+            'Your CrowdNote email was changed',
+            'Hi ' . mail_line($user['fname'], 30) . ". @{$user['username']} now uses another email address, so CrowdNote won’t write to this one about it any more.",
+            '',
+            '',
+            'Open CrowdNote',
+            mail_site(),
+            '',
+            'If this wasn’t you, write to us right away and we’ll help you take your account back.'
+        );
+    }
+    return true;
+}
+
+/**
+ * Emails the link, to their address or to the $new one they want instead. Returns false if it can't be sent now: not
+ * set up, a bad address, or asked for too often.
+ */
+function send_confirm_email(int $userId, string $new = ''): bool
+{
+    $user = email_user($userId);
+    $email = $new !== '' ? $new : (string) ($user['email'] ?? '');
+    if (!$user || !mail_ready() || !filter_var($email, FILTER_VALIDATE_EMAIL)
+        || take_attempt('confirm-email', mb_strtolower($email), 3, 86400) === null || take_attempt('confirm-place', client_place(), 20, 3600) === null) {
+        return false;
+    }
+    $link = mail_site() . '/confirm-email#' . confirm_token($user, $email, time() + CONFIRM_DAYS * 86400);
+    if ($new !== '') {
+        return send_page(
+            $email,
+            'Confirm your new email for CrowdNote',
+            'Hi ' . mail_line($user['fname'], 30) . ". Use this button to make this the email address of @{$user['username']}. Until you do, nothing changes.",
+            '',
+            '',
+            'Use this address',
+            $link,
+            'The link works for ' . CONFIRM_DAYS . ' days.',
+            'You got this because someone typed this address on their CrowdNote account. If it wasn’t you, ignore it and it won’t be used.'
+        );
+    }
     return send_page(
-        $user['email'],
+        $email,
         'Confirm your email for CrowdNote',
         'Hi ' . mail_line($user['fname'], 30) . ". Is this your address? Confirm it so we can email you when a friend adds you to a show, or a ticket price drops. You choose which emails you get.",
         '',
         '',
         'Yes, it’s mine',
-        mail_site() . '/confirm-email#' . confirm_token($user, time() + CONFIRM_DAYS * 86400),
+        $link,
         'The link works for ' . CONFIRM_DAYS . ' days.',
         "You got this because someone made the CrowdNote account @{$user['username']} with this address. If it wasn’t you, ignore it and we won’t email you notifications."
     );

@@ -366,6 +366,23 @@ t "privacy: and from search"     '{"found":{"count":0,"rated":0' a GET "profile/
 check "privacy: and the numbers" "\"shows\":$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM concerts WHERE rating IS NOT NULL AND user_id = (SELECT id FROM users WHERE username = '$V')")," "$(req a GET "profile/?username=$V")"
 t "privacy: shown again"         '"hide_unrated":false' b POST account/privacy/ '{"hide_unrated":false}'
 req b DELETE "concert/?id=$UPC" >/dev/null
+# shows from one festival as one, for those who ask
+SF=$(req b POST festivals/ '{"festival":"Stack Fest","start_date":"2019-07-01","end_date":"2019-07-03","location":"Zzcity"}' | newid)
+req b POST "festival/sets/?id=$SF" '{"add":[{"artist":"Stack One","date":"2019-07-01"},{"artist":"Stack Two","date":"2019-07-02"},{"artist":"Stack Three","date":"2019-07-02"},{"artist":"Stack Secret","date":"2019-07-03"}]}' >/dev/null
+sid() { mysql_cli "$DB_NAME" -N -e "SELECT id FROM concerts WHERE festival_id = $SF AND artist = '$1'"; }
+req b POST "rating/?id=$(sid 'Stack Two')" '{"rating":5}' >/dev/null; req b POST "concert/visibility/?id=$(sid 'Stack Secret')" '{"visibility":"private"}' >/dev/null
+allof() { local n="" p; while p=$(req a GET "profile/?username=$V$1&before=$n"); [ -z "$n" ] && p=$(req a GET "profile/?username=$V$1"); echo "$p"; n=$(grep -o '"next":"[^"]*"' <<< "$p" | cut -d'"' -f4 | sed 's/ /%20/g; s/|/%7C/g'); [ -n "$n" ]; do :; done; }
+P=$(allof '&stacks=1')
+check "stacks: one for the festival"  '1' "$(grep -o '"artist":"Stack [A-Z]' <<< "$P" | wc -l | tr -d ' ')"
+check "stacks: says what's in it"     "\"stack\":{\"festival_id\":$SF,\"name\":\"Stack Fest\",\"count\":3,\"names\":[\"Stack Two\",\"Stack One\"],\"start\":\"2019-07-01\",\"end\":\"2019-07-02\"" "$P"
+check "stacks: not the private one"   '0' "$({ echo "$P"; allof "&festival=$SF"; } | grep -c 'Stack Secret' || true)"
+check "stacks: all of its shows"      '3' "$(allof "&festival=$SF" | grep -o '"artist":"Stack [A-Z]' | wc -l | tr -d ' ')"
+check "stacks: other shows stay"      "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) - 2 FROM concerts WHERE visibility <> 'private' AND (rating IS NOT NULL OR date < CURDATE()) AND user_id = (SELECT id FROM users WHERE username = '$V')")" "$(grep -o '"id":[0-9]*,"artist":"[^"]*","shared_with"' <<< "$P" | sort -u | wc -l | tr -d ' ')"
+check "stacks: only if asked"         '3' "$(allof '' | grep -o '"artist":"Stack [A-Z]' | wc -l | tr -d ' ')"
+t "stacks: search finds each"         '{"found":{"count":3,' a GET "profile/?username=$V&q=stack&stacks=1"
+t "stacks: not for strangers"         ' 404' c GET "profile/?username=$V&festival=$SF"
+t "stacks: only theirs"               '{"posts":[],"next":null}' a GET "profile/?username=$U&festival=$SF"
+for n in 'Stack One' 'Stack Two' 'Stack Three' 'Stack Secret'; do req b DELETE "concert/?id=$(sid "$n")" >/dev/null; done; req b DELETE "festival/?id=$SF" >/dev/null
 t "profile: search is not a pattern" '{"found":{"count":0' a GET "profile/?username=$V&q=%25"
 check "profile: search pages"   '{"count":21,"rated":21,"average":3}' "$(req a GET "profile/?username=$V&q=page")"
 t "profile: search, stranger"   ' 404' c GET "profile/?username=$V&q=feed"
@@ -1375,6 +1392,33 @@ t "confirm: done"                     '"confirmed":true' g GET notifications/set
 t "confirm: no need to ask again"     '"confirmed":true' g POST account/email/
 sql "DELETE FROM attempts" # every account here was made from one place
 t "confirm: another link"             '"confirmed":false' h POST account/email/; for j in 2 3; do req h POST account/email/ >/dev/null; done; t "confirm: not over and over" ' 429' h POST account/email/
+
+# another address: only once the link sent to it is opened
+sql "DELETE FROM attempts"; mailed >/dev/null; NE=tester$RANDOM$RANDOM; req em POST signup/ "{\"username\":\"$NE\",\"password\":\"mail-pass-123\",\"fname\":\"Em\",\"lname\":\"Ail\",\"email\":\"typo-e@example.com\"}" >/dev/null
+link() { grep -oh 'confirm-email#[0-9a-f-]*' <<< "$1" | cut -d'#' -f2; }
+OLDC=$(link "$(mailed)")
+t "new email: need login"             ' 401' z POST account/email/ '{"email":"right-e@example.com"}'
+t "new email: needs the password"     ' 403' em POST account/email/ '{"email":"right-e@example.com"}'
+t "new email: the right one"          ' 403' em POST account/email/ '{"email":"right-e@example.com","password":"nope-pass-123"}'
+t "new email: a real address"         ' 422' em POST account/email/ '{"email":"right-e","password":"mail-pass-123"}'
+t "new email: not the same"           ' 422' em POST account/email/ '{"email":"TYPO-e@example.com","password":"mail-pass-123"}'
+check "new email: nothing sent yet"   '' "$(mailed)"; t "new email: nor changed" '"email":"typo-e@example.com","email_confirmed":false,"new_email":""' em GET account/
+t "new email: asked"                  '"new_email":"right-e@example.com"' em POST account/email/ '{"email":"right-e@example.com","password":"mail-pass-123"}'; M=$(mailed); L=$(link "$M")
+check "new email: link goes to it"    'To: right-e@example.com' "$M"; check "new email: only to it" '1' "$(grep -c '^To:' <<< "$M")"
+t "new email: waits for the link"     '"email":"typo-e@example.com","email_confirmed":false,"new_email":"right-e@example.com"' em GET account/
+t "new email: sent again"             '"confirmed":false' em POST account/email/; check "new email: to the new one" 'To: right-e@example.com' "$(mailed)"
+t "new email: cancelled"              ' 200' em DELETE account/email/; t "new email: then the link is dead" ' 410' z POST account/email/confirm/ "{\"token\":\"$L\"}"
+req em POST account/email/ '{"email":"right-e@example.com","password":"mail-pass-123"}' >/dev/null; L=$(link "$(mailed)"); req z POST password-reset/ "{\"who\":\"$NE\"}" >/dev/null; mailed >/dev/null
+t "new email: link opened"            '"email":"right-e@example.com","changed":true' z POST account/email/confirm/ "{\"token\":\"$L\"}"; M=$(mailed)
+check "new email: the old one is told" 'To: typo-e@example.com' "$M"; check "new email: but not which" '0' "$(grep -c 'right-e' <<< "$M" || true)"
+t "new email: it's theirs, confirmed" '"email":"right-e@example.com","email_confirmed":true,"new_email":""' em GET account/
+t "new email: opened twice is fine"   '"changed":false' z POST account/email/confirm/ "{\"token\":\"$L\"}"; t "new email: the old one's link is dead" ' 410' z POST account/email/confirm/ "{\"token\":\"$OLDC\"}"
+check "new email: resets sent to the old one are dead" '0' "$(sql "SELECT COUNT(*) FROM password_resets r JOIN users u ON u.id = r.user_id WHERE u.username = '$NE'")"
+req em POST account/email/ '{"email":"third-e@example.com","password":"mail-pass-123"}' >/dev/null; L=$(link "$(mailed)"); req em POST account/password/ '{"current":"mail-pass-123","password":"mail-pass-456"}' >/dev/null
+t "new email: a new password drops it" ' 410' z POST account/email/confirm/ "{\"token\":\"$L\"}"
+for j in 1 2 3 4 5 6 7 8 9 10; do req em POST account/email/ '{"email":"guess-e@example.com","password":"wrong-pass"}' >/dev/null; done; t "new email: no guessing passwords" ' 429' em POST account/email/ '{"email":"guess-e@example.com","password":"wrong-pass"}'
+sql "UPDATE users SET password = '' WHERE username = '$NE'"; t "new email: no password to ask for" '"new_email":"fourth-e@example.com"' em POST account/email/ '{"email":"fourth-e@example.com"}'
+req em DELETE account/ "{\"username\":\"$NE\"}" >/dev/null; sql "DELETE FROM attempts"
 
 # gathered into one, with links that work
 mailed >/dev/null; req h POST "rating-comments/?id=$TG" '{"body":"What a night at evil.example"}' >/dev/null; work emails >/dev/null; check "email: waits first" '0' "$(ls "$D/mail" | wc -l | tr -d ' ')"

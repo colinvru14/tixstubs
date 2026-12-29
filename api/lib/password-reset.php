@@ -69,10 +69,10 @@ function send_reset_email(array $user): bool
     );
 }
 
-/** Sets a new password, logs the account out everywhere, and says so by email. */
+/** Sets a new password and logs the account out everywhere. A new email nobody confirmed yet is dropped, in case someone else asked for it. */
 function set_password(array $user, string $password): void
 {
-    db()->prepare('UPDATE users SET password = ?, login_version = login_version + 1 WHERE id = ?')->execute([password_hash($password, PASSWORD_DEFAULT), $user['id']]);
+    db()->prepare("UPDATE users SET password = ?, login_version = login_version + 1, new_email = '' WHERE id = ?")->execute([password_hash($password, PASSWORD_DEFAULT), $user['id']]);
     db()->prepare('DELETE FROM password_resets WHERE user_id = ?')->execute([$user['id']]);
     clear_attempts('login-user', mb_strtolower($user['username']));
 }
