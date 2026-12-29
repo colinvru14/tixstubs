@@ -91,8 +91,8 @@ export const PRIVACY: LegalDoc = {
             rated (and your Spotify artists, if connected), and keep the service secure and working.</p>
           <p>We don't show ads, we don't use analytics or tracking tools, and we don't sell or rent your information to
             anyone. We don't send marketing email. We email you about your account, such as a link to reset your password, and, once
-            you've confirmed your address, about things that happen on CrowdNote: a friend adding you to a show, a comment, or a price that
-            dropped. You choose which on the Account page or with the link at the bottom of each email, which can also stop them all.</p>
+            you've confirmed your address, about things that happen on CrowdNote: a friend adding you to a show, a comment, new shows near you or,
+            if you turn it on, a price that dropped. You choose which on the Account page or with the link at the bottom of each email, which can also stop them all.</p>
         </>
       ),
     },

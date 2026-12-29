@@ -12,7 +12,7 @@ require_once __DIR__ . '/limits.php';
 require_once __DIR__ . '/mailer.php';
 
 /** What can be emailed, each a column of email_settings, and whether it is to start with. Keep the columns' defaults the same. */
-const EMAIL_SETTINGS = ['likes' => 0, 'comments' => 1, 'photos' => 0, 'requests' => 1, 'invites' => 1, 'forum' => 0, 'prices' => 1, 'reminders' => 0, 'shows' => 1];
+const EMAIL_SETTINGS = ['likes' => 0, 'comments' => 1, 'photos' => 0, 'requests' => 1, 'invites' => 1, 'forum' => 0, 'prices' => 0, 'reminders' => 0, 'shows' => 1];
 const EMAIL_WAIT = 10;       // minutes
 const EMAIL_ITEMS = 8;       // listed in one email
 const CONFIRM_DAYS = 7;

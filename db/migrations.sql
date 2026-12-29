@@ -628,7 +628,7 @@ CREATE TABLE IF NOT EXISTS `email_settings` (
   `requests` tinyint NOT NULL DEFAULT 1,
   `invites` tinyint NOT NULL DEFAULT 1,
   `forum` tinyint NOT NULL DEFAULT 0,
-  `prices` tinyint NOT NULL DEFAULT 1,
+  `prices` tinyint NOT NULL DEFAULT 0,
   `reminders` tinyint NOT NULL DEFAULT 0,
   `shows` tinyint NOT NULL DEFAULT 1,
   PRIMARY KEY (`user_id`)

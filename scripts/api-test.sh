@@ -1357,7 +1357,7 @@ later() { sql "UPDATE notify_state SET email_since = email_since - INTERVAL 11 M
 FIRST=$(cat "$D"/mail/*.txt); CONFIRM=$(grep -l "tell-g@" "$D"/mail/*.txt | xargs grep -oh 'confirm-email#[0-9a-f-]*' | cut -d'#' -f2)
 check "confirm: asked at signup"      'Confirm your email for CrowdNote' "$FIRST"
 t "settings: need login"              ' 401' z GET notifications/settings/
-t "settings: to start with"           '"push":{"likes":true,"comments":true,"photos":true,"requests":true,"invites":true,"forum":true,"chat":true,"prices":true,"reminders":true,"shows":true},"email":{"likes":false,"comments":true,"photos":false,"requests":true,"invites":true,"forum":false,"prices":true,"reminders":false,"shows":true},"address":"tell-g@example.com","confirmed":false,"emails":true' g GET notifications/settings/
+t "settings: to start with"           '"push":{"likes":true,"comments":true,"photos":true,"requests":true,"invites":true,"forum":true,"chat":true,"prices":true,"reminders":true,"shows":true},"email":{"likes":false,"comments":true,"photos":false,"requests":true,"invites":true,"forum":false,"prices":false,"reminders":false,"shows":true},"address":"tell-g@example.com","confirmed":false,"emails":true' g GET notifications/settings/
 t "settings: time zone"               '"status":1' g POST notifications/settings/ '{"time_zone":"America/Vancouver"}'
 t "settings: it's known"              '"time_zone":"America\/Vancouver"' g GET me/
 t "settings: no such time zone"       ' 422' g POST notifications/settings/ '{"time_zone":"Mars/Base"}'
