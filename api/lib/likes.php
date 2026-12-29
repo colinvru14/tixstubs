@@ -5,7 +5,7 @@
  */
 require_once __DIR__ . '/friends.php';
 
-const LIKE_KINDS = ['rating', 'comment', 'stub_comment'];
+const LIKE_KINDS = ['rating', 'comment', 'stub_comment', 'festival_post'];
 const LIKE_NAMES = 2; // friends named on each
 
 /** {likes, liked, liked_by: up to LIKE_NAMES of your friends, the latest first} of each of these, keyed by id. */

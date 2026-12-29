@@ -1,0 +1,772 @@
+/* A festival's page. The hero, panels and columns are the band page's (BandPage.css). */
+.festival-page h2,
+.festival-page h3 {
+  margin: 0;
+  color: #eef1ff;
+}
+
+.festival-page h2 {
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+
+.festival-when {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(10, 10, 28, 0.6);
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.festival-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 14px 0 0;
+  padding: 0;
+  color: #dfe4fb;
+  list-style: none;
+}
+
+.festival-facts svg {
+  margin-right: 4px;
+  color: #a9b8f3;
+}
+
+.festival-you {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: -10px 0 20px;
+  color: #c3cdf7;
+}
+
+.festival-you > span > svg {
+  color: #7fe0a8;
+}
+
+.festival-page .glass.festival-add,
+.festival-page .glass.festival-stub,
+.festival-all-topics,
+.festival-panel-head .glass,
+.festival-section-head .glass,
+.festival-form-actions .glass,
+.festival-confirm .glass {
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.festival-tabs {
+  max-width: 640px;
+  margin-bottom: 24px;
+}
+
+.festival-tabs .sheet-tab {
+  min-height: 42px;
+  font-size: 0.92rem;
+}
+
+.festival-new {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ff5f7e;
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 750;
+}
+
+.festival-one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 981px) {
+  .festival-one .festival-main {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.festival-main {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.festival-ratings .band-average {
+  margin: 0 0 18px;
+}
+
+.festival-rating-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+  align-items: start;
+}
+
+.festival-search {
+  position: relative;
+  display: block;
+  margin-bottom: 14px;
+}
+
+.festival-search svg {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  z-index: 1;
+  color: #a9b0cc;
+  font-size: 0.9rem;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.festival-search .glass-input {
+  width: 100%;
+  padding-left: 42px;
+}
+
+.festival-panel-head,
+.festival-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.festival-section-head > div {
+  flex: 1 1 300px;
+}
+
+.festival-section-head p,
+.festival-muted {
+  margin: 6px 0 0;
+  color: #a0a8ca;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.festival-muted {
+  margin-top: 12px;
+}
+
+/* a small action beside something, said in plain text */
+.festival-quiet {
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #a0a8ca;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.festival-quiet:hover {
+  color: #ffffff;
+}
+
+.festival-quiet:focus-visible {
+  outline: 2px solid #a8b8ff;
+}
+
+/* weather */
+.festival-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 10px;
+}
+
+.festival-days li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 8px;
+  border-radius: 18px;
+  background: rgba(8, 10, 26, 0.35);
+  color: #c3cdf7;
+  font-size: 0.88rem;
+}
+
+.festival-days li > svg {
+  color: #ffd77a;
+  font-size: 1.5rem;
+}
+
+.festival-days strong {
+  color: #ffffff;
+  font-size: 1.1rem;
+}
+
+.festival-days strong small {
+  color: #a0a8ca;
+  font-weight: 500;
+}
+
+.festival-rain {
+  color: #9fc0ff;
+}
+
+.festival-usual {
+  margin: 0;
+  color: #d5dbf7;
+  line-height: 1.6;
+}
+
+.festival-usual strong {
+  color: #ffffff;
+  font-size: 1.35rem;
+}
+
+.festival-usual small {
+  display: block;
+  margin-top: 6px;
+  color: #a0a8ca;
+}
+
+/* tips */
+.festival-tip-group + .festival-tip-group {
+  margin-top: 20px;
+}
+
+.festival-tip-group h3 {
+  margin-bottom: 8px;
+  color: #a9b8f3;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.festival-tip-group li {
+  padding: 12px 0;
+}
+
+.festival-tip-group li + li {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.festival-tip-group p,
+.festival-body {
+  margin: 0;
+  color: #e4e8fb;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.festival-tip-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  color: #a0a8ca;
+}
+
+.festival-tip-foot > :last-child {
+  margin-left: auto;
+}
+
+.festival-tip-foot .like-button.small {
+  margin: 0 0 0 -10px;
+}
+
+.festival-tip-group li:first-child {
+  padding-top: 2px;
+}
+
+/* writing something */
+.festival-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.festival-form .glass-input {
+  width: 100%;
+}
+
+.festival-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.festival-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.festival-lineup .festival-choices {
+  margin-bottom: 14px;
+}
+
+.festival-choices label,
+.festival-choices button {
+  position: relative;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(8, 10, 26, 0.4);
+  color: #c3cdf7;
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.festival-choices .active {
+  background: rgba(114, 140, 233, 0.42);
+  color: #ffffff;
+}
+
+.festival-choices input {
+  position: absolute;
+  opacity: 0;
+}
+
+.festival-choices label:focus-within,
+.festival-choices button:focus-visible {
+  outline: 2px solid #a8b8ff;
+}
+
+/* line-up */
+.festival-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.festival-acts .glass {
+  padding: 8px 14px;
+  border-radius: 14px;
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.festival-acts small {
+  display: block;
+  color: #a0a8ca;
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+/* beside them */
+.festival-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.festival-links .glass {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  color: #eef1ff;
+  font-size: 0.93rem;
+  text-align: left;
+  text-decoration: none;
+}
+
+.festival-links .glass svg {
+  width: 18px;
+  color: #a9b8f3;
+}
+
+.festival-packing li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.festival-packing label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  color: #eef1ff;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.festival-packing input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #728ce9;
+}
+
+.festival-packing .done span {
+  color: #8f96b8;
+  text-decoration: line-through;
+}
+
+.festival-packing form {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.festival-packing form .glass-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.festival-packing form .glass {
+  flex: none;
+  width: 46px;
+  border-radius: 50%;
+}
+
+/* forum: topics fill the width; with one open, they move to the side of it */
+.festival-topics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.festival-topics button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--glass-raised);
+  box-shadow: var(--glass-raised-shadow);
+  color: #eef1ff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.festival-topics button.active {
+  box-shadow: var(--glass-raised-shadow), inset 0 0 0 2px #728ce9;
+}
+
+@media (min-width: 981px) {
+  .festival-forum.reading {
+    display: grid;
+    grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr);
+    gap: 30px;
+    align-items: start;
+  }
+
+  .reading .festival-topics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 980px) {
+  .reading .festival-topic-list {
+    display: none;
+  }
+}
+
+.festival-topics button:hover {
+  filter: brightness(1.14);
+}
+
+.festival-topics button:focus-visible {
+  outline: 2px solid #a8b8ff;
+}
+
+.festival-topic-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.festival-topic-text strong {
+  overflow-wrap: anywhere;
+}
+
+.festival-topic-body {
+  overflow: hidden;
+  color: #b7bfe0;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.festival-topic-text small,
+.festival-topic-count {
+  color: #a0a8ca;
+  font-size: 0.82rem;
+}
+
+.festival-topic-count {
+  flex: none;
+  text-align: center;
+}
+
+.festival-topic-count strong {
+  display: block;
+  color: #eef1ff;
+  font-size: 1.1rem;
+}
+
+.festival-all-topics {
+  margin-bottom: 14px;
+}
+
+.festival-topic {
+  margin-bottom: 18px;
+}
+
+.festival-topic header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.festival-topic header p {
+  flex: 1;
+  margin: 0;
+  color: #eef1ff;
+}
+
+.festival-topic time {
+  display: block;
+  color: #a0a8ca;
+  font-size: 0.82rem;
+}
+
+.festival-topic h2 {
+  margin-bottom: 8px;
+  font-size: 1.35rem;
+  overflow-wrap: anywhere;
+}
+
+.festival-topic .like-button {
+  margin-top: 14px;
+}
+
+.festival-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #dfe4fb;
+  font-size: 0.9rem;
+}
+
+/* chat */
+.festival-chat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: min(720px, calc(100vh - 170px));
+  height: min(720px, calc(100dvh - 170px));
+  min-height: 380px;
+}
+
+.festival-chat-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.festival-chat-list:focus-visible {
+  outline: 2px solid rgba(168, 184, 255, 0.6);
+  border-radius: 12px;
+}
+
+.festival-chat-list ol {
+  margin: 0;
+  padding: 0 4px;
+  list-style: none;
+}
+
+.festival-earlier {
+  display: block;
+  margin: 0 auto 10px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 0.86rem;
+}
+
+.festival-chat-day {
+  display: block;
+  margin: 16px 0 8px;
+  color: #a0a8ca;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.festival-message {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.follows .festival-message {
+  margin-top: 3px;
+}
+
+.mine .festival-message {
+  flex-direction: row-reverse;
+}
+
+.festival-chat-face {
+  flex: none;
+  align-self: flex-start;
+  width: 34px;
+}
+
+.festival-bubble {
+  min-width: 0;
+  max-width: min(76%, 720px);
+  padding: 9px 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.mine .festival-bubble {
+  background: linear-gradient(180deg, #5d78dc, #4a62c0);
+}
+
+.festival-bubble strong {
+  display: block;
+  margin-bottom: 2px;
+  color: #a9b8f3;
+  font-size: 0.82rem;
+}
+
+.festival-bubble p {
+  margin: 0;
+  color: #ffffff;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.festival-chat-side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: #8f96b8;
+  font-size: 0.74rem;
+}
+
+.festival-chat-side .festival-quiet {
+  font-size: 0.74rem;
+}
+
+.festival-chat-side .safety-button {
+  width: 26px;
+  height: 26px;
+  font-size: 0.8rem;
+}
+
+@media (hover: hover) {
+  .festival-chat-side .festival-quiet,
+  .festival-chat-side .safety-button {
+    opacity: 0;
+  }
+
+  .festival-message:hover .festival-quiet,
+  .festival-message:hover .safety-button,
+  .festival-chat-side .festival-quiet:focus-visible,
+  .festival-chat-side .safety-button:focus-visible {
+    opacity: 1;
+  }
+}
+
+.festival-page .festival-unseen {
+  position: absolute;
+  bottom: 130px;
+  left: 50%;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 0.86rem;
+  transform: translateX(-50%);
+}
+
+.festival-chat .comment-compose textarea {
+  min-height: 48px;
+}
+
+.festival-chat-note {
+  margin: 0;
+  color: #8f96b8;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+/* the way in, on a festival's stub */
+.festival-page-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 14px 18px;
+  border-radius: 20px;
+  color: #eef1ff;
+  font: inherit;
+  text-align: left;
+}
+
+.festival-page-link > svg {
+  flex: none;
+  color: #a9b8f3;
+}
+
+.festival-page-link span {
+  flex: 1;
+  min-width: 0;
+}
+
+.festival-page-link small {
+  display: block;
+  margin-top: 2px;
+  color: #a0a8ca;
+  font-weight: 500;
+}
+
+@media (max-width: 768px) {
+  .festival-tabs .sheet-tab {
+    padding: 6px 13px;
+  }
+
+  .festival-chat {
+    padding: 14px;
+  }
+
+  .festival-topics button {
+    padding: 12px 14px;
+  }
+}

@@ -43,6 +43,7 @@ delete_test_accounts() {
     DELETE FROM email_optouts WHERE email_hash IN (SELECT email_hash FROM email_invites WHERE from_user IN ($test_users));
     DELETE FROM email_invites WHERE from_user IN ($test_users) OR to_user IN ($test_users);
     DELETE FROM friendships WHERE from_user IN ($test_users) OR to_user IN ($test_users);
+    DELETE FROM festival_posts WHERE user_id IN ($test_users);
     DELETE FROM concerts WHERE user_id IN ($test_users);
     DELETE FROM festivals WHERE user_id IN ($test_users);
     DELETE FROM spotify_artists WHERE user_id IN ($test_users);
@@ -52,6 +53,8 @@ delete_test_accounts() {
     DELETE FROM discover_cache WHERE user_id IN ($test_users);
     DELETE FROM band_setlists WHERE artist_key LIKE 'zzband%';
     DELETE FROM users WHERE id IN (SELECT id FROM ($test_users) AS t);
+    DELETE r FROM festival_posts r LEFT JOIN festival_posts t ON t.id = r.parent_id WHERE r.parent_id IS NOT NULL AND t.id IS NULL;
+    DELETE p FROM festival_pages p LEFT JOIN festivals f ON f.page_id = p.id LEFT JOIN festival_posts fp ON fp.page_id = p.id WHERE f.id IS NULL AND fp.id IS NULL;
     DELETE s FROM stubs s LEFT JOIN concerts c ON c.stub_id = s.id LEFT JOIN festivals f ON f.stub_id = s.id WHERE c.id IS NULL AND f.id IS NULL;
     DELETE m FROM stub_comments m LEFT JOIN stubs s ON s.id = m.stub_id WHERE s.id IS NULL;
     DELETE m FROM stub_media m LEFT JOIN stubs s ON s.id = m.stub_id WHERE s.id IS NULL;
@@ -1348,6 +1351,153 @@ if [ -x "$FFMPEG" ] && [ -x "$FFPROBE" ]; then
 else
   echo "skip videos made smaller: no ffmpeg_path and ffprobe_path in $CROWDNOTE_CONFIG"
 fi
+
+# Festival pages: one for everyone who adds the same festival, with a forum, tips, a chat and what to know before going.
+cp "$D/test.cnf" "$D/before-fp.cnf"; grep -v '^ticketmaster_key=' "$D/before-fp.cnf" > "$D/fp.cnf"
+printf 'geocoding_url=http://127.0.0.1:%s/geocode\nforecast_url=http://127.0.0.1:%s/forecast\nweather_archive_url=http://127.0.0.1:%s/archive\nticketmaster_url=http://127.0.0.1:%s/ticketmaster\nticketmaster_key=mock-tm-key\n' "$SPOTIFY_MOCK" "$SPOTIFY_MOCK" "$SPOTIFY_MOCK" "$SPOTIFY_MOCK" >> "$D/fp.cnf"; cat "$D/fp.cnf" > "$D/test.cnf"
+FPU=(); for j in fa fb fc fd; do
+  N=tester$RANDOM$RANDOM; FPU+=("$N")
+  req $j POST signup/ "{\"username\":\"$N\",\"password\":\"festival-pass\",\"fname\":\"Fest\",\"lname\":\"$j\",\"email\":\"$j@example.com\"}" >/dev/null
+done
+FY=$(( $(date -u +%Y) + 1 ))
+fpage() { # jar name start end location → the festival's id and its page's
+  local id; id=$(req $1 POST festivals/ "{\"festival\":\"$2\",\"start_date\":\"$3\",\"end_date\":\"$4\",\"location\":\"$5\"}" | sed -E 's/.*"id":([0-9]+).*/\1/')
+  echo "$id $(req $1 GET "festival/?id=$id" | sed -E 's/.*"page_id":([0-9]+).*/\1/')"
+}
+read FA PG <<< "$(fpage fa "ZZFEST $FY" $FY-07-30 $FY-08-01 "Zz Park, Zzcity")"
+t "festival page: yours opens"         "\"name\":\"ZZFEST $FY\"" fa GET "festival-page/?id=$PG"
+t "festival page: private while only yours" ' 404' fb GET "festival-page/?id=$PG"
+t "festival page: not found by others" '{"festivals":[]}' fb GET "festival-pages/?q=zzfest"
+t "festival page: found by you"        "\"id\":$PG," fa GET "festival-pages/?q=zzfest"
+t "festival page: needs login"         ' 401' nobody GET "festival-page/?id=$PG"
+read FB PB <<< "$(fpage fb "Zzfest Music & Arts Festival" $FY-08-01 $FY-08-01 "Zzcity")"
+check "festival page: same one, named differently" "$PG" "$PB"
+read _ PO <<< "$(fpage fd "ZZFEST" $FY-07-30 $FY-08-01 "Zzberlin")"
+check "festival page: the same days elsewhere" "$PG" "$PO"
+read _ PP <<< "$(fpage fd "ZZFEST" $FY-03-20 $FY-03-21 "Zzsantiago")"
+check "festival page: another city's is its own" '1' "$([ "$PP" != "$PG" ] && echo 1)"
+read _ PE <<< "$(fpage fa "Zzfest" 2024-08-02 2024-08-04 "Zz Park, Zzcity")"
+check "festival page: another year is its own" '1' "$([ "$PE" != "$PG" ] && echo 1)"
+t "festival page: other years"         "\"editions\":[{\"id\":$PE,\"name\":\"Zzfest\"" fa GET "festival-page/?id=$PG"
+check "festival page: not ones only someone else has" '"editions":[]' "$(req fb GET "festival-page/?id=$PG")"
+R=$(req fc GET "festival-page/?id=$PG")
+check "festival page: open to all now" '"going":3' "$R"
+check "festival page: never who"       '0' "$(grep -cE "${FPU[0]}|${FPU[1]}|Fest" <<< "$R" || true)"
+check "festival page: not added yet"   '"mine":null' "$R"
+t "festival search: by year"           "\"id\":$PG," fc GET "festival-pages/?q=zzfest+$FY"
+t "festival search: only a year"       '{"festivals":[]}' fc GET "festival-pages/?q=$FY"
+t "festival search: wildcards are text" '{"festivals":[]}' fc GET "festival-pages/?q=%25%25%25"
+mysql_cli "$DB_NAME" -e "UPDATE festivals SET cover_img = 'https://example.com/mine.jpg' WHERE id = $FA"
+t "festival page: your own photo"      'mine.jpg' fa GET "festival-page/?id=$PG"
+check "festival page: not to strangers" '"cover_img":""' "$(req fc GET "festival-page/?id=$PG")"
+
+# two friends on one stub are one group: still private
+read SA PS <<< "$(fpage fa "ZZ Backyard Do" $FY-05-01 $FY-05-01 "Zzcity")"
+read SB _ <<< "$(fpage fb "ZZ Backyard Do" $FY-05-01 $FY-05-01 "Zzcity")"
+mysql_cli "$DB_NAME" -e "INSERT INTO stubs (created_by, created_at) SELECT user_id, UTC_TIMESTAMP() FROM festivals WHERE id = $SA; UPDATE festivals SET stub_id = (SELECT MAX(id) FROM stubs) WHERE id IN ($SA, $SB)"
+t "festival page: friends' own do is private" ' 404' fc GET "festival-page/?id=$PS"
+t "festival page: who's with you"      "\"with\":[{\"username\":\"${FPU[1]}\"" fa GET "festival-page/?id=$PS"
+
+# before you go
+R=$(req fc GET "festival-page/info/?id=$PG")
+check "festival info: usual weather"   '"weather":{"kind":"usual","high":26,"low":14,"wet":10,"years":3}' "$R"
+check "festival info: tickets, right town" "\"artists\":[\"ZZ Headliner\",\"ZZ Opener\"]" "$R"
+SOON=$(date -u -v+3d +%F 2>/dev/null || date -u -d '+3 days' +%F); SOON2=$(date -u -v+4d +%F 2>/dev/null || date -u -d '+4 days' +%F)
+read SF PF <<< "$(fpage fa "Zzsoon" $SOON $SOON2 "Zzcity")"
+t "festival info: forecast"            "{\"kind\":\"forecast\",\"days\":[{\"date\":\"$SOON\",\"high\":26,\"low\":14,\"rain\":40,\"code\":61}" fa GET "festival-page/info/?id=$PF"
+check "festival info: not on sale"     '"tickets":null' "$(req fa GET "festival-page/info/?id=$PF")"
+read _ PU <<< "$(fpage fa "Zznowhere" $SOON $SOON "Zzatlantis")"
+t "festival info: unknown place"       '{"weather":null,"tickets":null}' fa GET "festival-page/info/?id=$PU"
+t "festival lineup: who played"        '"artist":"ZZ Headliner"' fa GET "festival-page/lineup/?id=$PE&date=2024-08-02"
+check "festival lineup: not the clubs" '0' "$(req fa GET "festival-page/lineup/?id=$PE&date=2024-08-02" | grep -c 'Club Act' || true)"
+read ZC PC <<< "$(fpage fd "ZZ Clubs" 2024-09-01 2024-09-01 "Zzclubs")"
+t "festival lineup: only who played in town" '{"artists":[],"available":true}' fd GET "festival-page/lineup/?id=$PC&date=2024-09-01"
+check "lineup: a day without the festival"  '0 2' "$(R=$(req fd GET "festival/lineup/?id=$ZC&date=2024-09-01"); echo "$(grep -o '"here":true' <<< "$R" | wc -l | tr -d ' ') $(grep -o '"here":false' <<< "$R" | wc -l | tr -d ' ')")"
+read _ PT <<< "$(fpage fd "ZZ Twice" 2024-09-01 2024-09-01 "Zzclubs")"; fpage fd "ZZ Twice 2024" 2024-09-05 2024-09-06 "Zzclubs" >/dev/null
+t "festival page: added twice, the latest dates" '"start_date":"2024-09-05","end_date":"2024-09-06"' fd GET "festival-page/?id=$PT"
+t "festival lineup: not yet"           ' 422' fa GET "festival-page/lineup/?id=$PG&date=$FY-07-30"
+
+# packing
+t "packing: the usual one"             '{"items":null}' fa GET "festival-page/packing/?id=$PG"
+t "packing: saved"                     '"status":1' fa POST "festival-page/packing/?id=$PG" '{"items":[{"text":"Tent 🎪","done":true},{"text":"Boots","done":false}]}'
+t "packing: kept"                      '"text":"Boots","done":false' fa GET "festival-page/packing/?id=$PG"
+t "packing: yours alone"               '{"items":null}' fb GET "festival-page/packing/?id=$PG"
+t "packing: only if you're going"      ' 403' fc GET "festival-page/packing/?id=$PG"
+t "packing: a nameless thing"          ' 422' fa POST "festival-page/packing/?id=$PG" '{"items":[{"text":" "}]}'
+
+# the forum
+FP="festival-page/posts/?id=$PG"
+R=$(req fa POST "$FP" '{"kind":"topic","title":"Shuttle from downtown?","body":"Does it run late?"}'); check "forum: topic" ' 201' "$R"; TO=$(sed -E 's/.*"post":\{"id":([0-9]+).*/\1/' <<< "$R")
+t "forum: needs a title"               'Give it a title' fa POST "$FP" '{"kind":"topic","body":"x"}'
+t "forum: read by anyone"              '"title":"Shuttle from downtown?"' fc GET "$FP&kind=topic"
+check "forum: a stranger's username isn't given" '"username":"","fname":"Fest","lname":"fa"' "$(req fc GET "$FP&kind=topic")"
+t "forum: write only if you're going"  ' 403' fc POST "$FP" "{\"kind\":\"reply\",\"topic\":$TO,\"body\":\"hi\"}"
+R=$(req fb POST "$FP" "{\"kind\":\"reply\",\"topic\":$TO,\"body\":\"Until 1 am\"}"); check "forum: reply" ' 201' "$R"; RE=$(sed -E 's/.*"post":\{"id":([0-9]+).*/\1/' <<< "$R")
+t "forum: the reply"                   '"replies":[{"id":'"$RE" fc GET "$FP&topic=$TO"
+t "forum: counted"                     '"replies":1,"mine":true' fa GET "$FP&kind=topic"
+t "forum: search, words in any order" "\"id\":$TO,\"kind\":\"topic\"" fc GET "$FP&kind=topic&q=downtown+SHUTTLE"
+t "forum: search, in a reply"          "\"id\":$TO,\"kind\":\"topic\"" fc GET "$FP&kind=topic&q=until+shuttle"
+t "forum: search, all the words"       '"posts":[]' fc GET "$FP&kind=topic&q=shuttle+zebra"
+t "forum: search, wildcards are text"  '"posts":[]' fc GET "$FP&kind=topic&q=%25"
+t "forum: a reply isn't a topic"       ' 404' fa POST "$FP" "{\"kind\":\"reply\",\"topic\":$RE,\"body\":\"x\"}"
+t "forum: not from another page"       ' 404' fa GET "festival-page/posts/?id=$PE&topic=$TO"
+t "bell: a reply to your topic"        "\"kind\":\"festival_reply\"" fa GET notifications/
+check "bell: opens it"                 "\"open\":{\"festival_page\":$PG,\"topic\":$TO}" "$(req fa GET notifications/)"
+t "forum: like"                        '"likes":1,"liked":true' fc POST "likes/?kind=festival_post&id=$TO"
+t "forum: not your own"                ' 422' fa POST "likes/?kind=festival_post&id=$TO"
+check "bell: liked, by someone"        '"kind":"like_post"' "$(req fa GET notifications/)"
+
+# tips
+req fa POST "$FP" '{"kind":"tip","section":"food","body":"Free water by the main gate"}' >/dev/null
+R=$(req fb POST "$FP" '{"kind":"tip","section":"travel","body":"Take the yellow line"}'); TI=$(sed -E 's/.*"post":\{"id":([0-9]+).*/\1/' <<< "$R")
+t "tips: about something"              ' 422' fa POST "$FP" '{"kind":"tip","section":"zz","body":"x"}'
+req fa POST "likes/?kind=festival_post&id=$TI" >/dev/null; req fa POST "$FP" '{"kind":"tip","section":"bring","body":"Earplugs"}' >/dev/null
+t "tips: the most helpful first"       "{\"posts\":[{\"id\":$TI," fc GET "$FP&kind=tip"
+
+# the chat
+R=$(req fa POST "$FP" '{"kind":"chat","body":"Anyone driving from Ottawa?"}'); check "chat: said" ' 201' "$R"; C1=$(sed -E 's/.*"post":\{"id":([0-9]+).*/\1/' <<< "$R")
+t "chat: new for others"               '"chat_new":1' fb GET "festival-page/?id=$PG"
+t "chat: not for you"                  '"chat_new":0' fa GET "festival-page/?id=$PG"
+t "chat: only people going"            ' 403' fc GET "$FP&kind=chat"
+t "chat: nor said by others"           ' 403' fc POST "$FP" '{"kind":"chat","body":"hi"}'
+t "chat: hidden ones can't be liked"   ' 404' fc POST "likes/?kind=festival_post&id=$C1"
+t "chat: read"                         '"body":"Anyone driving from Ottawa?"' fb GET "$FP&kind=chat"
+t "chat: not new any more"             '"chat_new":0' fb GET "festival-page/?id=$PG"
+FAID="(SELECT id FROM users WHERE username = '${FPU[0]}')"
+mysql_cli "$DB_NAME" -e "INSERT INTO festival_posts (page_id, user_id, kind, body, created_at) SELECT $PG, $FAID, 'chat', CONCAT('line ', seq), UTC_TIMESTAMP() FROM (SELECT @n := @n + 1 AS seq FROM information_schema.COLLATIONS, (SELECT @n := 0) z LIMIT 60) s"
+R=$(req fb GET "$FP&kind=chat"); check "chat: the latest 50" '50 more' "$(grep -o '"kind":"chat"' <<< "$R" | wc -l | tr -d ' ') $(grep -q '"more":true' <<< "$R" && echo more)"
+FIRST=$(sed -E 's/^\{"posts":\[\{"id":([0-9]+).*/\1/' <<< "$R"); check "chat: the ones before" '11 false' "$(R=$(req fb GET "$FP&kind=chat&before=$FIRST"); echo "$(grep -o '"kind":"chat"' <<< "$R" | wc -l | tr -d ' ') $(sed -E 's/.*"more":([a-z]+).*/\1/' <<< "$R")")"
+for i in $(seq 1 20); do req fb POST "$FP" '{"kind":"chat","body":"again"}' >/dev/null; done
+t "chat: not too fast"                 ' 429' fb POST "$FP" '{"kind":"chat","body":"again"}'
+
+# deleting, reporting and blocking
+t "festival post: not someone else's"  ' 404' fb DELETE "$FP&post=$TO"
+t "festival post: report"              ' 201' fc POST report/ "{\"kind\":\"festival_post\",\"id\":$RE,\"reason\":\"spam\"}"
+req fa POST report/ "{\"kind\":\"festival_post\",\"id\":$RE,\"reason\":\"spam\"}" >/dev/null; req fd POST report/ "{\"kind\":\"festival_post\",\"id\":$RE,\"reason\":\"spam\"}" >/dev/null
+check "festival post: hidden after three" '"replies":[]' "$(req fa GET "$FP&topic=$TO")"
+t "festival post: its writer still sees it" '"body":"Until 1 am"' fb GET "$FP&topic=$TO"
+t "festival post: block a stranger"    ' 201' fb POST blocks/ "{\"festival_post\":$TO}"
+check "festival post: blocked, gone"   '"posts":[]' "$(req fb GET "$FP&kind=topic")"
+t "festival post: nor the thread"      ' 404' fb GET "$FP&topic=$TO"
+t "festival post: nor written to"      ' 404' fb POST "$FP" "{\"kind\":\"reply\",\"topic\":$TO,\"body\":\"x\"}"
+check "festival post: they don't see you" '0' "$(req fa GET "$FP&kind=tip" | grep -c 'yellow line' || true)"
+t "forum: delete yours"                'Deleted' fa DELETE "$FP&post=$TO"
+check "forum: replies and likes go too" '0 0' "$(mysql_cli "$DB_NAME" -N -e "SELECT (SELECT COUNT(*) FROM festival_posts WHERE id IN ($TO, $RE)), (SELECT COUNT(*) FROM likes WHERE kind = 'festival_post' AND target_id = $TO)" | tr '\t' ' ')"
+
+# ratings from it, and changing or leaving it
+req fa POST "festival/sets/?id=$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM festivals WHERE page_id = $PE")" '{"add":[{"artist":"ZZ Rated Set","date":"2024-08-02"}]}' >/dev/null
+SETID=$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM concerts WHERE artist = 'ZZ Rated Set' AND user_id = $FAID")
+req fa POST "rating/?id=$SETID" '{"rating":4.5,"rating_note":"Loud"}' >/dev/null
+t "festival page: its shows' ratings"  '"average":4.5,"count":1,"posts":[{"id":'"$SETID" fa GET "festival-page/?id=$PE"
+mysql_cli "$DB_NAME" -e "UPDATE festivals SET chat_seen_id = 5 WHERE id = $FA"
+req fa POST "festival/?id=$FA" "{\"festival\":\"Zzrenamed\",\"start_date\":\"$FY-07-30\",\"end_date\":\"$FY-08-01\",\"location\":\"Zzcity\",\"cover_img\":\"\"}" >/dev/null
+check "festival page: renamed, moved"  "1" "$(mysql_cli "$DB_NAME" -N -e "SELECT page_id <> $PG AND chat_seen_id = 0 FROM festivals WHERE id = $FA")"
+t "festival page: left the chat"       ' 403' fa GET "$FP&kind=chat"
+req fd DELETE "festival/?id=$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM festivals WHERE page_id = $PP")" >/dev/null
+check "festival page: gone with the last" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM festival_pages WHERE id = $PP")"
+req fa DELETE account/ '{"password":"festival-pass"}' >/dev/null
+check "festival posts: go with the account" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM festival_posts WHERE body LIKE 'line %' OR body = 'Earplugs'")"
+cat "$D/before-fp.cnf" > "$D/test.cnf"
 
 X=tester$RANDOM$RANDOM
 req x POST signup/ "{\"username\":\"$X\",\"password\":\"bye-bye-123\",\"fname\":\"Del\",\"lname\":\"Ete\",\"email\":\"del@example.com\"}" >/dev/null

@@ -9,7 +9,7 @@ import './css/Notifications.css';
 
 const ICONS = {
   like_rating: faThumbsUp, like_comment: faThumbsUp, comment: faComment, reply: faComment, stub_comment: faComment,
-  media: faCamera, friends: faUserGroup, request: faUserGroup, invite: faTicket, joined: faTicket,
+  media: faCamera, friends: faUserGroup, request: faUserGroup, invite: faTicket, joined: faTicket, festival_reply: faComment, like_post: faThumbsUp,
 };
 
 /** The bell in the top bar: how many new things there are, and a list of what people did that's about you. */
@@ -123,5 +123,7 @@ function Sentence({ item }: { item: Notification }) {
     case 'request': return <>{who} wants to be your friend</>;
     case 'invite': return <>{who} added you to {show}. Accept it to put it with your shows</>;
     case 'joined': return <>{who} accepted your invite to {show}</>;
+    case 'festival_reply': return <>{who} replied to your topic {show}</>;
+    case 'like_post': return <>{who} liked your festival post</>;
   }
 }

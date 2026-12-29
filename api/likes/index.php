@@ -1,6 +1,6 @@
 <?php
 /**
- * POST ?kind=rating|comment|stub_comment&id=<its id> → likes it; DELETE takes that back. {"likes": how many now, "liked": you're one, "liked_by": friends of yours}
+ * POST ?kind=rating|comment|stub_comment|festival_post&id=<its id> → likes it; DELETE takes that back. {"likes": how many now, "liked": you're one, "liked_by": friends of yours}
  * Anyone who can see it may, but not whoever wrote it.
  */
 require __DIR__ . '/../lib/bootstrap.php';

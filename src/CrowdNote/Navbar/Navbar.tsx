@@ -57,7 +57,7 @@ export function Navbar({ currentNav, onNavItemClick, user, onLogout, onProfile, 
       </nav>
 
       <div className="topbar-end">
-        <button className="search-button glass" onClick={onFindBand} aria-label="Find a friend or a band" title="Find a friend or a band">
+        <button className="search-button glass" onClick={onFindBand} aria-label="Find a friend, a band or a festival" title="Find a friend, a band or a festival">
           <FontAwesomeIcon icon={faMagnifyingGlass} />
         </button>
         <NotificationBell onOpen={onNotification} />

@@ -18,8 +18,9 @@ const BELL_TEXT = 140; // of a comment
  * Each: {key: the same one next time, kind, at: ISO time, new, people: up to BELL_NAMES of them, others: how many more,
  *   title: the artist or festival, text: what the comment says, count: how many photos and videos, open}
  * kind: like_rating, like_comment, comment (on your rating), reply (on a friend's rating you commented on; owner is whose),
- *   stub_comment, media (media: photo, video or both), friends (you are now), request, invite (to a show), joined (your invite was accepted)
- * open: {post: id}, {concert: id, date}, {festival: id}, {person: username} or {friends: true}, the page with requests and invites
+ *   stub_comment, media (media: photo, video or both), friends (you are now), request, invite (to a show), joined (your invite was accepted),
+ *   festival_reply (to your topic on a festival's page; text is the reply, title the topic), like_post (of yours on one; text is what it says)
+ * open: {post: id}, {concert: id, date}, {festival: id}, {person: username} {festival_page: id, topic: id or null} or {friends: true}, the page with requests and invites
  */
 function notifications(int $userId): array
 {
@@ -102,6 +103,19 @@ function notifications(int $userId): array
             WHERE i.from_user = ? AND i.status = 'accepted' AND i.stub_id IN ($ids) AND u.id NOT IN ($blocked) AND i.responded_at > ? ORDER BY i.responded_at DESC, i.id DESC", [$userId, $since]) as $r) {
             $add("joined-{$r['id']}", 'joined', $r, $stubs[(int) $r['stub_id']]);
         }
+    }
+
+    // on festival pages: replies to your topics, and likes of what you wrote. Posts there show everyone's name, but only friends' usernames.
+    $unlinked = fn (array $r) => in_array((int) $r['person_id'], $friends, true) ? $r : ['username' => ''] + $r;
+    foreach ($rows("SELECT r.created_at AS at, r.id, r.body, t.id AS topic, t.title, t.page_id, $who
+          FROM festival_posts t JOIN festival_posts r ON r.parent_id = t.id JOIN users u ON u.id = r.user_id
+         WHERE t.user_id = ? AND t.kind = 'topic' AND u.id <> $userId AND r.held = 0 AND u.id NOT IN ($blocked) AND r.created_at > ? ORDER BY r.created_at DESC, r.id DESC", [$userId, $since]) as $r) {
+        $add("festival-reply-{$r['id']}", 'festival_reply', $unlinked($r), ['title' => $r['title'], 'text' => $cut($r['body']), 'open' => ['festival_page' => (int) $r['page_id'], 'topic' => (int) $r['topic']]]);
+    }
+    foreach ($rows("SELECT l.created_at AS at, fp.id, fp.kind AS post_kind, fp.title AS post_title, fp.body, fp.parent_id, fp.page_id, $who $liked JOIN festival_posts fp ON fp.id = l.target_id
+        WHERE l.kind = 'festival_post' AND fp.user_id = ? AND l.created_at > ? ORDER BY l.created_at DESC, u.id", [$userId, $since]) as $r) {
+        $topic = $r['post_kind'] === 'topic' ? (int) $r['id'] : ($r['parent_id'] ? (int) $r['parent_id'] : null);
+        $add("like-post-{$r['id']}", 'like_post', $r, ['text' => $cut($r['post_title'] ?: $r['body']), 'open' => ['festival_page' => (int) $r['page_id'], 'topic' => $topic]], in_array((int) $r['person_id'], $friends, true));
     }
 
     // friends, and what's waiting for your answer

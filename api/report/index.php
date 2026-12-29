@@ -1,6 +1,6 @@
 <?php
 /**
- * POST {"kind": "rating" | "comment" | "stub_comment" | "media", "id": n, "reason": <REPORT_REASONS>[, "details": "..."]}
+ * POST {"kind": "rating" | "comment" | "stub_comment" | "media" | "festival_post", "id": n, "reason": <REPORT_REASONS>[, "details": "..."]}
  *      {"kind": "person", "username": "...", ...}
  *   → tells us about something you can see that breaks the rules. {status: 1}, the same if you'd reported it already.
  *   After REPORTS_TO_HIDE people it's hidden until it's been looked at.

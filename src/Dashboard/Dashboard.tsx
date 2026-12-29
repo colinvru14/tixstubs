@@ -3,7 +3,7 @@ import { useLocation, useMatch, useNavigate } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft, faEnvelopeOpen, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { Footer, NavItem, Navbar } from "../CrowdNote";
-import { AccountPage, AddConcert, AddEventButton, BandPage, BandSearch, Discover, Feed, Festivals, FriendsPage, Home, OpenBandContext, OpenProfileContext, PostPage, ProfilePage, UnratedNotice, bandPath, profilePath, useFriends, useInvites } from "./components";
+import { AccountPage, AddConcert, AddEventButton, BandPage, BandSearch, Discover, Feed, FestivalPage, Festivals, FriendsPage, Home, OpenBandContext, OpenFestivalPageContext, festivalPath, OpenProfileContext, PostPage, ProfilePage, UnratedNotice, bandPath, profilePath, useFriends, useInvites } from "./components";
 import type { SpotifyResult } from "./components/Discover";
 import type { NotificationTarget } from "./components/Notifications";
 import { ConcertForm, EventType, FestivalForm } from "./components/AddConcert/components";
@@ -44,7 +44,10 @@ export function Dashboard() {
   const bandName = (location.pathname === "/band" && new URLSearchParams(location.search).get("name")?.trim()) || null;
   // and a person (/u/<username>)
   const profileName = useMatch("/u/:username")?.params.username ?? null;
-  const covered = postId !== null || bandName !== null || profileName !== null;
+  // and a festival everyone shares (/festival/<page id>)
+  const festivalMatch = useMatch("/festival/:pageId");
+  const festivalPageId = Number(festivalMatch?.params.pageId) || null;
+  const covered = postId !== null || festivalPageId !== null || bandName !== null || profileName !== null;
   const [finding, setFinding] = useState(false);
   const [currentNav, setCurrentNav] = useState<NavItem>(postId ? "feed" : location.pathname === "/discover" ? "discover" : "home");
   // back from connecting Spotify (/spotify/callback sends people to /discover saying how it went)
@@ -128,7 +131,7 @@ export function Dashboard() {
 
   const openOver = (path: string, state: object) => {
     if (!covered) screenScroll.current = window.scrollY;
-    navigate(path, { state: { ...state, from: bandName ? "band" : profileName ? "profile" : covered ? "post" : "screen" } });
+    navigate(path, { state: { ...state, from: festivalPageId ? "festival" : bandName ? "band" : profileName ? "profile" : covered ? "post" : "screen" } });
   };
   const openPost = (id: number, compose: boolean) => openOver(`/feed/${id}`, { compose });
   const openBand = (name: string) => {
@@ -147,10 +150,19 @@ export function Dashboard() {
     open: (username: string) => openProfileRef.current(username),
     known: new Set([user.username, ...(friends?.friends ?? []).map((f) => f.username)]),
   }), [user.username, friends]);
+  const openFestival = (pageId: number, tab?: string, topic?: number | null) => {
+    setFinding(false);
+    openOver(festivalPath(pageId, tab, topic), {});
+  };
+  const openFestivalRef = useRef(openFestival);
+  openFestivalRef.current = openFestival;
+  const openFestivalFixed = useCallback((pageId: number) => openFestivalRef.current(pageId), []);
   /** From the bell. */
   const openNotification = (target: NotificationTarget) => {
     if ("post" in target) {
       if (target.post !== postId) openPost(target.post, false);
+    } else if ("festival_page" in target) {
+      openFestival(target.festival_page, target.topic ? "forum" : "info", target.topic);
     } else if ("person" in target) {
       profiles.open(target.person);
     } else if ("friends" in target) {
@@ -164,7 +176,7 @@ export function Dashboard() {
       openEvent("festival" in target ? { kind: "festival", id: target.festival } : { kind: "concert", id: target.concert, date: target.date });
     }
   };
-  const cameFrom = (location.state as { from?: "band" | "post" | "profile" | "screen" } | null)?.from;
+  const cameFrom = (location.state as { from?: "band" | "festival" | "post" | "profile" | "screen" } | null)?.from;
   const goBack = () => {
     if (cameFrom) navigate(-1);
     else navigate("/", { replace: true });
@@ -220,6 +232,7 @@ export function Dashboard() {
 
   return (
     <OpenBandContext.Provider value={openBandFixed}>
+    <OpenFestivalPageContext.Provider value={openFestivalFixed}>
     <OpenProfileContext.Provider value={profiles}>
     <EditEventContext.Provider value={startEditing}>
     <OpenEventContext.Provider value={openEvent}>
@@ -246,6 +259,9 @@ export function Dashboard() {
             />
           )}
           {bandName !== null && <BandPage key={bandName} name={bandName} onBack={goBack} onOpenPost={openPost} />}
+          {festivalPageId !== null && (
+            <FestivalPage key={festivalPageId} id={festivalPageId} onBack={goBack} onOpenPost={openPost} onAdded={() => setOpened((n) => n + 1)} />
+          )}
           {profileName !== null && <ProfilePage key={profileName} username={profileName} onBack={goBack} onOpenPost={openPost} />}
           <div className="screen" hidden={covered}>
             {editing ? (
@@ -311,10 +327,11 @@ export function Dashboard() {
         </main>
         <Footer nav={{ current: currentNav, onClick: handleNavItemClick }} username={user.username} />
       </div>
-    {finding && <BandSearch friends={friends?.friends ?? []} onOpen={openBand} onOpenFriend={profiles.open} onClose={() => setFinding(false)} />}
+    {finding && <BandSearch friends={friends?.friends ?? []} onOpen={openBand} onOpenFestival={openFestival} onOpenFriend={profiles.open} onClose={() => setFinding(false)} />}
     </OpenEventContext.Provider>
     </EditEventContext.Provider>
     </OpenProfileContext.Provider>
+    </OpenFestivalPageContext.Provider>
     </OpenBandContext.Provider>
   );
 }

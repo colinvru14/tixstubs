@@ -19,7 +19,7 @@ const REPORT_REASONS = [
     'private' => 'Someone’s private information', 'other' => 'Something else',
 ];
 /** What can be reported, and the table that's in (a person isn't in one that can be held). */
-const REPORT_TABLES = ['rating' => 'concerts', 'comment' => 'rating_comments', 'stub_comment' => 'stub_comments', 'media' => 'stub_media', 'person' => null];
+const REPORT_TABLES = ['rating' => 'concerts', 'comment' => 'rating_comments', 'stub_comment' => 'stub_comments', 'media' => 'stub_media', 'festival_post' => 'festival_posts', 'person' => null];
 
 /** Everyone who blocked this person or whom they blocked. */
 function blocked_ids(int $userId): array
@@ -88,7 +88,7 @@ function send_report_email(array $report, string $token, int $count): bool
     );
 }
 
-const REPORT_LABELS = ['rating' => 'a rating', 'comment' => 'a comment', 'stub_comment' => 'a comment', 'media' => 'a photo or video', 'person' => 'a person'];
+const REPORT_LABELS = ['rating' => 'a rating', 'comment' => 'a comment', 'stub_comment' => 'a comment', 'media' => 'a photo or video', 'festival_post' => 'something on a festival page', 'person' => 'a person'];
 
 /** The text of something reported, now: null if it's gone. */
 function reported_text(string $kind, int $id): ?string
@@ -98,6 +98,7 @@ function reported_text(string $kind, int $id): ?string
         'comment' => 'SELECT body FROM rating_comments WHERE id = ?',
         'stub_comment' => 'SELECT body FROM stub_comments WHERE id = ?',
         'media' => "SELECT IF(kind = 'video', 'A video', 'A photo') FROM stub_media WHERE id = ? AND status IN ('ready', 'processing')",
+        'festival_post' => "SELECT CONCAT(IF(title = '', '', CONCAT(title, ': ')), body) FROM festival_posts WHERE id = ?",
         'person' => "SELECT CONCAT(fname, ' ', lname) FROM users WHERE id = ?",
     ][$kind];
     $stmt = db()->prepare($sql);

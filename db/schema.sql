@@ -101,9 +101,13 @@ CREATE TABLE IF NOT EXISTS `festivals` (
   `user_id` int NOT NULL,
   `cover_img` text NOT NULL,
   `stub_id` int DEFAULT NULL COMMENT 'shared with friends who went, like concerts.stub_id',
+  `page_id` int DEFAULT NULL COMMENT 'its festival page; NULL: not worked out yet',
+  `chat_seen_id` int NOT NULL DEFAULT 0 COMMENT 'the last chat message read',
+  `packing` text COMMENT 'JSON: your packing list; NULL: the usual one',
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
-  KEY `stub_id` (`stub_id`)
+  KEY `stub_id` (`stub_id`),
+  KEY `page_id` (`page_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Friends talking about someone's rating of a show, in the feed.
@@ -292,7 +296,7 @@ CREATE TABLE IF NOT EXISTS `reports` (
   `id` int NOT NULL AUTO_INCREMENT,
   `reporter_id` int NOT NULL,
   `owner_id` int NOT NULL COMMENT 'whose it is',
-  `kind` enum('rating','comment','stub_comment','media','person') NOT NULL,
+  `kind` enum('rating','comment','stub_comment','media','person','festival_post') NOT NULL,
   `target_id` int NOT NULL COMMENT 'the concert, comment, photo or user',
   `reason` varchar(20) NOT NULL,
   `details` text NOT NULL,
@@ -309,7 +313,7 @@ CREATE TABLE IF NOT EXISTS `reports` (
 
 -- 2026-12: likes on ratings and comments (see api/lib/likes.php).
 CREATE TABLE IF NOT EXISTS `likes` (
-  `kind` enum('rating','comment','stub_comment') NOT NULL,
+  `kind` enum('rating','comment','stub_comment','festival_post') NOT NULL,
   `target_id` int NOT NULL COMMENT 'the concert or the comment',
   `user_id` int NOT NULL,
   `created_at` datetime NOT NULL COMMENT 'UTC',
@@ -345,4 +349,37 @@ CREATE TABLE IF NOT EXISTS `friend_alerts` (
   `friend_id` int NOT NULL,
   PRIMARY KEY (`user_id`, `friend_id`),
   KEY `friend_id` (`friend_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: festival pages (see api/lib/festival-pages.php). Everyone has their own row in festivals; those of the
+-- same festival in the same year share one of these.
+CREATE TABLE IF NOT EXISTS `festival_pages` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `name_key` varchar(200) NOT NULL COMMENT 'see festival_name_key()',
+  `year` smallint NOT NULL COMMENT 'it starts in',
+  `place_key` varchar(200) NOT NULL COMMENT 'its city; empty until someone gives one',
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  `info_key` char(64) NOT NULL DEFAULT '' COMMENT 'the place and dates the info is for',
+  `info` mediumtext COMMENT 'JSON: see festival_info()',
+  `info_until` datetime DEFAULT NULL COMMENT 'UTC; when to look it up again',
+  PRIMARY KEY (`id`),
+  KEY `name_key` (`name_key`, `year`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- What people write on them: forum topics and replies, tips, and the chat.
+CREATE TABLE IF NOT EXISTS `festival_posts` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `page_id` int NOT NULL,
+  `user_id` int NOT NULL,
+  `kind` enum('topic','reply','tip','chat') NOT NULL,
+  `parent_id` int DEFAULT NULL COMMENT 'the topic a reply is to',
+  `section` varchar(20) NOT NULL DEFAULT '' COMMENT 'what a tip is about: see TIP_SECTIONS',
+  `title` varchar(150) NOT NULL DEFAULT '' COMMENT 'of a topic',
+  `body` text NOT NULL,
+  `held` tinyint NOT NULL DEFAULT 0 COMMENT 'hidden after reports',
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`id`),
+  KEY `page` (`page_id`, `kind`, `id`),
+  KEY `parent_id` (`parent_id`),
+  KEY `user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

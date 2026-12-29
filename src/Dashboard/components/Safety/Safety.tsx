@@ -9,7 +9,7 @@ import './css/Safety.css';
 
 /** What a report is about. */
 export type SafetyTarget =
-  | { kind: 'rating' | 'comment' | 'stub_comment'; id: number }
+  | { kind: 'rating' | 'comment' | 'stub_comment' | 'festival_post'; id: number }
   | { kind: 'media'; id: number; video: boolean }
   | { kind: 'person' };
 
@@ -24,7 +24,7 @@ const REASONS = [
 ] as const;
 
 const nameOf = (target: SafetyTarget) =>
-  target.kind === 'rating' ? 'rating' : target.kind === 'media' ? (target.video ? 'video' : 'photo') : target.kind === 'person' ? 'person' : 'comment';
+  target.kind === 'rating' ? 'rating' : target.kind === 'media' ? (target.video ? 'video' : 'photo') : target.kind === 'person' ? 'person' : target.kind === 'festival_post' ? 'post' : 'comment';
 
 interface Props {
   person: Person;
@@ -54,8 +54,8 @@ function SafetyDialog({ person, target, onClose }: Props & { onClose: () => void
   const card = useRef<HTMLDivElement>(null);
   const first = person.fname || person.username;
   const thing = nameOf(target);
-  // a stranger's username isn't known: from the feed they go by their rating
-  const canBlock = person.username !== '' || target.kind === 'rating';
+  // a stranger's username isn't known: from the feed they go by their rating, and on a festival's page by their post
+  const canBlock = person.username !== '' || target.kind === 'rating' || target.kind === 'festival_post';
 
   const close = () => {
     // everything loaded so far may have them in it
@@ -91,7 +91,7 @@ function SafetyDialog({ person, target, onClose }: Props & { onClose: () => void
   };
   const report = () =>
     send(api.post('report/', { kind: target.kind, reason, details: details.trim(), ...(target.kind === 'person' ? { username: person.username } : { id: target.id }) }), 'reported');
-  const block = () => send(api.post('blocks/', person.username ? { username: person.username } : { post_id: target.kind === 'rating' ? target.id : 0 }), 'blocked');
+  const block = () => send(api.post('blocks/', person.username ? { username: person.username } : target.kind === 'festival_post' ? { festival_post: target.id } : { post_id: target.kind === 'rating' ? target.id : 0 }), 'blocked');
 
   const stop = (e: React.SyntheticEvent) => e.stopPropagation(); // it can be over the photo viewer, which swipes
   const title = {
@@ -143,7 +143,7 @@ function SafetyDialog({ person, target, onClose }: Props & { onClose: () => void
         {step === 'block' && (
           <>
             <ul className="safety-points">
-              <li>You won’t see each other’s ratings, comments, photos or videos.</li>
+              <li>You won’t see each other’s ratings, comments, photos, videos or posts on festival pages.</li>
               <li>If you’re friends, that ends, and neither of you can add the other.</li>
               <li>Shows you already share stay on both your lists, and you’ll each still see that the other is on them.</li>
               <li>{first} isn’t told. You can unblock them on your Account page.</li>

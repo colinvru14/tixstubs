@@ -24,7 +24,7 @@ export interface ThreadComment extends Person {
 
 interface CommentThreadProps {
   /** Which comments these are, for reporting one. */
-  kind: 'comment' | 'stub_comment';
+  kind: 'comment' | 'stub_comment' | 'festival_post';
   comments: ThreadComment[];
   /** Posts a comment; rejects with the API error to show. */
   onPost: (body: string) => Promise<unknown>;
@@ -34,10 +34,12 @@ interface CommentThreadProps {
   emptyText?: string;
   /** Focus the box when it appears (after someone taps "Comment"). */
   autoFocus?: boolean;
+  /** False: you can read it, but there's no box to add to it. */
+  canPost?: boolean;
 }
 
 /** A chat-like thread with a box to add to it. Cmd/Ctrl+Enter posts. */
-export function CommentThread({ kind, comments, onPost, onDelete, placeholder, emptyText, autoFocus }: CommentThreadProps) {
+export function CommentThread({ kind, comments, onPost, onDelete, placeholder, emptyText, autoFocus, canPost = true }: CommentThreadProps) {
   const [draft, setDraft] = useState('');
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState('');
@@ -92,7 +94,7 @@ export function CommentThread({ kind, comments, onPost, onDelete, placeholder, e
           ))}
         </ol>
       )}
-      <form
+      {canPost && <form
         className="comment-compose"
         onSubmit={(e) => {
           e.preventDefault();
@@ -115,7 +117,7 @@ export function CommentThread({ kind, comments, onPost, onDelete, placeholder, e
         <button type="submit" className="glass glass-primary comment-send" disabled={posting || !draft.trim()} aria-label="Post comment">
           <FontAwesomeIcon icon={faPaperPlane} />
         </button>
-      </form>
+      </form>}
       {error && <Notice className="comment-error">{error}</Notice>}
     </div>
   );
