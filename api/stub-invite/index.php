@@ -7,6 +7,7 @@
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/stubs.php';
 require_once __DIR__ . '/../lib/friends.php';
+require_once __DIR__ . '/../lib/push.php';
 
 $method = method('POST', 'DELETE');
 $userId = require_user();
@@ -49,4 +50,6 @@ if ($stmt->fetchColumn()) {
 }
 db()->prepare('INSERT INTO stub_invites (stub_id, concert_id, from_user, to_user, created_at) VALUES (?, ?, ?, ?, ?)')
     ->execute([$stubId, isset($concert['kind']) ? 0 : $concert['id'], $userId, $friendId, utc_now()]);
-respond(['status' => 1, 'message' => 'Invite sent', 'id' => (int) db()->lastInsertId(), 'stub_id' => $stubId] + person($friend), 201);
+$id = (int) db()->lastInsertId();
+push_stub_invite($stubId, $friendId, $userId);
+respond(['status' => 1, 'message' => 'Invite sent', 'id' => $id, 'stub_id' => $stubId] + person($friend), 201);

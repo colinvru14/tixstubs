@@ -1231,7 +1231,7 @@ pals g h "$Nh" "$Ng"
 phone() { printf "$1%.0s" $(seq 1 64); } # a made-up token
 pushed() { req z GET me/ >/dev/null; cat "$D"/push/*.json 2>/dev/null || true; rm -f "$D"/push/*.json; } # the server does one thing at a time, so after this the last one is written
 t "push: needs login"               ' 401' z GET push/
-t "push: all on to start with"      '"available":true,"likes":true,"comments":true,"photos":true,"friends":[]' g GET push/
+t "push: all on to start with"      '"available":true,"likes":true,"comments":true,"photos":true,"requests":true,"invites":true,"friends":[]' g GET push/
 t "push: me says it's here"         '"push":true' g GET me/
 t "push: not a token"               ' 422' g POST push/ '{"token":"hello"}'
 for j in g:a h:b i:c; do req ${j%:*} POST push/ "{\"token\":\"$(phone ${j#*:})\"}" >/dev/null; done
@@ -1247,7 +1247,33 @@ check "push: liking again says nothing" '0' "$(pushed | grep -c liked || true)"
 req h POST "rating-comments/?id=$GR" '{"body":"What a night 🎸"}' >/dev/null; P=$(pushed)
 check "push: a comment on a rating" 'Pushh Er commented on your rating of Push Band' "$P"; check "push: with what it says" 'What a night 🎸' "$P"
 req g POST "rating-comments/?id=$GR" '{"body":"Mine"}' >/dev/null; check "push: not your own" '0' "$(pushed | grep -c commented || true)"
-SI=$(req g POST "stub-invite/?id=$GR" "{\"username\":\"$Nh\"}" | newid); req h POST "invites/?id=$SI" '{"action":"accept"}' >/dev/null; pushed >/dev/null
+SI=$(req g POST "stub-invite/?id=$GR" "{\"username\":\"$Nh\"}" | newid); P=$(pushed)
+check "push: added to a show"        'Pushg Er added you to Push Band' "$P"; check "push: opens the invites" '"friends": true' "$P"; check "push: only to them" "$(phone b)" "$P"
+req g DELETE "stub-invite/?id=$SI" >/dev/null; SI=$(req g POST "stub-invite/?id=$GR" "{\"username\":\"$Nh\"}" | newid)
+check "push: adding again says nothing" '0' "$(pushed | grep -c added || true)"
+GF=$(req g POST festivals/ '{"festival":"Push Fest","start_date":"2022-07-01","end_date":"2022-07-02","location":"","cover_img":""}' | newid)
+FI=$(req g POST "stub-invite/?festival=$GF" "{\"username\":\"$Nh\"}" | newid); P=$(pushed)
+check "push: several invites become one" 'Pushg Er added you to 2 shows' "$P"; check "push: naming the new one, quietly" 'Push Fest and more' "$P"; check "push: that one makes no sound" '"passive"' "$P"
+req h POST "invites/?id=$FI" '{"action":"decline"}' >/dev/null
+GO=$(req g POST concerts/ '{"artist":"Push Off","date":"2022-03-09"}' | newid); req h POST push/settings/ '{"invites":false}' >/dev/null
+OI=$(req g POST "stub-invite/?id=$GO" "{\"username\":\"$Nh\"}" | newid); check "push: invites turned off" '0' "$(pushed | grep -c added || true)"
+req h POST "invites/?id=$OI" '{"action":"decline"}' >/dev/null; req h POST push/settings/ '{"invites":true}' >/dev/null
+RI=$(req i POST friends/ "{\"username\":\"$Ng\"}" | newid); P=$(pushed)
+check "push: a friend request"       'Pushi Er wants to be friends' "$P"; check "push: to who was asked" "$(phone a)" "$P"; check "push: opens the requests" '"friends": true' "$P"
+req i DELETE "friend-request/?id=$RI" >/dev/null; RI=$(req i POST friends/ "{\"username\":\"$Ng\"}" | newid)
+check "push: asking again says nothing" '0' "$(pushed | grep -c wants || true)"
+req g POST "friend-request/?id=$RI" '{"action":"accept"}' >/dev/null; P=$(pushed)
+check "push: request accepted"       'Pushg Er accepted your friend request' "$P"; check "push: to who asked" "$(phone c)" "$P"; check "push: opens their profile" "\"person\": \"$Ng\"" "$P"
+req g DELETE "friends/?username=$Ni" >/dev/null # strangers again
+RI=$(req i POST friends/ "{\"username\":\"$Nh\"}" | newid); pushed >/dev/null
+req h POST "friend-request/?id=$RI" '{"action":"decline"}' >/dev/null; check "push: a no isn't told" '0' "$(pushed | grep -c '"to"' || true)"
+req h POST push/settings/ '{"requests":false}' >/dev/null; req h POST friends/ "{\"username\":\"$Ni\"}" >/dev/null; pushed >/dev/null
+req i POST friends/ "{\"username\":\"$Nh\"}" >/dev/null; check "push: requests turned off" '0' "$(pushed | grep -c accepted || true)"
+req h POST push/settings/ '{"requests":true}' >/dev/null; req h DELETE "friends/?username=$Ni" >/dev/null
+TK=$(req i POST invite-link/ '{}' | grep -o '#[0-9a-f]*' | tr -d '#'); req h POST email-invite/accept/ "{\"token\":\"$TK\"}" >/dev/null; P=$(pushed)
+check "push: an invite link used"    'Pushh Er accepted your invite' "$P"; check "push: to who sent it" "$(phone c)" "$P"
+req h DELETE "friends/?username=$Ni" >/dev/null
+req h POST "invites/?id=$SI" '{"action":"accept"}' >/dev/null; pushed >/dev/null
 req g POST "comments/?id=$GR" '{"body":"On the stub"}' >/dev/null; P=$(pushed)
 check "push: a comment on a stub"   'Pushg Er commented on Push Band' "$P"; check "push: to the others on it" "$(phone b)" "$P"
 check "push: opens their own show"  "\"concert\": $HR" "$P"; check "push: only the others" '1' "$(echo "$P" | grep -c '"to"')"
@@ -1261,7 +1287,7 @@ check "push: more photos count up"  'Pushh Er added 2 photos' "$P"; check "push:
 check "push: in the first one's place" "\"replaces\": \"media-" "$P"
 t "push: turn photos off"           '"photos":false' g POST push/settings/ '{"photos":false}'
 t "push: settings must be yes or no" ' 422' g POST push/settings/ '{"photos":"no"}'
-t "push: the others stay on"        '"likes":true,"comments":true,"photos":false' g GET push/
+t "push: the others stay on"        '"likes":true,"comments":true,"photos":false,"requests":true,"invites":true' g GET push/
 media_up h "$HR" photo "$D/pic.png" >/dev/null; check "push: off is off" '0' "$(pushed | grep -c added || true)"
 t "push: only for friends"          ' 404' i POST push/friend/ "{\"username\":\"$Ng\",\"on\":true}"
 t "push: a friend's ratings"        '"on":true' g POST push/friend/ "{\"username\":\"$Nh\",\"on\":true}"

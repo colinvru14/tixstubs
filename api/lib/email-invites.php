@@ -13,6 +13,7 @@
 require_once __DIR__ . '/stubs.php';
 require_once __DIR__ . '/friends.php';
 require_once __DIR__ . '/mailer.php';
+require_once __DIR__ . '/push.php';
 
 const EMAIL_INVITE_DAYS = 60;          // how long a link works; the invite is deleted after that
 const EMAIL_INVITES_PER_DAY = 20;      // one person can send
@@ -152,6 +153,9 @@ function befriend_by_invite(int $from, int $userId, bool $friends): void
     } elseif (!$pending) {
         db()->prepare('INSERT INTO friendships (from_user, to_user, status, created_at, responded_at) VALUES (?, ?, ?, ?, ?)')
             ->execute([$from, $userId, $friends ? 'accepted' : 'pending', utc_now(), $friends ? utc_now() : null]);
+    }
+    if ($friends) {
+        push_befriended($from, $userId, 'invite');
     }
 }
 
