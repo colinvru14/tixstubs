@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/accounts.php';
+require __DIR__ . '/../lib/push.php';
 
 method('POST');
 $in = json_body();
@@ -31,5 +32,6 @@ if ($id === null) { // someone took the username a moment ago
     respond(['status' => 0, 'message' => 'That username is taken.']);
 }
 
+push_later(fn () => send_confirm_email($id));
 log_in($id);
 respond(['status' => 1, 'message' => 'Signup successful', 'fname' => $fname, 'lname' => $lname]);

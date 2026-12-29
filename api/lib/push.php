@@ -1,12 +1,13 @@
 <?php
 /**
- * Notifications on the iPhone app, through Apple's push service (APNs): likes and comments on what's yours, photos and
- * videos on your shows, friend requests (and yours being accepted), being added to a show, and a friend rating a show,
- * for the friends you've turned that on for.
+ * Telling people when something happens: on the iPhone app, through Apple's push service (APNs), in browsers
+ * (web-push.php), and by email if they don't come and see it (notify-email.php). It's likes and comments on what's
+ * yours, photos and videos on your shows, friend requests (and yours being accepted), being added to a show, replies in
+ * the forum, the chat, and a friend rating a show, for the friends you've turned that on for. What nobody did, such as
+ * a price that dropped, comes from notify.php.
  *
  * They're worked out and sent after the answer has gone back (push_later), so nobody waits for Apple. Each opens
- * something in the app ("open"): {post: a rating}, {concert: yours}, {festival: yours}, {person: a username} or
- * {friends: true}, where requests and invites wait.
+ * something in the app ("open"): one of those in notifications().
  * As everywhere, blocked people don't reach each other, and only friends (and people on the same show) are named.
  *
  * Config ([crowdnote] group):
@@ -18,12 +19,16 @@
 require_once __DIR__ . '/friends.php';
 require_once __DIR__ . '/jwt.php';
 require_once __DIR__ . '/limits.php';
+require_once __DIR__ . '/notify-email.php';
+require_once __DIR__ . '/web-push.php';
 
 /** What someone can turn off, each a column of push_settings. All are on to start with. */
-const PUSH_SETTINGS = ['likes', 'comments', 'photos', 'requests', 'invites'];
+const PUSH_SETTINGS = ['likes', 'comments', 'photos', 'requests', 'invites', 'forum', 'chat', 'prices', 'reminders', 'shows'];
 const PUSH_DEVICES = 10; // kept for one person, the latest
+const PUSH_CHAT = 1800; // between two about the same chat
 const PUSH_BURST = 3600; // several things by one person within this long become one notification
 
+/** Whether the iPhone app can get them. */
 function push_ready(): bool
 {
     return config('crowdnote', 'push_dir') !== null
@@ -34,9 +39,6 @@ function push_ready(): bool
 function push_later(Closure $work): void
 {
     static $waiting = [];
-    if (!push_ready()) {
-        return;
-    }
     $safely = function () use ($work): void {
         try {
             $work();
@@ -64,43 +66,63 @@ function push_later(Closure $work): void
     $waiting[] = $safely;
 }
 
+/** {likes: bool, ...} for phones and browsers. */
+function push_settings(int $userId): array
+{
+    $stmt = db()->prepare('SELECT ' . implode(', ', PUSH_SETTINGS) . ' FROM push_settings WHERE user_id = ?');
+    $stmt->execute([$userId]);
+    return array_map('boolval', $stmt->fetch() ?: array_fill_keys(PUSH_SETTINGS, 1));
+}
+
 // What happened
 
 /** Someone liked a rating, or a comment on a rating or a stub. Liking it again the same day says nothing. */
 function push_liked(string $kind, int $id, int $owner, int $by): void
 {
-    if ($kind === 'festival_post') {
-        return; // the app has no festival pages yet
-    }
     push_later(function () use ($kind, $id, $owner, $by): void {
         $sql = [
             'rating' => 'SELECT id AS post, artist, NULL AS stub_id FROM concerts WHERE id = ?',
             'comment' => 'SELECT c.id AS post, c.artist, NULL AS stub_id FROM rating_comments rc JOIN concerts c ON c.id = rc.concert_id WHERE rc.id = ?',
             'stub_comment' => "SELECT 0 AS post, '' AS artist, stub_id FROM stub_comments WHERE id = ?",
+            'festival_post' => "SELECT 0 AS post, IF(title <> '', title, body) AS artist, NULL AS stub_id, page_id, IF(kind = 'topic', id, parent_id) AS topic FROM festival_posts WHERE id = ?",
         ][$kind];
         $stmt = db()->prepare($sql);
         $stmt->execute([$id]);
         $what = $stmt->fetch();
         $place = $what && $what['stub_id'] ? (push_stub((int) $what['stub_id'])[$owner] ?? null) : ($what ? ['open' => ['post' => (int) $what['post']], 'title' => $what['artist']] : null);
+        if (isset($what['page_id'])) {
+            $place['open'] = push_page((int) $what['page_id'], $what['topic']);
+        }
         if (!$place || is_blocked($owner, $by) || take_attempt('push-like', "$kind|$id|$by", 1, 86400) === null) {
             return;
         }
         // people who aren't friends don't get each other's names from a like, unless they're on the same show
         $name = $kind === 'stub_comment' || are_friends($owner, $by) ? push_name($by) : 'Someone';
-        push_send([$owner => $place['open']], 'likes', "$name liked your " . ($kind === 'rating' ? 'rating' : 'comment'), $place['title'], "like-$kind-$id-$by");
+        push_send([$owner => $place['open']], 'likes', "$name liked your " . (['rating' => 'rating', 'festival_post' => 'post'][$kind] ?? 'comment'), $place['title'], "like-$kind-$id-$by");
     });
 }
 
-/** Someone commented on a rating: its owner hears of it. */
+/** Someone commented on a rating: its owner hears of it, and whoever commented before and can still see it. */
 function push_rating_comment(int $concertId, int $owner, int $by, string $body): void
 {
-    if ($owner === $by) {
-        return;
-    }
     push_later(function () use ($concertId, $owner, $by, $body): void {
-        $stmt = db()->prepare('SELECT artist FROM concerts WHERE id = ?');
+        $stmt = db()->prepare('SELECT artist, visibility, held FROM concerts WHERE id = ?');
         $stmt->execute([$concertId]);
-        push_send([$owner => ['post' => $concertId]], 'comments', push_name($by) . ' commented on your rating of ' . $stmt->fetchColumn(), $body);
+        $rating = $stmt->fetch();
+        if (!$rating) {
+            return;
+        }
+        if ($owner !== $by) {
+            push_send([$owner => ['post' => $concertId]], 'comments', push_name($by) . " commented on your rating of {$rating['artist']}", $body);
+        }
+        if ($rating['visibility'] === 'private' || $rating['held']) {
+            return;
+        }
+        $stmt = db()->prepare('SELECT DISTINCT user_id FROM rating_comments WHERE concert_id = ? AND user_id NOT IN (?, ?)');
+        $stmt->execute([$concertId, $owner, $by]);
+        $others = array_filter(array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN)), fn ($id) => are_friends($id, $owner) && !is_blocked($id, $by));
+        push_send(array_fill_keys($others, ['post' => $concertId]), 'comments',
+            push_name($by) . ($owner === $by ? ' replied on their' : ' also commented on ' . push_name($owner) . '’s') . " rating of {$rating['artist']}", $body);
     });
 }
 
@@ -208,7 +230,71 @@ function push_stub_invite(int $stubId, int $to, int $by): void
     });
 }
 
+/** Someone accepted an invite to a show or festival: whoever added them hears of it. */
+function push_joined(int $stubId, int $asker, int $by): void
+{
+    push_later(function () use ($stubId, $asker, $by): void {
+        $place = push_stub($stubId)[$asker] ?? null;
+        if ($place && !is_blocked($asker, $by) && take_attempt('push-joined', "$stubId|$by", 1, 86400) !== null) {
+            push_send([$asker => $place['open']], 'invites', push_name($by) . " accepted your invite to {$place['title']}", 'It’s on both your stubs now.', "joined-$stubId-$by");
+        }
+    });
+}
+
+/** Someone replied to a topic on a festival's or show's page: whoever started it hears of it, and whoever replied before. */
+function push_topic_reply(int $topicId, int $by, string $body): void
+{
+    push_later(function () use ($topicId, $by, $body): void {
+        $stmt = db()->prepare('SELECT user_id, page_id, title, held FROM festival_posts WHERE id = ?');
+        $stmt->execute([$topicId]);
+        $topic = $stmt->fetch();
+        if (!$topic) {
+            return;
+        }
+        $owner = (int) $topic['user_id'];
+        $open = push_page((int) $topic['page_id'], $topicId);
+        if ($owner !== $by && !is_blocked($owner, $by)) {
+            push_send([$owner => $open], 'forum', push_name($by) . " replied to “{$topic['title']}”", $body, "topic-$topicId");
+        }
+        $stmt = db()->prepare('SELECT DISTINCT user_id FROM festival_posts WHERE parent_id = ? AND user_id NOT IN (?, ?) LIMIT 200');
+        $stmt->execute([$topicId, $owner, $by]);
+        $others = $topic['held'] ? [] : array_filter(array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN)), fn ($id) => !is_blocked($id, $by) && !is_blocked($id, $owner));
+        push_send(array_fill_keys($others, $open), 'forum', push_name($by) . " also replied to “{$topic['title']}”", $body, "topic-$topicId");
+    });
+}
+
+/**
+ * A chat message on a festival's or show's page: whoever has used the chat and had read everything before it hears of
+ * it, so there's one for the first unread message and then quiet until they've looked.
+ */
+function push_chat(array $page, int $messageId, int $by, string $body): void
+{
+    push_later(function () use ($page, $messageId, $by, $body): void {
+        $table = $page['kind'] === 'show' ? 'concerts' : 'festivals';
+        $stmt = db()->prepare("SELECT user_id, MAX(chat_seen_id) FROM $table WHERE page_id = ? AND user_id <> ? GROUP BY user_id HAVING MAX(chat_seen_id) > 0");
+        $stmt->execute([$page['id'], $by]);
+        $people = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_KEY_PAIR) as $id => $seen) {
+            $id = (int) $id;
+            $unread = db()->prepare("SELECT 1 FROM festival_posts WHERE page_id = ? AND kind = 'chat' AND held = 0 AND id > ? AND id < ? AND user_id <> ? AND user_id NOT IN (" . blocked_sql($id) . ') LIMIT 1');
+            $unread->execute([$page['id'], $seen, $messageId, $id]);
+            if (!$unread->fetchColumn() && !is_blocked($id, $by) && take_attempt('push-chat', "{$page['id']}|$id", 1, PUSH_CHAT) !== null) {
+                $people[$id] = push_page($page['id'], null) + ['chat' => true];
+            }
+        }
+        push_send($people, 'chat', push_name($by) . " in the {$page['name']} chat", $body, "chat-{$page['id']}");
+    });
+}
+
 // Who, and how
+
+/** What opens a festival's or show's page, or a topic in its forum. */
+function push_page(int $pageId, ?int $topic): array
+{
+    $stmt = db()->prepare('SELECT kind FROM festival_pages WHERE id = ?');
+    $stmt->execute([$pageId]);
+    return ['festival_page' => $pageId, 'topic' => $topic] + ($stmt->fetchColumn() === 'show' ? ['show' => true] : []);
+}
 
 function push_name(int $userId): string
 {
@@ -220,17 +306,18 @@ function push_name(int $userId): string
 /** Everyone on a stub: [user id => {open: their own concert or festival, title: what they call it}]. */
 function push_stub(int $stubId): array
 {
-    $stmt = db()->prepare("SELECT user_id, 'concert' AS kind, id, artist AS title FROM concerts WHERE stub_id = ? UNION ALL SELECT user_id, 'festival', id, festival FROM festivals WHERE stub_id = ?");
+    $stmt = db()->prepare("SELECT user_id, 'concert' AS kind, id, artist AS title, date FROM concerts WHERE stub_id = ? UNION ALL SELECT user_id, 'festival', id, festival, NULL FROM festivals WHERE stub_id = ?");
     $stmt->execute([$stubId, $stubId]);
     $out = [];
     foreach ($stmt->fetchAll() as $row) {
-        $out[(int) $row['user_id']] = ['open' => [$row['kind'] => (int) $row['id']], 'title' => $row['title']];
+        $out[(int) $row['user_id']] = ['open' => [$row['kind'] => (int) $row['id']] + ($row['date'] ? ['date' => $row['date']] : []), 'title' => $row['title']];
     }
     return $out;
 }
 
 /**
- * Sends it to every phone of these people ([user id => what it opens]) who haven't turned $setting off ('' if it isn't one).
+ * Sends it to every phone and browser of these people ([user id => what it opens]) who haven't turned $setting off
+ * ('' if it isn't one), and sees that they're emailed if they don't come and look.
  * A later one with the same $replaces takes the earlier one's place on the phone. A $quiet one makes no sound.
  */
 function push_send(array $people, string $setting, string $title, string $body, string $replaces = '', bool $quiet = false): void
@@ -238,28 +325,48 @@ function push_send(array $people, string $setting, string $title, string $body, 
     if (!$people) {
         return;
     }
+    email_waits(array_keys($people), $setting);
     $marks = implode(',', array_fill(0, count($people), '?'));
     $on = in_array($setting, PUSH_SETTINGS, true) ? "COALESCE(s.$setting, 1) = 1" : '1';
-    // phones that were logged in before the password changed aren't logged in any more
-    $stmt = db()->prepare(
-        "SELECT d.id, d.user_id, d.token, d.environment FROM push_devices d
-           JOIN users u ON u.id = d.user_id AND u.login_version = d.login_version
-           LEFT JOIN push_settings s ON s.user_id = d.user_id
-          WHERE d.user_id IN ($marks) AND $on ORDER BY d.id"
-    );
-    $stmt->execute(array_keys($people));
+    // phones and browsers that were logged in before the password changed aren't logged in any more
+    $rows = function (string $table) use ($marks, $on, $people): array {
+        $stmt = db()->prepare(
+            "SELECT d.* FROM $table d
+               JOIN users u ON u.id = d.user_id AND u.login_version = d.login_version
+               LEFT JOIN push_settings s ON s.user_id = d.user_id
+              WHERE d.user_id IN ($marks) AND $on ORDER BY d.id"
+        );
+        $stmt->execute(array_keys($people));
+        return $stmt->fetchAll();
+    };
     $cut = fn (string $text, int $max) => mb_strlen($text) > $max ? mb_substr($text, 0, $max - 1) . '…' : $text; // 4 KB at most, all together
+    $dir = config('crowdnote', 'push_dir');
+    if ($dir !== null && !is_dir($dir)) {
+        mkdir($dir, 0700, true);
+    }
+    $byPerson = [];
+    foreach ($rows('web_push') as $browser) {
+        $byPerson[(int) $browser['user_id']][] = $browser;
+    }
+    foreach ($byPerson as $id => $browsers) {
+        $payload = ['title' => $cut($title, 150), 'body' => $cut($body, 300), 'url' => notification_path($people[$id]), 'tag' => $replaces, 'quiet' => $quiet];
+        if ($dir !== null) {
+            foreach ($browsers as $browser) {
+                file_put_contents("$dir/" . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.json', json_encode(['browser' => $browser['endpoint']] + $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            }
+        } else {
+            web_push_deliver($browsers, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), $replaces, $quiet);
+        }
+    }
+    if (!push_ready() || $setting === 'reminders') {
+        return; // the app plans its own reminders, on the phone
+    }
     $aps = ['alert' => ['title' => $cut($title, 150), 'body' => $cut($body, 300)], 'interruption-level' => $quiet ? 'passive' : 'active'] + ($quiet ? [] : ['sound' => 'default']);
     $sends = array_map(fn ($d) => $d + ['payload' => json_encode(
         ['aps' => $aps, 'open' => $people[(int) $d['user_id']]],
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
-    )], $stmt->fetchAll());
-
-    $dir = config('crowdnote', 'push_dir');
+    )], $rows('push_devices'));
     if ($dir !== null) {
-        if (!is_dir($dir)) {
-            mkdir($dir, 0700, true);
-        }
         foreach ($sends as $send) {
             file_put_contents("$dir/" . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.json', json_encode(['to' => $send['token'], 'replaces' => $replaces]
                 + json_decode($send['payload'], true), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));

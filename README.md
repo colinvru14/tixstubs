@@ -28,6 +28,7 @@ the site at `/`, the API at `/api/`.
   ticketmaster_key=...    # https://developer.ticketmaster.com (also powers Discover)
   apns_key_id=...         # notifications on the iPhone app: a "Sandbox & Production" key for "Apple Push Notifications service (APNs)", made at
   apns_private_key_file=... # developer.apple.com > Keys, and the path to its .p8 file, outside public_html (see api/lib/push.php)
+  # Browser notifications need no setup: the site makes its own key. See "Background work" for price drops, reminders and emails.
   spotify_client_id=...   # optional, for Connect Spotify: an app at https://developer.spotify.com/dashboard
   spotify_client_secret=...
   ```
@@ -65,6 +66,16 @@ any database whose name doesn't end in `_dev`.
 
 A typical change: `npm run dev` and work in the browser → `npm run test:api` → `npm run preview` →
 push a branch and open a PR. The PR build checks it compiles; merging to `main` deploys.
+
+### Background work
+
+Price drops, show reminders, new shows near people and the notification emails are done by `api/lib/notify-worker.php`. It starts
+itself, at most every 10 minutes, when someone has CrowdNote open. So that it also runs when nobody does, add a cron job in
+SiteGround's Site Tools (Devs > Cron Jobs), every 15 minutes:
+
+    /usr/local/bin/php82 ~/www/crowdnote.colinmatti.com/public_html/api/lib/notify-worker.php
+
+To see what it would do locally: `CROWDNOTE_CONFIG=~/.config/crowdnote/local-dev.cnf php api/lib/notify-worker.php` (emails go to `mail_dir`).
 
 ---
 

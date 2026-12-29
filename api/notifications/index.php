@@ -5,7 +5,7 @@
  *   POST {"at": "<the time of the latest one shown>"} → everything up to then has been seen, on all your devices
  */
 require __DIR__ . '/../lib/bootstrap.php';
-require __DIR__ . '/../lib/notifications.php';
+require __DIR__ . '/../lib/notify.php';
 
 $method = method('GET', 'POST');
 $userId = require_user();
@@ -20,5 +20,7 @@ if ($method === 'POST') {
     respond(['status' => 1]);
 }
 
+notify_wake();
+email_not_needed($userId); // they're here, and see the count
 $items = notifications($userId);
 respond(['new' => count(array_filter($items, fn ($i) => $i['new'])), 'items' => $items]);

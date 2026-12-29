@@ -60,13 +60,13 @@ function stub_festival(int $stubId, int $userId): ?array
 }
 
 /**
- * Everyone on a stub, oldest member first, with their rating of the show. For a festival, "saw" is their artists.
+ * Everyone on a stub, oldest member first, with their rating of the show and favourite song. For a festival, "saw" is their artists.
  * People on a stub always see who's on it, but a rating that $viewer may not see is left out, with rating_hidden.
  */
 function stub_members(int $stubId, int $viewer): array
 {
     $stmt = db()->prepare(
-        'SELECT u.id AS user_id, u.username, u.fname, u.lname, u.photo, c.rating, c.rating_note, c.visibility, c.held
+        'SELECT u.id AS user_id, u.username, u.fname, u.lname, u.photo, c.rating, c.rating_note, c.favourite_song, c.visibility, c.held
            FROM concerts c JOIN users u ON u.id = c.user_id
           WHERE c.stub_id = ? ORDER BY c.id'
     );
@@ -78,6 +78,7 @@ function stub_members(int $stubId, int $viewer): array
         if ($m['rating_hidden']) {
             $m['rating'] = null;
             $m['rating_note'] = '';
+            $m['favourite_song'] = '';
         }
         unset($m['visibility'], $m['held']);
         return $m;

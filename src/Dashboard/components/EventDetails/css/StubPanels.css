@@ -60,6 +60,30 @@
   quotes: none;
 }
 
+/* the same as .post-song in the Feed, a little smaller */
+.person-song {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 7px;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-top: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 143, 168, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 143, 168, 0.22);
+  color: #ffd3dd;
+  font-size: 0.86rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.person-song svg {
+  flex: none;
+  color: #ff8fa8;
+}
+
 .person-cancel {
   flex: none;
   width: 30px;

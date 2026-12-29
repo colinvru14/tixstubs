@@ -12,6 +12,7 @@
  */
 require __DIR__ . '/../../lib/bootstrap.php';
 require __DIR__ . '/../../lib/festival-pages.php';
+require __DIR__ . '/../../lib/push.php';
 
 $method = method('GET', 'POST', 'DELETE');
 $userId = require_user();
@@ -105,4 +106,9 @@ if (take_attempt("festival-$kind", (string) $userId, $max, $seconds) === null) {
 db()->prepare('INSERT INTO festival_posts (page_id, user_id, kind, parent_id, section, title, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     ->execute([$page['id'], $userId, $kind, $parent, $section, $title, $body, utc_now()]);
 $id = (int) db()->lastInsertId();
+if ($kind === 'reply') {
+    push_topic_reply($parent, $userId, $body);
+} elseif ($kind === 'chat') {
+    push_chat($page, $id, $userId, $body);
+}
 respond(['status' => 1, 'post' => festival_posts('fp.id = ?', [$id], 'fp.id', 1, $userId)[0]], 201);

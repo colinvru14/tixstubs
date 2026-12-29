@@ -112,7 +112,7 @@ function delete_account(int $userId): void
         foreach (array_filter($stubs) as $stubId) {
             tidy_stub((int) $stubId);
         }
-        foreach (['password_resets', 'spotify_artists', 'spotify_links', 'user_areas', 'discover_cache', 'user_identities', 'push_devices', 'push_settings'] as $table) {
+        foreach (['password_resets', 'spotify_artists', 'spotify_links', 'user_areas', 'discover_cache', 'user_identities', 'push_devices', 'push_settings', 'web_push', 'email_settings', 'notify_state', 'user_alerts', 'known_shows'] as $table) {
             $run("DELETE FROM $table WHERE user_id = ?", [$userId]);
         }
         $run('DELETE FROM users WHERE id = ?', [$userId]);

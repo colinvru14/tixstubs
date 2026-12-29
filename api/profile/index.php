@@ -1,6 +1,6 @@
 <?php
 /**
- * GET ?username=<a friend's, or yours> → {"person": {username, fname, lname, photo, me, since: friends since, or null},
+ * GET ?username=<a friend's, or yours> → {"person": {username, fname, lname, photo, me, since: friends since, or null, alerts: whether you're told when they rate a show},
  *   "stats": {shows, rated, artists, venues, this_year, average, spread: [ratings of up to 1, 2, 3, 4, 5 stars]},
  *   "top_artists": [{name, image, count, average}], "together": [{id, artist, date, location, cover_img}],
  *   "together_count": n, "posts": [...], "next": "<cursor>" | null}
@@ -70,7 +70,11 @@ $top = array_map(fn ($a) => [
 
 $since = null;
 $together = [];
+$alerts = false; // whether you're told when they rate a show (push/friend/)
 if (!$me) {
+    $stmt = db()->prepare('SELECT 1 FROM friend_alerts WHERE user_id = ? AND friend_id = ?');
+    $stmt->execute([$userId, $theirId]);
+    $alerts = (bool) $stmt->fetchColumn();
     $stmt = db()->prepare(
         "SELECT COALESCE(responded_at, created_at) FROM friendships WHERE status = 'accepted'
           AND ((from_user = ? AND to_user = ?) OR (from_user = ? AND to_user = ?)) ORDER BY id DESC LIMIT 1"
@@ -87,7 +91,7 @@ if (!$me) {
 }
 
 respond([
-    'person' => person($person) + ['me' => $me, 'since' => $since],
+    'person' => person($person) + ['me' => $me, 'since' => $since, 'alerts' => $alerts],
     'stats' => [
         'shows' => (int) $s['shows'],
         'rated' => (int) $s['rated'],

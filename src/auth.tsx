@@ -7,6 +7,7 @@ import { clearBands } from './Dashboard/components/Band/BandPage';
 import { clearFestivalPages } from './Dashboard/components/FestivalPage/FestivalPage';
 import { clearProfiles } from './Dashboard/components/Profile/ProfilePage';
 import { clearDiscover } from './Dashboard/components/Discover/useDiscover';
+import { turnOffBrowserPush } from './Dashboard/components/Notifications/browserPush';
 
 type AuthState =
   | { status: 'loading' }
@@ -40,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
+      await turnOffBrowserPush().catch((error) => console.error(error)); // while we can still say whose it was
       await api.post('logout/');
     } finally {
       clearEventLists(); // the next person to log in here mustn't see these
@@ -83,16 +85,18 @@ export function useSetlistFmImport(): boolean {
  */
 export function RequireAuth({ children, visitors }: { children: ReactNode; visitors?: ReactNode }) {
   const { auth } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   if (auth.status === 'loading') return null;
-  if (auth.status === 'out') return visitors && pathname === '/' ? <>{visitors}</> : <Navigate to="/login" replace />;
+  if (auth.status === 'out') return visitors && pathname === '/' ? <>{visitors}</> : <Navigate to="/login" replace state={pathname === '/go' ? { go: `/go${search}` } : null} />;
   return <>{children}</>;
 }
 
 /** Login and signup: someone already logged in goes straight to the dashboard. */
 export function GuestOnly({ children }: { children: ReactNode }) {
   const { auth } = useAuth();
+  // where a notification or email was taking them before they had to log in
+  const go = (useLocation().state as { go?: string } | null)?.go;
   if (auth.status === 'loading') return null;
-  if (auth.status === 'in') return <Navigate to="/dashboard" replace />;
+  if (auth.status === 'in') return <Navigate to={go ?? '/dashboard'} replace />;
   return <>{children}</>;
 }

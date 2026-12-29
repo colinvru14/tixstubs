@@ -11,6 +11,7 @@ require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/events.php';
 require __DIR__ . '/../lib/stubs.php';
 require __DIR__ . '/../lib/festival-sets.php';
+require __DIR__ . '/../lib/push.php';
 
 $method = method('GET', 'POST');
 $userId = require_user();
@@ -81,7 +82,7 @@ if ($action === 'decline') {
 $concert = invite_concert($invite);
 $festival = $concert ? null : stub_festival($stubId, (int) $invite['from_user']);
 if ($festival) {
-    join_festival($festival, $stubId, $userId, json_body_raw()['sets'] ?? []);
+    join_festival($festival, $stubId, $userId, (int) $invite['from_user'], json_body_raw()['sets'] ?? []);
 }
 if (!$concert) {
     db()->prepare("UPDATE stub_invites SET status = 'cancelled', responded_at = UTC_TIMESTAMP() WHERE id = ?")->execute([$id]);
@@ -106,10 +107,11 @@ if ($copy && (int) $copy['stub_id'] === $stubId) {
 $pdo->prepare("UPDATE stub_invites SET status = 'accepted', responded_at = UTC_TIMESTAMP() WHERE to_user = ? AND stub_id = ? AND status = 'pending'")
     ->execute([$userId, $stubId]);
 $pdo->commit();
+push_joined($stubId, (int) $invite['from_user'], $userId);
 respond(['status' => 1, 'message' => 'Added to your shows', 'concert_id' => $concertId, 'linked' => $copy !== null]);
 
 /** Accepts an invite to a festival: yours if you have it already, or a copy, with the artists you saw too. */
-function join_festival(array $festival, int $stubId, int $userId, mixed $picks): never
+function join_festival(array $festival, int $stubId, int $userId, int $from, mixed $picks): never
 {
     $saw = festival_artists((int) $festival['id'], $userId);
     if ($picks !== 'all') {
@@ -148,5 +150,6 @@ function join_festival(array $festival, int $stubId, int $userId, mixed $picks):
         $pdo->rollBack();
         throw $e;
     }
+    push_joined($stubId, $from, $userId);
     respond(['status' => 1, 'message' => 'Added to your festivals', 'festival_id' => $id, 'linked' => $copy !== null]);
 }
