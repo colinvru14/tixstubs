@@ -573,3 +573,47 @@ SET @step := (SELECT IF(COUNT(*) = 1,
 PREPARE step FROM @step;
 EXECUTE step;
 DEALLOCATE PREPARE step;
+
+-- 2026-12: pages for single shows, with prices (see api/lib/show-pages.php).
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE festival_pages ADD COLUMN kind enum(\'festival\',\'show\') NOT NULL DEFAULT \'festival\' COMMENT \'show: a single concert (api/lib/show-pages.php)\' AFTER id, ADD COLUMN date date DEFAULT NULL COMMENT \'of a show\', ADD COLUMN facts text COMMENT \'JSON: what Ticketmaster says of a show; NULL: only what people added\', ADD COLUMN prices mediumtext COMMENT \'JSON: see show_prices()\', ADD COLUMN prices_until datetime DEFAULT NULL COMMENT \'UTC; when to look them up again\'',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'festival_pages' AND COLUMN_NAME = 'kind');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE concerts ADD COLUMN page_id int DEFAULT NULL COMMENT \'its show page (festival_pages); NULL: not worked out yet, or it was at a festival\', ADD COLUMN chat_seen_id int NOT NULL DEFAULT 0 COMMENT \'the last message read in the chat of its page\', ADD KEY page_id (page_id, date)',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'concerts' AND COLUMN_NAME = 'page_id');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+-- What people paid for a ticket to a show, or saw it for (see api/lib/show-pages.php). Shown without who added it.
+CREATE TABLE IF NOT EXISTS `show_prices` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `page_id` int NOT NULL,
+  `user_id` int NOT NULL,
+  `kind` enum('paid','seen') NOT NULL,
+  `amount` decimal(10,2) NOT NULL COMMENT 'for one ticket',
+  `currency` char(3) NOT NULL,
+  `seller` varchar(20) NOT NULL COMMENT 'see PRICE_SELLERS',
+  `day` date NOT NULL,
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`id`),
+  KEY `page_id` (`page_id`, `day`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Shows someone hasn't added, but tracks the prices of.
+CREATE TABLE IF NOT EXISTS `show_watches` (
+  `user_id` int NOT NULL,
+  `page_id` int NOT NULL,
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`user_id`, `page_id`),
+  KEY `page_id` (`page_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

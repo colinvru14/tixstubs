@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { api, CurrentUser } from './api';
 import { clearEventLists } from './Dashboard/components/EventTile/listCache';
 import { clearFeed } from './Dashboard/components/Feed/useFeed';
@@ -77,11 +77,15 @@ export function useSetlistFmImport(): boolean {
   return useUser().beta?.includes('setlistfm_import') ?? false;
 }
 
-/** Pages for logged-in users: nothing is drawn until the session is known. */
-export function RequireAuth({ children }: { children: ReactNode }) {
+/**
+ * Pages for logged-in users: nothing is drawn until the session is known.
+ * visitors: what someone who isn't logged in sees at "/"; anywhere else they're sent to log in.
+ */
+export function RequireAuth({ children, visitors }: { children: ReactNode; visitors?: ReactNode }) {
   const { auth } = useAuth();
+  const { pathname } = useLocation();
   if (auth.status === 'loading') return null;
-  if (auth.status === 'out') return <Navigate to="/login" replace />;
+  if (auth.status === 'out') return visitors && pathname === '/' ? <>{visitors}</> : <Navigate to="/login" replace />;
   return <>{children}</>;
 }
 

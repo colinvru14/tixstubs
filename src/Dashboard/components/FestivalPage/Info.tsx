@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   IconDefinition, faArrowUpRightFromSquare, faBolt, faCalendarPlus, faCloud, faCloudRain, faCloudSun, faDiamondTurnRight, faLightbulb, faLocationDot, faMusic,
-  faSmog, faSnowflake, faSun, faTicket, faUmbrella,
+  faSmog, faSnowflake, faSun, faTicket, faUmbrella, faUsers,
 } from '@fortawesome/free-solid-svg-icons';
 import { Notice, SheetEmpty } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
@@ -13,15 +13,18 @@ import { fullName } from '../People';
 import { PersonLink } from '../Profile/PersonLink';
 import { SafetyButton } from '../Safety';
 import { Packing } from './Packing';
+import { Prices } from './Prices';
 import { SearchBox } from './SearchBox';
 import { useOpenFestivalPage } from './openFestivalPage';
-import { FestivalPost, PageData, PageFacts, PageInfo, Weather, problem } from './types';
+import { FestivalPost, PageData, PageFacts, PageInfo, PageKind, Weather, problem } from './types';
 
-/** What there is to know: weather, line-up, tips from people going, how to get there, and what to pack. */
+/** What there is to know: prices for a show, weather, line-up, tips from people going, how to get there, and what to pack. */
 export function Info({ data, over }: { data: PageData; over: boolean }) {
   const { festival, mine } = data;
   const [info, setInfo] = useState<PageInfo | null | undefined>(undefined);
   const openPage = useOpenFestivalPage();
+  const openBand = useOpenBand();
+  const show = festival.kind === 'show';
 
   useEffect(() => {
     let cancelled = false;
@@ -35,13 +38,14 @@ export function Info({ data, over }: { data: PageData; over: boolean }) {
   }, [festival.id, festival.start_date, festival.end_date, festival.location]);
 
   return (
-    <div className={`band-layout${over && !data.editions.length ? ' festival-one' : ''}`}>
+    <div className={`band-layout${over && !data.editions.length && !show ? ' festival-one' : ''}`}>
       <div className="festival-main">
-        {!over && <WeatherPanel info={info} place={festival.location} />}
-        <Tips pageId={festival.id} canPost={mine !== null} over={over} />
-        <Lineup festival={festival} announced={info?.tickets?.artists ?? []} />
+        {show && <Prices show={festival} over={over} canAdd={mine !== null || data.watching} />}
+        {!over && <WeatherPanel info={info} festival={festival} />}
+        <Tips pageId={festival.id} kind={festival.kind} canPost={mine !== null} over={over} />
+        {!show && <Lineup festival={festival} announced={info?.tickets?.artists ?? []} />}
       </div>
-      {(!over || data.editions.length > 0) && <aside className="band-side">
+      {(!over || show || data.editions.length > 0) && <aside className="band-side">
         {!over && (
           <section className="band-panel">
             <SheetSection title="Getting there">
@@ -58,7 +62,16 @@ export function Info({ data, over }: { data: PageData; over: boolean }) {
             </SheetSection>
           </section>
         )}
-        {!over && mine !== null && <Packing pageId={festival.id} />}
+        {show && openBand && (
+          <section className="band-panel">
+            <SheetSection title="The band">
+              <div className="festival-links">
+                <button type="button" className="glass" onClick={() => openBand(festival.name)}><FontAwesomeIcon icon={faUsers} /> Ratings and usual setlist</button>
+              </div>
+            </SheetSection>
+          </section>
+        )}
+        {!over && !show && mine !== null && <Packing pageId={festival.id} />}
         {data.editions.length > 0 && openPage && (
           <section className="band-panel">
             <SheetSection title="Other years">
@@ -75,19 +88,19 @@ export function Info({ data, over }: { data: PageData; over: boolean }) {
 
 const utc = (date: string, options: Intl.DateTimeFormatOptions) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' });
 
-/** A calendar file with the festival's days, made here. */
+/** A calendar file with its days, made here. */
 function saveToCalendar(festival: PageFacts) {
   const plain = (s: string) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\r?\n/g, ' ');
   const compact = (date: string, add = 0) => new Date(Date.parse(`${date}T00:00:00Z`) + add * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
   const text = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CrowdNote//Festival//EN', 'BEGIN:VEVENT', `UID:festival-${festival.id}@crowdnote`,
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CrowdNote//Shows//EN', 'BEGIN:VEVENT', `UID:${festival.kind}-${festival.id}@crowdnote`,
     `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART;VALUE=DATE:${compact(festival.start_date)}`, `DTEND;VALUE=DATE:${compact(festival.end_date, 1)}`,
     `SUMMARY:${plain(festival.name)}`, `LOCATION:${plain(festival.location)}`, 'END:VEVENT', 'END:VCALENDAR', '',
   ].join('\r\n');
   const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${festival.name.replace(/[^\p{L}\p{N}]+/gu, '-') || 'festival'}.ics`;
+  link.download = `${festival.name.replace(/[^\p{L}\p{N}]+/gu, '-') || 'show'}.ics`;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
@@ -104,7 +117,8 @@ function sky(code: number): [IconDefinition, string] {
 
 const UNIT = 'crowdnote-temperature';
 
-function WeatherPanel({ info, place }: { info: PageInfo | null | undefined; place: string }) {
+function WeatherPanel({ info, festival }: { info: PageInfo | null | undefined; festival: PageFacts }) {
+  const place = festival.location;
   const [fahrenheit, setFahrenheit] = useState(() => {
     try { return localStorage.getItem(UNIT) === 'F'; } catch { return false; }
   });
@@ -122,7 +136,7 @@ function WeatherPanel({ info, place }: { info: PageInfo | null | undefined; plac
         {weather && <button type="button" className="festival-quiet" onClick={swap} aria-label={`Show in °${fahrenheit ? 'C' : 'F'}`}>°{fahrenheit ? 'F' : 'C'} · switch to °{fahrenheit ? 'C' : 'F'}</button>}
       </div>
       {info === undefined ? <Notice tone="busy">Checking the weather…</Notice> : !weather ? (
-        <p className="festival-muted">{info === null ? 'The weather isn’t available right now.' : place ? `We couldn’t find the weather for ${place}.` : 'Add a city to the festival to see its weather.'}</p>
+        <p className="festival-muted">{info === null ? 'The weather isn’t available right now.' : place ? `We couldn’t find the weather for ${place}.` : `Add a city to the ${festival.kind} to see its weather.`}</p>
       ) : weather.kind === 'forecast' ? (
         <ul className="festival-days">
           {weather.days.map((d) => {
@@ -140,7 +154,7 @@ function WeatherPanel({ info, place }: { info: PageInfo | null | undefined; plac
       ) : (
         <p className="festival-usual">
           <strong>{degrees(weather.high)}</strong> by day, <strong>{degrees(weather.low)}</strong> at night, and rain on about {weather.wet} in 10 days.
-          <small>From the same dates in {weather.years === 1 ? 'the last year on record' : `the last ${weather.years} years`}. The forecast shows here about two weeks before.</small>
+          <small>From the same {festival.start_date === festival.end_date ? 'date' : 'dates'} in {weather.years === 1 ? 'the last year on record' : `the last ${weather.years} years`}. The forecast shows here about two weeks before.</small>
         </p>
       )}
       {weather && <p className="sheet-source"><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com <FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a></p>}
@@ -149,14 +163,20 @@ function WeatherPanel({ info, place }: { info: PageInfo | null | undefined; plac
 }
 
 /** The same ids as TIP_SECTIONS in api/lib/festival-pages.php. */
-const SECTIONS: [string, string][] = [
-  ['travel', 'Getting there'], ['stay', 'Camping and hotels'], ['bring', 'What to bring'], ['food', 'Food and water'],
-  ['site', 'On site: lockers, charging, toilets'], ['access', 'Accessibility and safety'], ['other', 'Everything else'],
-];
+const SECTIONS: Record<PageKind, [string, string][]> = {
+  festival: [
+    ['travel', 'Getting there'], ['stay', 'Camping and hotels'], ['bring', 'What to bring'], ['food', 'Food and water'],
+    ['site', 'On site: lockers, charging, toilets'], ['access', 'Accessibility and safety'], ['other', 'Everything else'],
+  ],
+  show: [
+    ['travel', 'Parking and getting there'], ['entry', 'Doors, bags and lines'], ['seats', 'Seats and sound'], ['food', 'Food and drink'],
+    ['merch', 'Merch'], ['access', 'Accessibility and safety'], ['other', 'Everything else'],
+  ],
+};
 const TIPS_SHOWN = 3; // of each kind, before "Show all"
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-function Tips({ pageId, canPost, over }: { pageId: number; canPost: boolean; over: boolean }) {
+function Tips({ pageId, kind, canPost, over }: { pageId: number; kind: PageKind; canPost: boolean; over: boolean }) {
   const [tips, setTips] = useState<FestivalPost[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -202,20 +222,20 @@ function Tips({ pageId, canPost, over }: { pageId: number; canPost: boolean; ove
 
   const words = plain(search).split(/\s+/).filter(Boolean);
   const found = (tips ?? []).filter((t) => {
-    const text = plain(`${t.body} ${SECTIONS.find(([id]) => id === t.section)?.[1] ?? ''}`);
+    const text = plain(`${t.body} ${SECTIONS[kind].find(([id]) => id === t.section)?.[1] ?? ''}`);
     return words.every((w) => text.includes(w));
   });
 
   return (
     <section className="band-panel festival-tips">
       <div className="festival-panel-head">
-        <h2>Tips from people going</h2>
+        <h2>Tips from people {over && kind === 'show' ? 'who went' : 'going'}</h2>
         {canPost && !writing && <button type="button" className="glass" onClick={() => setWriting(true)}><FontAwesomeIcon icon={faLightbulb} /> Add a tip</button>}
       </div>
       {writing && (
         <form className="festival-form" onSubmit={(e) => { e.preventDefault(); if (section && body.trim() && !busy) post(); }}>
           <div className="festival-choices" role="radiogroup" aria-label="What’s it about?">
-            {SECTIONS.map(([id, label]) => (
+            {SECTIONS[kind].map(([id, label]) => (
               <label key={id} className={section === id ? 'active' : ''}>
                 <input type="radio" name="tip-section" checked={section === id} onChange={() => setSection(id)} /> {label.split(':')[0]}
               </label>
@@ -233,11 +253,11 @@ function Tips({ pageId, canPost, over }: { pageId: number; canPost: boolean; ove
       {tips === null ? (
         failed ? <Notice>Couldn’t load the tips. <button type="button" className="festival-quiet" onClick={load}>Try again</button></Notice> : <Notice tone="busy">One moment…</Notice>
       ) : tips.length === 0 ? (
-        !writing && <SheetEmpty icon={<FontAwesomeIcon icon={faLightbulb} />}>No tips yet. {canPost ? (over ? 'What would have helped you?' : 'Been before? Say what you wish you’d known.') : 'People who’ve added this festival can share them.'}</SheetEmpty>
+        !writing && <SheetEmpty icon={<FontAwesomeIcon icon={faLightbulb} />}>No tips yet. {canPost ? (over ? 'What would have helped you?' : kind === 'show' ? 'Know the venue? Say where to park, or where the cheap beer is.' : 'Been before? Say what you wish you’d known.') : `People who’ve added this ${kind} can share them.`}</SheetEmpty>
       ) : found.length === 0 ? (
         <SheetEmpty icon={<FontAwesomeIcon icon={faLightbulb} />} role="status">No tips mention “{search.trim()}”.</SheetEmpty>
       ) : (
-        SECTIONS.map(([id, label]) => {
+        SECTIONS[kind].map(([id, label]) => {
           const all = found.filter((t) => t.section === id);
           if (!all.length) return null;
           const shown = open.has(id) || words.length > 0 ? all : all.slice(0, TIPS_SHOWN);
@@ -261,7 +281,7 @@ function Tips({ pageId, canPost, over }: { pageId: number; canPost: boolean; ove
           );
         })
       )}
-      {tips !== null && tips.length > 0 && <p className="festival-muted">Tips are written by people here. Check anything important with the festival itself.</p>}
+      {tips !== null && tips.length > 0 && <p className="festival-muted">Tips are written by people here. Check anything important with the {kind === 'show' ? 'venue' : 'festival itself'}.</p>}
     </section>
   );
 }

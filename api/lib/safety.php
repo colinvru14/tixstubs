@@ -88,7 +88,7 @@ function send_report_email(array $report, string $token, int $count): bool
     );
 }
 
-const REPORT_LABELS = ['rating' => 'a rating', 'comment' => 'a comment', 'stub_comment' => 'a comment', 'media' => 'a photo or video', 'festival_post' => 'something on a festival page', 'person' => 'a person'];
+const REPORT_LABELS = ['rating' => 'a rating', 'comment' => 'a comment', 'stub_comment' => 'a comment', 'media' => 'a photo or video', 'festival_post' => 'something on a festival or show page', 'person' => 'a person'];
 
 /** The text of something reported, now: null if it's gone. */
 function reported_text(string $kind, int $id): ?string

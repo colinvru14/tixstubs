@@ -12,6 +12,8 @@
  * Someone's attended shows: "zz fan" has 21 on two pages, "zzempty" none, "zzbroken" fails; nobody else exists.
  * Each has the same five shows (one of them empty), and the first of them for any date.
  *
+ * NeedATicket (needaticket_url = http://this/needaticket) has one show, Zzband Live's in Zzcity on September 9 next year; it can't be asked about "zzdown".
+ *
  * Apple's push service (apns_url = http://this/apns/production, apns_sandbox_url = .../sandbox): takes what's signed with
  * the key, and writes it to the file MOCK_APNS_LOG. A phone of all a's is only known to the sandbox, one of all d's has deleted the app.
  *
@@ -132,9 +134,48 @@ if ($path === '/forecast' || $path === '/archive') {
         'precipitation_probability_max' => $each(40), 'precipitation_sum' => $each(3.1)]]);
     return;
 }
+$sept = (gmdate('Y') + 1) . '-09-';
+$tmShow = fn (string $id, string $name, string $day, string $venue, string $city, string $status = 'onsale') => ['id' => $id, 'name' => $name, 'url' => "https://www.ticketmaster.com/event/$id",
+    'dates' => ['start' => ['localDate' => $sept . $day], 'status' => ['code' => $status]],
+    '_embedded' => ['venues' => [['name' => $venue, 'city' => ['name' => $city]]], 'attractions' => [['name' => 'Zz Opener'], ['name' => 'Zzband Live']]]];
+$tmShows = [
+    'zzshow1' => $tmShow('zzshow1', 'Zzband Live', '09', 'Zz Arena', 'Zzcity'), 'zzpark1' => $tmShow('zzpark1', 'Zzband Live - Parking', '09', 'Zz Arena Lot', 'Zzlot'),
+    'zzshow2' => $tmShow('zzshow2', 'Zzband Live World Tour', '12', 'Zz Dome', 'Zztown'), 'zzoff1' => $tmShow('zzoff1', 'Zzband Live', '15', 'Zz Dome', 'Zztown', 'cancelled'),
+];
+if (preg_match('#^/ticketmaster/events/(\w+)\.json$#', $path, $m)) {
+    isset($tmShows[$m[1]]) ? out(200, $tmShows[$m[1]]) : out(404, ['errors' => []]);
+    return;
+}
+if ($path === '/needaticket/prices.json') {
+    if (stripos($_GET['q'] ?? '', 'zzdown') !== false) {
+        out(503, []);
+        return;
+    }
+    $show = fn (string $slug, string $act, string $city) => ['name' => $act, 'performer' => $act, 'url' => "https://needaticket.net/events/$slug", 'startDate' => $sept . '09T19:30:00', 'venue' => 'Zz Arena', 'city' => $city];
+    out(200, ['events' => ($_GET['from'] ?? '') === $sept . '09' ? [$show('zzband-tribute', 'Zzband Live Tribute', 'Zzcity'), $show('zzband-live-zzcity', 'Zzband Live', 'Zzcity')] : []]);
+    return;
+}
+if ($path === '/needaticket/mcp') {
+    $in = json_decode((string) file_get_contents('php://input'), true);
+    if (($in['method'] ?? '') !== 'tools/call' || ($in['params']['arguments']['event_id'] ?? '') !== 'zzband-live-zzcity') {
+        out(200, ['jsonrpc' => '2.0', 'id' => 1, 'result' => ['isError' => true, 'content' => []]]);
+        return;
+    }
+    $day = fn (int $ago) => gmdate('Y-m-d', time() - $ago * 86400);
+    out(200, ['jsonrpc' => '2.0', 'id' => 1, 'result' => ['structuredContent' => [
+        'event' => ['fromPrice' => 88, 'priceWithFees' => 113.38, 'currency' => 'USD', 'listingsCount' => 1635, 'priceCheckedAt' => gmdate('c')],
+        'history' => [['day' => $day(0), 'price' => 88], ['day' => $day(1), 'price' => 90.5], ['day' => $day(7), 'price' => 101], ['day' => $day(45), 'price' => 60]],
+    ]]]);
+    return;
+}
+
 if ($path === '/ticketmaster/events.json') {
     $at = substr($_GET['startDateTime'] ?? '', 0, 10);
     $on = date('Y-m-d', strtotime("$at +1 day"));
+    if (stripos($_GET['keyword'] ?? '', 'zzband live') !== false) {
+        out(200, ['_embedded' => ['events' => array_values($tmShows)]]);
+        return;
+    }
     $event = fn (string $name, string $date, string $city, array $acts) => ['name' => $name, 'url' => 'https://www.ticketmaster.ca/' . md5($name), 'dates' => ['start' => ['localDate' => $date]],
         '_embedded' => ['venues' => [['city' => ['name' => $city]]], 'attractions' => array_map(fn ($n) => ['name' => $n], $acts)]];
     out(200, ['_embedded' => ['events' => stripos($_GET['keyword'] ?? '', 'zzfest') === false ? [] : [

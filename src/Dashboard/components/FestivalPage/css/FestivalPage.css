@@ -770,3 +770,505 @@
     padding: 12px 14px;
   }
 }
+
+/* what tickets cost (Prices.tsx, PriceChart.tsx) */
+.festival-prices {
+  --series: #728ce9;
+  --series-people: #c9871f;
+}
+
+.festival-stub.on {
+  color: #ffffff;
+}
+
+.festival-stub.on svg {
+  color: #7fe0a8;
+}
+
+.price-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 0;
+  color: #c3cdf7;
+}
+
+.price-now strong {
+  color: #ffffff;
+  font-size: 2rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.price-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 8px 0 0;
+  color: #a0a8ca;
+  font-size: 0.9rem;
+}
+
+.price-facts .down {
+  color: #8be0a8;
+}
+
+.price-facts .up {
+  color: #ffc48a;
+}
+
+.price-buy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 16px 0 20px;
+}
+
+.price-buy small {
+  color: #a0a8ca;
+  font-size: 0.85rem;
+}
+
+.price-buy small a {
+  color: #c3cdf7;
+}
+
+.price-buy .glass,
+.price-elsewhere .glass {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  color: #eef1ff;
+  font-size: 0.92rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.price-buy .glass svg,
+.price-elsewhere svg {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.price-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin-bottom: 6px;
+  color: #c3cdf7;
+  font-size: 0.85rem;
+}
+
+.price-legend button {
+  margin-left: auto;
+}
+
+.price-legend i,
+.price-tip i {
+  display: inline-block;
+  width: 16px;
+  height: 3px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--series);
+  vertical-align: middle;
+}
+
+.price-legend i.dot,
+.price-tip i.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--series-people);
+}
+
+.price-chart {
+  position: relative;
+  margin-bottom: 16px;
+}
+
+.price-chart svg {
+  display: block;
+  max-width: 100%;
+  border-radius: 12px;
+  touch-action: pan-y;
+}
+
+.price-chart svg:focus-visible {
+  outline: 2px solid #a8b8ff;
+}
+
+.price-grid {
+  stroke: rgba(255, 255, 255, 0.08);
+}
+
+.price-axis {
+  fill: #a0a8ca;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-cross {
+  stroke: rgba(255, 255, 255, 0.35);
+}
+
+.price-line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.price-end,
+.price-dot {
+  fill: var(--series);
+  stroke: #1e2142;
+  stroke-width: 2;
+}
+
+.price-dot {
+  fill: var(--series-people);
+}
+
+.price-tip {
+  position: absolute;
+  top: 8px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: min(260px, 60%);
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #14172e;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  color: #c3cdf7;
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+
+.price-tip strong {
+  color: #ffffff;
+}
+
+.price-tip small {
+  color: #a0a8ca;
+}
+
+.price-table {
+  max-height: 260px;
+  margin-bottom: 16px;
+  overflow: auto;
+}
+
+.price-table table {
+  width: 100%;
+  border-collapse: collapse;
+  color: #c3cdf7;
+  font-size: 0.88rem;
+}
+
+.price-table th,
+.price-table td {
+  padding: 7px 8px 7px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  text-align: left;
+}
+
+.price-table th {
+  color: #a0a8ca;
+  font-weight: 600;
+}
+
+.price-added h3 {
+  margin: 4px 0 6px;
+  font-size: 0.95rem;
+}
+
+.price-added li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.price-added li span {
+  flex: 1 1 160px;
+  color: #a0a8ca;
+  font-size: 0.88rem;
+}
+
+.price-elsewhere > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.price-elsewhere {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.price-elsewhere .festival-muted {
+  margin: 0;
+}
+
+/* adding one: a card of its own */
+.price-form {
+  margin: 4px 0 20px;
+  padding: 20px;
+  border-radius: 20px;
+  background: rgba(8, 10, 26, 0.38);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
+.price-form-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.price-form h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.price-kind {
+  display: flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(8, 10, 26, 0.55);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.price-kind label {
+  position: relative;
+  padding: 7px 18px;
+  border-radius: 999px;
+  color: #a0a8ca;
+  font-size: 0.88rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.price-kind .active {
+  background: rgba(114, 140, 233, 0.42);
+  color: #ffffff;
+}
+
+.price-kind input {
+  position: absolute;
+  opacity: 0;
+}
+
+.price-kind label:focus-within {
+  outline: 2px solid #a8b8ff;
+}
+
+.price-amount {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 340px;
+  margin-top: 18px;
+  padding: 6px 8px 6px 20px;
+  border-radius: 18px;
+  background: rgba(8, 10, 26, 0.55);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.price-amount:focus-within {
+  box-shadow: inset 0 0 0 1px rgba(140, 165, 255, 0.6), 0 0 0 4px rgba(114, 140, 233, 0.18);
+}
+
+.price-amount > input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: #ffffff;
+  font: inherit;
+  font-size: 2rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.price-amount > input::placeholder {
+  color: #4d5478;
+}
+
+.price-currency {
+  position: relative;
+  flex: none;
+}
+
+.price-currency select {
+  padding: 11px 36px 11px 16px;
+  border: 0;
+  border-radius: 13px;
+  appearance: none;
+  background: rgba(114, 140, 233, 0.2);
+  color: #eef1ff;
+  color-scheme: dark;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.price-currency select:focus-visible {
+  outline: 2px solid #a8b8ff;
+}
+
+.price-currency svg {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  color: #a9b8f3;
+  font-size: 0.75rem;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.price-hint {
+  margin: 8px 0 0;
+  color: #a0a8ca;
+  font-size: 0.85rem;
+}
+
+.price-form fieldset {
+  min-width: 0;
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.price-form legend {
+  margin-bottom: 9px;
+  padding: 0;
+  color: #dfe5ff;
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.price-form .festival-choices {
+  align-items: center;
+}
+
+.price-form .price-date {
+  position: static; /* .festival-choices hides its other inputs */
+  width: auto;
+  opacity: 1;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.price-form-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.price-form-foot p {
+  flex: 1 1 260px;
+  margin: 0;
+  color: #a0a8ca;
+  font-size: 0.85rem;
+}
+
+.price-form-foot p svg {
+  margin-right: 6px;
+}
+
+.price-form-foot .glass {
+  min-height: 42px;
+  padding: 8px 20px;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+/* under your upcoming shows */
+.tracked-shows {
+  margin-top: 36px;
+}
+
+.tracked-price {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 10px 4px 0;
+  color: #a0a8ca;
+  font-size: 0.9rem;
+}
+
+.tracked-price strong {
+  color: #ffffff;
+}
+
+.tracked-price a {
+  margin-left: auto;
+  color: #a0a8ca;
+}
+
+/* an artist's coming shows, on the band page */
+.coming-shows li + li {
+  margin-top: 8px;
+}
+
+.coming-shows li button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 16px;
+  color: #eef1ff;
+  font: inherit;
+  text-align: left;
+}
+
+.coming-shows li button svg {
+  flex: none;
+  color: #a9b8f3;
+}
+
+.coming-shows li button span {
+  flex: 1;
+  min-width: 0;
+}
+
+.coming-shows li small {
+  display: block;
+  margin-top: 2px;
+  color: #a0a8ca;
+}
+
+.coming-shows-all {
+  display: block;
+  margin: 18px auto 0; /* clear of the last show's shadow */
+  padding: 9px 20px;
+  border-radius: 999px;
+  color: #dfe5ff;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+}

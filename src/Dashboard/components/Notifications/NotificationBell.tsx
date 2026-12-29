@@ -124,6 +124,6 @@ function Sentence({ item }: { item: Notification }) {
     case 'invite': return <>{who} added you to {show}. Accept it to put it with your shows</>;
     case 'joined': return <>{who} accepted your invite to {show}</>;
     case 'festival_reply': return <>{who} replied to your topic {show}</>;
-    case 'like_post': return <>{who} liked your festival post</>;
+    case 'like_post': return <>{who} liked your post</>;
   }
 }

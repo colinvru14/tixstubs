@@ -44,6 +44,8 @@ delete_test_accounts() {
     DELETE FROM email_invites WHERE from_user IN ($test_users) OR to_user IN ($test_users);
     DELETE FROM friendships WHERE from_user IN ($test_users) OR to_user IN ($test_users);
     DELETE FROM festival_posts WHERE user_id IN ($test_users);
+    DELETE FROM show_prices WHERE user_id IN ($test_users);
+    DELETE FROM show_watches WHERE user_id IN ($test_users);
     DELETE FROM concerts WHERE user_id IN ($test_users);
     DELETE FROM festivals WHERE user_id IN ($test_users);
     DELETE FROM spotify_artists WHERE user_id IN ($test_users);
@@ -54,7 +56,8 @@ delete_test_accounts() {
     DELETE FROM band_setlists WHERE artist_key LIKE 'zzband%';
     DELETE FROM users WHERE id IN (SELECT id FROM ($test_users) AS t);
     DELETE r FROM festival_posts r LEFT JOIN festival_posts t ON t.id = r.parent_id WHERE r.parent_id IS NOT NULL AND t.id IS NULL;
-    DELETE p FROM festival_pages p LEFT JOIN festivals f ON f.page_id = p.id LEFT JOIN festival_posts fp ON fp.page_id = p.id WHERE f.id IS NULL AND fp.id IS NULL;
+    DELETE p FROM festival_pages p LEFT JOIN festivals f ON f.page_id = p.id LEFT JOIN concerts c ON c.page_id = p.id LEFT JOIN festival_posts fp ON fp.page_id = p.id LEFT JOIN show_prices sp ON sp.page_id = p.id
+      WHERE f.id IS NULL AND c.id IS NULL AND fp.id IS NULL AND sp.id IS NULL AND (p.facts IS NULL OR p.name_key LIKE 'zzband%');
     DELETE s FROM stubs s LEFT JOIN concerts c ON c.stub_id = s.id LEFT JOIN festivals f ON f.stub_id = s.id WHERE c.id IS NULL AND f.id IS NULL;
     DELETE m FROM stub_comments m LEFT JOIN stubs s ON s.id = m.stub_id WHERE s.id IS NULL;
     DELETE m FROM stub_media m LEFT JOIN stubs s ON s.id = m.stub_id WHERE s.id IS NULL;
@@ -1523,6 +1526,92 @@ req fd DELETE "festival/?id=$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM festiva
 check "festival page: gone with the last" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM festival_pages WHERE id = $PP")"
 req fa DELETE account/ '{"password":"festival-pass"}' >/dev/null
 check "festival posts: go with the account" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM festival_posts WHERE body LIKE 'line %' OR body = 'Earplugs'")"
+# Show pages: the same for one concert, with what tickets cost.
+printf 'needaticket_url=http://127.0.0.1:%s/needaticket\n' "$SPOTIFY_MOCK" >> "$D/test.cnf"
+SPU=(); for j in sa sb sc sd; do
+  N=tester$RANDOM$RANDOM; SPU+=("$N")
+  req $j POST signup/ "{\"username\":\"$N\",\"password\":\"show-pass\",\"fname\":\"Show\",\"lname\":\"$j\",\"email\":\"$j@example.com\"}" >/dev/null
+done
+sadd() { req $1 POST concerts/ "{\"artist\":\"$2\",\"date\":\"$3\",\"location\":\"$4\",\"visibility\":\"${5:-public}\"}" | sed -E 's/.*"id":([0-9]+).*/\1/'; } # jar artist date place → its id
+spage() { req $1 GET "show-pages/?concert=$2" | sed -E 's/.*"id":([0-9]+).*/\1/'; } # jar concert → its page's id
+SA=$(sadd sa "Zzband Live" $FY-09-09 "Zz Arena, Zzcity"); SP=$(spage sa $SA); PR="festival-page/prices/?id=$SP"
+t "show page: yours opens"             '"kind":"show","name":"Zzband Live"' sa GET "festival-page/?id=$SP"
+t "show page: private while only yours" ' 404' sb GET "festival-page/?id=$SP"
+t "show page: nor its prices"          ' 404' sb GET "$PR"
+t "show page: not someone else's concert" ' 404' sb GET "show-pages/?concert=$SA"
+t "show page: needs login"             ' 401' nobody GET "show-pages/"
+SDP=$(sadd sd "Zzband Live" $FY-09-09 "Zzcity" private); check "show page: same one, only the city" "$SP" "$(spage sd $SDP)"
+t "show page: an only-me show doesn't open it" ' 404' sb GET "festival-page/?id=$SP"
+check "show page: nor count for others" '"going":1' "$(req sa GET "festival-page/?id=$SP")"
+SB=$(sadd sb "ZZBAND LIVE" $FY-09-09 "Zz Arena"); check "show page: same one, only the venue" "$SP" "$(spage sb $SB)"
+t "show page: open to everyone now"    '"going":2},"mine":null' sc GET "festival-page/?id=$SP"
+SO=$(sadd sb "Zzband Live" $FY-09-09 "Other Hall, Zzelsewhere"); check "show page: another city's is another" 'yes' "$([ "$(spage sb $SO)" != "$SP" ] && echo yes)"
+t "show page: not in festival search"  '{"festivals":[]}' sa GET "festival-pages/?q=zzband"
+
+# from Ticketmaster
+R=$(req sc GET "show-pages/?artist=Zzband%20Live")
+check "coming shows: two of them"      '2 true' "$(grep -o '"event":' <<< "$R" | wc -l | tr -d ' ') $(sed -E 's/.*"available":([a-z]+).*/\1/' <<< "$R")"
+check "coming shows: no parking or cancelled ones" '"location":"Zz Dome, Zztown"' "$R"
+t "show from Ticketmaster: the same page" "{\"status\":1,\"id\":$SP}" sc POST show-pages/ '{"event":"zzshow1","artist":"Zzband Live"}'
+S2=$(req sc POST show-pages/ '{"event":"zzshow2","artist":"Zzband Live"}' | sed -E 's/.*"id":([0-9]+).*/\1/')
+t "show from Ticketmaster: opens for anyone" "\"location\":\"Zz Dome, Zztown\",\"start_date\":\"$FY-09-12\"" sb GET "festival-page/?id=$S2"
+t "show from Ticketmaster: nobody going" '"going":0' sb GET "festival-page/?id=$S2"
+t "show from Ticketmaster: cancelled"  ' 404' sc POST show-pages/ '{"event":"zzoff1","artist":"Zzband Live"}'
+t "show from Ticketmaster: unknown"    ' 404' sc POST show-pages/ '{"event":"zznone9"}'
+t "show from Ticketmaster: nonsense"   ' 422' sc POST show-pages/ '{"event":"../venues"}'
+S2A=$(sadd sa "Zzband Live" $FY-09-12 "Zztown"); spage sa $S2A >/dev/null
+check "show page: one person going isn't told" '"going":0' "$(req sb GET "festival-page/?id=$S2")"
+
+# prices
+R=$(req sc GET "$PR"); check "prices: with fees, credited" '"name":"StubHub","by":"NeedATicket","price":88,"with_fees":113.38,"currency":"USD"' "$R"
+check "prices: a month of days, oldest first" '3 101' "$(grep -o '"day":' <<< "$R" | wc -l | tr -d ' ') $(sed -E 's/.*"history":\[\{"day":"[0-9-]+","price":([0-9.]+).*/\1/' <<< "$R")"
+check "prices: kept for an hour"       '1' "$(mysql_cli "$DB_NAME" -N -e "SELECT prices_until BETWEEN UTC_TIMESTAMP() + INTERVAL 50 MINUTE AND UTC_TIMESTAMP() + INTERVAL 61 MINUTE FROM festival_pages WHERE id = $SP")"
+t "prices: not listed"                 '"status":"none","sources":[]' sc GET "festival-page/prices/?id=$S2"
+SD2=$(sadd sa "Zzdown" $FY-09-09 "Zzcity"); t "prices: couldn't ask"   '"status":"down","sources":[]' sa GET "festival-page/prices/?id=$(spage sa $SD2)"
+SPAST=$(sadd sa "Zzband Live" 2024-09-09 "Zzcity"); PP2=$(spage sa $SPAST); t "prices: over" '"status":"over"' sa GET "festival-page/prices/?id=$PP2"
+t "prices: not for festivals"          ' 404' fb GET "festival-page/prices/?id=$PB"
+TODAY=$(date -u +%Y-%m-%d); paid() { echo "{\"kind\":\"${3:-paid}\",\"amount\":$1,\"currency\":\"${2:-USD}\",\"seller\":\"${4:-tickpick}\",\"day\":\"${5:-$TODAY}\"}"; }
+t "add a price"                        '"mine":true' sa POST "$PR" "$(paid 95.5)"
+R=$(req sb GET "$PR"); check "added price: for everyone"  '"amount":95.5,"mine":false' "$R"
+check "added price: doesn't say who"   '0' "$(grep -cE "user|${SPU[0]}" <<< "$R" || true)"
+t "add a price: not without the show"  ' 403' sc POST "$PR" "$(paid 80)"
+for c in "$(paid -1)" "$(paid '"9"')" "$(paid 9 XXX)" "$(paid 9 USD stole)" "$(paid 9 USD paid ebay)" "$(paid 9 USD paid venue 2999-01-01)" "$(paid 9 USD paid venue nope)"; do t "add a price: refused $c" ' 422' sa POST "$PR" "$c"; done
+PID=$(req sa GET "$PR" | sed -E 's/.*"added":\[\{"id":([0-9]+).*/\1/')
+t "added price: not someone else's"    ' 404' sb DELETE "$PR&price=$PID"
+
+# tracking
+t "track a show"                       '"watching":true' sc POST "festival-page/watch/?id=$SP"
+req sc POST "festival-page/watch/?id=$SP" >/dev/null
+t "track: listed, with its price"      "\"price\":{\"amount\":113.38,\"fees\":true,\"currency\":\"USD\",\"seller\":\"StubHub\"" sc GET show-pages/
+t "track: only yours"                  '{"shows":[]}' sb GET show-pages/
+t "track: can add a price"             ' 201' sc POST "$PR" "$(paid 80 CAD seen)"
+t "track: can't read the chat"         ' 403' sc GET "festival-page/posts/?id=$SP&kind=chat"
+t "added price: delete yours"          '"added":[{' sa DELETE "$PR&price=$PID"
+t "stop tracking"                      '"watching":false' sc DELETE "festival-page/watch/?id=$SP"
+t "track: gone from the list"          '{"shows":[]}' sc GET show-pages/
+
+# talking, and ratings
+SPP="festival-page/posts/?id=$SP"
+t "show tips: its own subjects"        ' 201' sa POST "$SPP" '{"kind":"tip","section":"seats","body":"Section 104 sounds best"}'
+t "show tips: not a festival's"        ' 422' sa POST "$SPP" '{"kind":"tip","section":"stay","body":"x"}'
+t "show chat: say"                     ' 201' sa POST "$SPP" '{"kind":"chat","body":"Cheap beer by gate 4"}'
+t "show chat: new for others"          '"chat_new":1' sb GET "festival-page/?id=$SP"
+req sb GET "$SPP&kind=chat" >/dev/null; t "show chat: read" '"chat_new":0' sb GET "festival-page/?id=$SP"
+t "show forum: strangers can't write"  'Add this show to join in' sc POST "$SPP" '{"kind":"topic","title":"x"}'
+t "show page: no packing list"         ' 403' sa GET "festival-page/packing/?id=$SP"
+req sa POST "rating/?id=$SPAST" '{"rating":4,"rating_note":"Loud"}' >/dev/null
+t "show page: its ratings"             '"average":4,"count":1' sa GET "festival-page/?id=$PP2"
+
+# leaving
+SC=$(sadd sb "Zzgone" $FY-09-20 "Zzcity"); SCP=$(spage sb $SC)
+req sb DELETE "concert/?id=$SC" >/dev/null; check "show page: gone with the last" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM festival_pages WHERE id = $SCP")"
+req sb POST "concert/?id=$SB" "{\"artist\":\"Zzband Live\",\"date\":\"$FY-09-10\",\"location\":\"Zzcity\"}" >/dev/null
+check "show page: another day is another page" 'yes 1' "$([ "$(spage sb $SB)" != "$SP" ] && echo yes) $(mysql_cli "$DB_NAME" -N -e "SELECT chat_seen_id = 0 FROM concerts WHERE id = $SB")"
+t "show page: left the chat"           ' 403' sb GET "$SPP&kind=chat"
+req sa DELETE "concert/?id=$S2A" >/dev/null; t "show page: Ticketmaster's stays" '"kind":"show"' sb GET "festival-page/?id=$S2"
+req sc POST "festival-page/watch/?id=$SP" >/dev/null; SCID=$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM users WHERE username = '${SPU[2]}'")
+req sc DELETE account/ '{"password":"show-pass"}' >/dev/null
+check "show page: prices and tracking go with the account" '0 0' "$(mysql_cli "$DB_NAME" -N -e "SELECT (SELECT COUNT(*) FROM show_prices WHERE user_id = $SCID), (SELECT COUNT(*) FROM show_watches WHERE user_id = $SCID)" | tr '\t' ' ')"
 cat "$D/before-fp.cnf" > "$D/test.cnf"
 
 X=tester$RANDOM$RANDOM

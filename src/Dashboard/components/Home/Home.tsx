@@ -5,6 +5,7 @@ import './css/Home.css';
 import { EmptyState } from '../../../CrowdNote/Message';
 import { Concert } from '.';
 import { ConcertDetails, EventModal } from '../EventDetails';
+import { TrackedShows } from '../FestivalPage/TrackedShows';
 import { EventTile, TileGrid, TileGridSkeleton, daysFromToday, invalidateList, useEventList } from '../EventTile';
 
 interface Props {
@@ -94,6 +95,7 @@ export function Home({ upcoming, openId = null, onAdd }: Props) {
           </TileGrid>
         )}
       </section>
+      {upcoming && <TrackedShows />}
       {isModalOpen && selected && (
         <EventModal label={selected.artist} onClose={closeModal}>
           <ConcertDetails concert={selected} onChange={updateConcert} onDeleted={() => removeConcert(selected.id)} onLeave={closeModal} />

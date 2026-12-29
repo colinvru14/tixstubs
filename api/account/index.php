@@ -100,12 +100,14 @@ function delete_account(int $userId): void
         $run('DELETE FROM blocks WHERE user_id = ? OR blocked_id = ?', [$userId, $userId]);
         $run('DELETE FROM friend_alerts WHERE user_id = ? OR friend_id = ?', [$userId, $userId]);
         $run('DELETE FROM reports WHERE reporter_id = ? OR owner_id = ?', [$userId, $userId]);
-        $run('DELETE FROM concerts WHERE user_id = ?', [$userId]);
-        $stmt = $pdo->prepare('SELECT page_id FROM festivals WHERE user_id = ? AND page_id IS NOT NULL UNION SELECT page_id FROM festival_posts WHERE user_id = ?');
-        $stmt->execute([$userId, $userId]);
+        $stmt = $pdo->prepare('SELECT page_id FROM festivals WHERE user_id = ? AND page_id IS NOT NULL UNION SELECT page_id FROM concerts WHERE user_id = ? AND page_id IS NOT NULL
+            UNION SELECT page_id FROM festival_posts WHERE user_id = ? UNION SELECT page_id FROM show_prices WHERE user_id = ?');
+        $stmt->execute([$userId, $userId, $userId, $userId]);
         $pages = $stmt->fetchAll(PDO::FETCH_COLUMN);
         drop_festival_posts('user_id = ?', [$userId]);
-        $run('DELETE FROM festivals WHERE user_id = ?', [$userId]);
+        foreach (['concerts', 'festivals', 'show_prices', 'show_watches'] as $table) {
+            $run("DELETE FROM $table WHERE user_id = ?", [$userId]);
+        }
         array_map(fn ($pageId) => tidy_festival_page((int) $pageId), $pages);
         foreach (array_filter($stubs) as $stubId) {
             tidy_stub((int) $stubId);

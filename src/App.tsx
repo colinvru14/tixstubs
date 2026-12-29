@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import './App.css';
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Login } from './Login';
@@ -10,6 +11,10 @@ import { InvitePage } from './Invite';
 import { ForgotPassword, ResetPassword } from './PasswordReset';
 import { ReportReview } from './ReportReview';
 import { AuthProvider, GuestOnly, RequireAuth } from './auth';
+
+// on its own, so people who are logged in never download it
+const Landing = lazy(() => import('./Landing/Landing'));
+const landing = <Suspense fallback={null}><Landing /></Suspense>;
 
 function App() {
   return (
@@ -26,7 +31,8 @@ function App() {
           <Route path="/terms" element={<LegalPage doc="terms" />} />
           <Route path="/privacy" element={<LegalPage doc="privacy" />} />
           <Route path="/spotify/callback" element={<RequireAuth><SpotifyCallback /></RequireAuth>} />
-          <Route path="*" element={<RequireAuth><Dashboard /></RequireAuth>} />
+          <Route path="/welcome" element={landing} />
+          <Route path="*" element={<RequireAuth visitors={landing}><Dashboard /></RequireAuth>} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft, faEnvelopeOpen, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { Footer, NavItem, Navbar } from "../CrowdNote";
 import { AccountPage, AddConcert, AddEventButton, BandPage, BandSearch, Discover, Feed, FestivalPage, Festivals, FriendsPage, Home, OpenBandContext, OpenFestivalPageContext, festivalPath, OpenProfileContext, PostPage, ProfilePage, UnratedNotice, bandPath, profilePath, useFriends, useInvites } from "./components";
+import type { PageKind } from "./components/FestivalPage";
 import type { SpotifyResult } from "./components/Discover";
 import type { NotificationTarget } from "./components/Notifications";
 import { ConcertForm, EventType, FestivalForm } from "./components/AddConcert/components";
@@ -44,9 +45,10 @@ export function Dashboard() {
   const bandName = (location.pathname === "/band" && new URLSearchParams(location.search).get("name")?.trim()) || null;
   // and a person (/u/<username>)
   const profileName = useMatch("/u/:username")?.params.username ?? null;
-  // and a festival everyone shares (/festival/<page id>)
+  // and a festival or show everyone shares (/festival/<page id>, /show/<page id>)
   const festivalMatch = useMatch("/festival/:pageId");
-  const festivalPageId = Number(festivalMatch?.params.pageId) || null;
+  const showMatch = useMatch("/show/:pageId");
+  const festivalPageId = Number((festivalMatch ?? showMatch)?.params.pageId) || null;
   const covered = postId !== null || festivalPageId !== null || bandName !== null || profileName !== null;
   const [finding, setFinding] = useState(false);
   const [currentNav, setCurrentNav] = useState<NavItem>(postId ? "feed" : location.pathname === "/discover" ? "discover" : "home");
@@ -150,13 +152,13 @@ export function Dashboard() {
     open: (username: string) => openProfileRef.current(username),
     known: new Set([user.username, ...(friends?.friends ?? []).map((f) => f.username)]),
   }), [user.username, friends]);
-  const openFestival = (pageId: number, tab?: string, topic?: number | null) => {
+  const openFestival = (pageId: number, tab?: string, topic?: number | null, kind?: PageKind) => {
     setFinding(false);
-    openOver(festivalPath(pageId, tab, topic), {});
+    openOver(festivalPath(pageId, tab, topic, kind), {});
   };
   const openFestivalRef = useRef(openFestival);
   openFestivalRef.current = openFestival;
-  const openFestivalFixed = useCallback((pageId: number) => openFestivalRef.current(pageId), []);
+  const openFestivalFixed = useCallback((pageId: number, kind?: PageKind) => openFestivalRef.current(pageId, undefined, null, kind), []);
   /** From the bell. */
   const openNotification = (target: NotificationTarget) => {
     if ("post" in target) {

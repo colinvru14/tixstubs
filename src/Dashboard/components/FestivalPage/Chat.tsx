@@ -6,7 +6,7 @@ import { api } from '../../../api';
 import { Avatar, fullName } from '../People';
 import { PersonLink } from '../Profile/PersonLink';
 import { SafetyButton } from '../Safety';
-import { FestivalPost, problem } from './types';
+import { FestivalPost, PageKind, problem } from './types';
 
 const EVERY = 4000; // ms between looks for new messages, while you're looking at it
 const NEAR = 80;    // px from the end that still counts as reading the latest
@@ -19,8 +19,9 @@ const sameWriter = (a: FestivalPost, b: FestivalPost) => a.mine === b.mine && a.
 
 interface Props {
   pageId: number;
+  kind: PageKind;
   name: string;
-  /** You've added the festival; the chat is only for people who have. */
+  /** You've added it; the chat is only for people who have. */
   canPost: boolean;
   addButton: ReactNode;
   /** You've seen the latest messages. */
@@ -28,7 +29,7 @@ interface Props {
 }
 
 /** One chat for everyone going. It asks for new messages every few seconds. */
-export function Chat({ pageId, name, canPost, addButton, onRead }: Props) {
+export function Chat({ pageId, kind, name, canPost, addButton, onRead }: Props) {
   const [messages, setMessages] = useState<FestivalPost[] | null>(null);
   const [more, setMore] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -95,7 +96,7 @@ export function Chat({ pageId, name, canPost, addButton, onRead }: Props) {
 
   if (!canPost) {
     return (
-      <EmptyState icon={faComments} title="The chat is for people who’ve added this festival">
+      <EmptyState icon={faComments} title={`The chat is for people who’ve added this ${kind}`}>
         Add it to see what everyone’s saying.
         <div className="empty-actions">{addButton}</div>
       </EmptyState>
@@ -215,7 +216,7 @@ export function Chat({ pageId, name, canPost, addButton, onRead }: Props) {
         />
         <button type="submit" className="glass glass-primary comment-send" disabled={sending || !draft.trim()} aria-label="Send"><FontAwesomeIcon icon={faPaperPlane} /></button>
       </form>
-      <p className="festival-chat-note">Everyone who’s added this festival can read this, and sees your name and photo. Keep phone numbers and addresses out of it.</p>
+      <p className="festival-chat-note">Everyone who’s added this {kind} can read this, and sees your name and photo. Keep phone numbers and addresses out of it.{kind === 'show' && ' If someone needs help, tell the venue’s staff or call emergency services: nobody watches this chat.'}</p>
     </section>
   );
 }

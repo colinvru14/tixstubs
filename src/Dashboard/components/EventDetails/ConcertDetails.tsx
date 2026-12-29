@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCalendarDays, faCampground, faCheck, faChevronRight, faLocationDot, faUsers, faStar } from '@fortawesome/free-solid-svg-icons';
+import { faCalendarDays, faCampground, faCheck, faChevronRight, faComments, faLocationDot, faUsers, faStar } from '@fortawesome/free-solid-svg-icons';
 import { Notice, SheetEmpty } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { Concert } from '../Home';
@@ -16,6 +16,7 @@ import { useEditEvent } from './editEvent';
 import { useOpenEvent } from './openEvent';
 import { SongPicker } from '../Band/SongPicker';
 import { useOpenBand } from '../Band/openBand';
+import { useOpenFestivalPage } from '../FestivalPage/openFestivalPage';
 import './css/EventDetails.css';
 
 const TABS: SheetTab[] = [
@@ -45,11 +46,27 @@ export function ConcertDetails({ concert, onChange, onDeleted, onLeave }: Props)
   const edit = useEditEvent();
   const openBand = useOpenBand();
   const openEvent = useOpenEvent();
+  const openPage = useOpenFestivalPage();
+  const [finding, setFinding] = useState<'idle' | 'busy' | 'failed'>('idle');
   const festivalId = concert.festival_id;
   const { stub, reload: reloadStub, failed: stubFailed } = useStub(`concert/${concert.id}`);
 
   const upcoming = (daysFromToday(concert.date) ?? -1) >= 0;
   const [venue, city] = splitVenue(concert.location);
+
+  const toShowPage = () => {
+    setFinding('busy');
+    api
+      .get<{ id: number }>('show-pages/', { params: { concert: concert.id } })
+      .then(({ data }) => {
+        onLeave?.();
+        openPage?.(data.id, 'show');
+      })
+      .catch((error) => {
+        console.error(error);
+        setFinding('failed');
+      });
+  };
 
   const remove = () => {
     setBusy(true);
@@ -87,6 +104,14 @@ export function ConcertDetails({ concert, onChange, onDeleted, onLeave }: Props)
           <button type="button" className="glass sheet-band-link" onClick={() => openEvent({ kind: 'festival', id: festivalId })}>
             <FontAwesomeIcon icon={faCampground} />
             <span>At {concert.festival}{concert.stage && ` · ${concert.stage}`}</span>
+            <FontAwesomeIcon icon={faChevronRight} />
+          </button>
+        )}
+
+        {openPage && !festivalId && (
+          <button type="button" className="glass sheet-band-link" onClick={toShowPage} disabled={finding === 'busy'}>
+            <FontAwesomeIcon icon={faComments} />
+            <span>{finding === 'busy' ? 'Opening…' : finding === 'failed' ? 'Couldn’t open the show page. Try again' : upcoming ? 'Show page: ticket prices, chat and tips' : 'Show page: forum, chat and ratings'}</span>
             <FontAwesomeIcon icon={faChevronRight} />
           </button>
         )}

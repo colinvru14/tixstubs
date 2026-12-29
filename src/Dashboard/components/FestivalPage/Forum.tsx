@@ -9,11 +9,12 @@ import { Avatar, fullName, timeAgo } from '../People';
 import { PersonLink } from '../Profile/PersonLink';
 import { SafetyButton } from '../Safety';
 import { SearchBox } from './SearchBox';
-import { FestivalPost, problem } from './types';
+import { FestivalPost, PageKind, problem } from './types';
 
 interface Props {
   pageId: number;
-  /** You've added the festival. */
+  kind: PageKind;
+  /** You've added it. */
   canPost: boolean;
   topicId: number | null;
   onOpenTopic: (id: number) => void;
@@ -30,7 +31,7 @@ export function Forum(props: Props) {
   );
 }
 
-function Topics({ pageId, canPost, topicId, onOpenTopic }: Props) {
+function Topics({ pageId, kind, canPost, topicId, onOpenTopic }: Props) {
   const [topics, setTopics] = useState<FestivalPost[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -89,7 +90,7 @@ function Topics({ pageId, canPost, topicId, onOpenTopic }: Props) {
       ) : topics.length === 0 && query ? (
         <EmptyState small icon={faComments} title={`Nothing about “${query}”`} role="status">Try other words{canPost ? ', or start a topic' : ''}.</EmptyState>
       ) : topics.length === 0 ? (
-        !writing && <EmptyState icon={faComments} title="No topics yet">{canPost ? 'Ask the first question, or share your plans.' : 'Add this festival to start the first one.'}</EmptyState>
+        !writing && <EmptyState icon={faComments} title="No topics yet">{canPost ? 'Ask the first question, or share your plans.' : `Add this ${kind} to start the first one.`}</EmptyState>
       ) : (
         <ul className="festival-topics">
           {topics.map((t) => (
@@ -142,7 +143,7 @@ function NewTopic({ pageId, onCancel, onDone }: { pageId: number; onCancel: () =
   );
 }
 
-function Topic({ pageId, canPost, topicId, onCloseTopic }: Props & { topicId: number }) {
+function Topic({ pageId, kind, canPost, topicId, onCloseTopic }: Props & { topicId: number }) {
   const [thread, setThread] = useState<{ topic: FestivalPost; replies: FestivalPost[] } | null>(null);
   const [failed, setFailed] = useState<'gone' | 'error' | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -214,7 +215,7 @@ function Topic({ pageId, canPost, topicId, onCloseTopic }: Props & { topicId: nu
             onPost={(body) => api.post('festival-page/posts/', { kind: 'reply', topic: topicId, body }, { params: { id: pageId } }).then(load)}
             onDelete={(c) => remove(c.id).then(load)}
             placeholder="Reply…"
-            emptyText={canPost ? 'No replies yet. Know the answer?' : 'No replies yet. Add this festival to reply.'}
+            emptyText={canPost ? 'No replies yet. Know the answer?' : `No replies yet. Add this ${kind} to reply.`}
           />
         </>
       )}

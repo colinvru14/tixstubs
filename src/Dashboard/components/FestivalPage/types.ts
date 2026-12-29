@@ -2,21 +2,27 @@ import { Liked } from '../Likes';
 import { FeedPost } from '../Feed/useFeed';
 import { Person } from '../People';
 
+/** A festival, or a single show. Both have the same kind of page. */
+export type PageKind = 'festival' | 'show';
+
 export interface PageFacts {
   id: number;
+  kind: PageKind;
   name: string;
   location: string;
   start_date: string;
   end_date: string;
   cover_img: string;
-  /** How many people have added it. Never who. */
+  /** How many people have added it, never who. 0 if it would only be about one person. */
   going: number;
 }
 
 export interface PageData {
   festival: PageFacts;
-  /** Your own festival's id, if you've added it. */
+  /** Your own festival's (or concert's) id, if you've added it. */
   mine: number | null;
+  /** You're tracking this show's prices. */
+  watching: boolean;
   /** The friends on its stub with you. */
   with: Person[];
   /** Chat messages you haven't read. */
