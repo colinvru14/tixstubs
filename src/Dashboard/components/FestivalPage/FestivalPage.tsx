@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faCalendarDays, faCheck, faCircleExclamation, faLocationDot, faPlus, faRotateRight, faStar, faTicket, faUserGroup } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faCalendarDays, faCheck, faCircleExclamation, faLocationDot, faPlus, faRotateRight, faStar, faTags, faTicket, faUserGroup } from '@fortawesome/free-solid-svg-icons';
 import { EmptyState, Notice, SheetEmpty } from '../../../CrowdNote/Message';
 import { useStickyBubble } from '../../../CrowdNote/useStickyBubble';
 import { api } from '../../../api';
@@ -39,12 +39,13 @@ interface Props {
   onAdded: () => void;
 }
 
-/** A festival, shared by everyone who's added it: what to know before going, a forum, a chat, and what people made of its shows. */
+/** A festival or a single show, shared by everyone who's added it: what to know before going, a forum, a chat, and what people made of its shows. */
 export function FestivalPage({ id, onBack, onOpenPost, onAdded }: Props) {
   const [data, setData] = useState<PageData | null>(kept.get(id) ?? null);
   const [failed, setFailed] = useState<'gone' | 'error' | null>(null);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState('');
+  const [watchBusy, setWatchBusy] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const openEvent = useOpenEvent();
@@ -72,23 +73,31 @@ export function FestivalPage({ id, onBack, onOpenPost, onAdded }: Props) {
     load();
   }, [load]);
 
+  // links that don't know which it is say /festival/
+  const actual = data?.festival.kind;
+  useEffect(() => {
+    if (actual && !location.pathname.startsWith(`/${actual}/`)) navigate(festivalPath(id, tab, topic, actual), { replace: true, state: location.state });
+  }, [actual, id, location.pathname, location.state, navigate, tab, topic]);
+
   const track = useRef<HTMLDivElement>(null);
   const bubble = useRef<HTMLSpanElement>(null);
   useStickyBubble(track, bubble, `${tab} ${data?.chat_new ?? 0} ${Boolean(data)}`);
 
   const chatRead = useCallback(() => setData((d) => (d && d.chat_new ? { ...d, chat_new: 0 } : d)), []);
-  const pick = (to: Tab) => navigate(festivalPath(id, to), { replace: true, state: location.state });
+  const kind = data?.festival.kind ?? (location.pathname.startsWith('/show/') ? 'show' : 'festival');
+  const show = kind === 'show';
+  const pick = (to: Tab) => navigate(festivalPath(id, to, null, kind), { replace: true, state: location.state });
 
   if (failed && !data) {
     return (
       <div className="band-page">
         <BackButton onBack={onBack} />
         {failed === 'gone' ? (
-          <EmptyState icon={faTicket} title="This festival page isn’t open" role="alert">
-            It opens once a few people have added the festival. If you’re going, add it to your festivals first.
+          <EmptyState icon={faTicket} title={`This ${kind} page isn’t open`} role="alert">
+            It opens once a few people have added the {kind}. If you’re going, add it to your {show ? 'shows' : 'festivals'} first.
           </EmptyState>
         ) : (
-          <EmptyState icon={faCircleExclamation} title="Couldn’t load this festival" role="alert">
+          <EmptyState icon={faCircleExclamation} title={`Couldn’t load this ${kind}`} role="alert">
             Check your connection and try again.
             <button className="glass empty-action" onClick={load}><FontAwesomeIcon icon={faRotateRight} /> Try again</button>
           </EmptyState>
@@ -105,15 +114,32 @@ export function FestivalPage({ id, onBack, onOpenPost, onAdded }: Props) {
     if (!festival || adding) return;
     setAdding(true);
     setAddError('');
-    api
-      .post('festivals/', { festival: festival.name, start_date: festival.start_date, end_date: festival.end_date, location: festival.location, cover_img: festival.cover_img })
+    const { name, start_date, end_date, location, cover_img } = festival;
+    (show
+      ? api.post('concerts/', { artist: name, shared_with: '', date: start_date, location, cover_img })
+      : api.post('festivals/', { festival: name, start_date, end_date, location, cover_img }))
       .then(() => {
-        invalidateList('festivals/');
+        invalidateList(show ? 'concerts/' : 'festivals/');
         onAdded();
         return load();
       })
       .catch((error) => setAddError(problem(error, 'Couldn’t add it. Please try again.')))
       .finally(() => setAdding(false));
+  };
+  const watch = () => {
+    if (!data || watchBusy) return;
+    setWatchBusy(true);
+    setAddError('');
+    const options = { params: { id } };
+    (data.watching ? api.delete<{ watching: boolean }>('festival-page/watch/', options) : api.post<{ watching: boolean }>('festival-page/watch/', {}, options))
+      .then(({ data: now }) => setData((d) => {
+        if (!d) return d;
+        const next = { ...d, watching: now.watching };
+        kept.set(id, next);
+        return next;
+      }))
+      .catch((error) => setAddError(problem(error, 'Couldn’t save that. Please try again.')))
+      .finally(() => setWatchBusy(false));
   };
   const addButton = (
     <button type="button" className="glass glass-primary festival-add" onClick={add} disabled={adding}>
@@ -134,7 +160,7 @@ export function FestivalPage({ id, onBack, onOpenPost, onAdded }: Props) {
             <ul className="festival-facts">
               <li><FontAwesomeIcon icon={faCalendarDays} /> {dateRange(festival.start_date, festival.end_date)}</li>
               {festival.location && <li><FontAwesomeIcon icon={faLocationDot} /> {festival.location}</li>}
-              <li><FontAwesomeIcon icon={faUserGroup} /> {festival.going} {festival.going === 1 ? 'person' : 'people'} {over ? 'went' : 'going'}</li>
+              {festival.going > 0 && <li><FontAwesomeIcon icon={faUserGroup} /> {festival.going} {festival.going === 1 ? 'person' : 'people'} {over ? 'went' : 'going'}</li>}
             </ul>
           )}
         </div>
@@ -147,18 +173,23 @@ export function FestivalPage({ id, onBack, onOpenPost, onAdded }: Props) {
               <>
                 {data.with.length > 0 && <AvatarStack people={data.with} />}
                 <span><FontAwesomeIcon icon={faCheck} /> {over ? 'You were there' : 'You’re going'}{data.with.length > 0 && ` with ${namesList(data.with)}`}</span>
-                {openEvent && <button type="button" className="glass festival-stub" onClick={() => openEvent({ kind: 'festival', id: mine })}><FontAwesomeIcon icon={faTicket} /> Your stub</button>}
+                {openEvent && <button type="button" className="glass festival-stub" onClick={() => openEvent(show ? { kind: 'concert', id: mine, date: festival.start_date } : { kind: 'festival', id: mine })}><FontAwesomeIcon icon={faTicket} /> Your stub</button>}
               </>
             ) : (
               <>
-                <span>{over ? 'Were you there?' : 'Going?'} Add it to join the forum and chat{over ? '' : ', and get a packing list'}.</span>
+                <span>{over ? 'Were you there?' : 'Going?'} Add it to join the forum and chat{over || show ? '' : ', and get a packing list'}.</span>
+                {show && !over && (
+                  <button type="button" className={`glass festival-stub${data.watching ? ' on' : ''}`} onClick={watch} disabled={watchBusy} aria-pressed={data.watching}>
+                    <FontAwesomeIcon icon={data.watching ? faCheck : faTags} /> {data.watching ? 'Tracking prices' : 'Track prices'}
+                  </button>
+                )}
                 {addButton}
               </>
             )}
           </div>
           {addError && <Notice>{addError}</Notice>}
 
-          <nav className="festival-tabs" aria-label="Festival page">
+          <nav className="festival-tabs" aria-label={show ? 'Show page' : 'Festival page'}>
             <div className="sheet-tabs-track glass-track" ref={track}>
               <span className="tab-bubble" ref={bubble} aria-hidden="true" />
               {TABS.map((t) => (
@@ -174,13 +205,14 @@ export function FestivalPage({ id, onBack, onOpenPost, onAdded }: Props) {
           {tab === 'forum' && (
             <Forum
               pageId={id}
+              kind={kind}
               canPost={mine !== null}
               topicId={topic}
-              onOpenTopic={(t) => navigate(festivalPath(id, 'forum', t), topic ? { replace: true, state: location.state } : { state: { from: 'festival' } })}
-              onCloseTopic={() => ((location.state as { from?: string } | null)?.from === 'festival' ? navigate(-1) : navigate(festivalPath(id, 'forum'), { replace: true, state: location.state }))}
+              onOpenTopic={(t) => navigate(festivalPath(id, 'forum', t, kind), topic ? { replace: true, state: location.state } : { state: { from: 'festival' } })}
+              onCloseTopic={() => ((location.state as { from?: string } | null)?.from === 'festival' ? navigate(-1) : navigate(festivalPath(id, 'forum', null, kind), { replace: true, state: location.state }))}
             />
           )}
-          {tab === 'chat' && <Chat pageId={id} name={festival.name} canPost={mine !== null} addButton={addButton} onRead={chatRead} />}
+          {tab === 'chat' && <Chat pageId={id} kind={kind} name={festival.name} canPost={mine !== null} addButton={addButton} onRead={chatRead} />}
           {tab === 'ratings' && <Ratings data={data} onOpenPost={onOpenPost} />}
         </>
       )}
@@ -217,11 +249,11 @@ function Ratings({ data, onOpenPost }: { data: PageData; onOpenPost: Props['onOp
         <p className="band-average">
           <span className="band-average-number">{data.average.toFixed(1)}</span>
           <Stars value={data.average} className="band-average-stars" />
-          <span className="band-average-count">across {data.count} rated {data.count === 1 ? 'show' : 'shows'}</span>
+          <span className="band-average-count">{data.festival.kind === 'show' ? 'from' : 'across'} {data.count} {data.festival.kind === 'show' ? '' : 'rated '}{data.festival.kind === 'show' ? (data.count === 1 ? 'rating' : 'ratings') : (data.count === 1 ? 'show' : 'shows')}</span>
         </p>
       )}
       {posts.length === 0 ? (
-        <SheetEmpty icon={<FontAwesomeIcon icon={faStar} />}>Nobody has rated a show from this festival yet. Pick the artists you saw on your stub, then rate them.</SheetEmpty>
+        <SheetEmpty icon={<FontAwesomeIcon icon={faStar} />}>{data.festival.kind === 'show' ? 'Nobody has rated this show yet. Were you there? Rate it on your stub.' : 'Nobody has rated a show from this festival yet. Pick the artists you saw on your stub, then rate them.'}</SheetEmpty>
       ) : (
         <ol className="feed-list festival-rating-list">
           {posts.map((post) => <li key={post.id}><PostCard post={post} onOpen={(compose) => onOpenPost(post.id, compose)} /></li>)}

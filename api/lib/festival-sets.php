@@ -171,7 +171,7 @@ function add_festival_sets(int $festivalId, int $userId, array $sets): void
 {
     fill_band_keys();
     $have = db()->prepare('SELECT id, festival_id FROM concerts WHERE user_id = ? AND artist_key = ? AND date = ? ORDER BY (festival_id <=> ?) DESC, id LIMIT 1');
-    $link = db()->prepare('UPDATE concerts SET festival_id = ?, stage = ? WHERE id = ?');
+    $link = db()->prepare('UPDATE concerts SET festival_id = ?, stage = ?, page_id = NULL, chat_seen_id = 0 WHERE id = ?');
     $make = db()->prepare('INSERT INTO concerts (artist, artist_key, date, location, cover_img, festival_id, stage, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
     foreach ($sets as $v) {
         $key = band_key($v['artist']);

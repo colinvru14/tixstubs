@@ -5,14 +5,18 @@
  *
  * Upcoming festivals are private, so a page says how many people are going but never who. It can't be found by
  * anyone else until people who don't share a stub have added it, or someone has written on it (page_is_open).
+ * Single shows have the same kind of page (kind 'show', lib/show-pages.php); this file serves both.
  * Anyone who can open it can read the forum and tips. Writing, and the chat, are for people who have added it.
  */
 require_once __DIR__ . '/feed.php';
 require_once __DIR__ . '/festival-sets.php';
 require_once __DIR__ . '/limits.php';
 
-/** The same ids as TIP_SECTIONS in src/Dashboard/components/FestivalPage/types.ts. */
-const TIP_SECTIONS = ['travel', 'stay', 'bring', 'food', 'site', 'access', 'other'];
+/** The same ids as SECTIONS in src/Dashboard/components/FestivalPage/Info.tsx. */
+const TIP_SECTIONS = [
+    'festival' => ['travel', 'stay', 'bring', 'food', 'site', 'access', 'other'],
+    'show' => ['travel', 'entry', 'seats', 'food', 'merch', 'access', 'other'],
+];
 const TOPICS_PAGE = 20;
 const CHAT_PAGE = 50;
 const TIPS_SHOWN = 200;
@@ -59,7 +63,7 @@ function fill_festival_pages(): void
     try {
         // the same name and year, and the same city (or one isn't known), or on the same days
         $find = db()->prepare(
-            "SELECT p.id, p.place_key FROM festival_pages p WHERE p.name_key = ? AND p.year = ?
+            "SELECT p.id, p.place_key FROM festival_pages p WHERE p.kind = 'festival' AND p.name_key = ? AND p.year = ?
                 AND (p.place_key = ? OR p.place_key = '' OR ? = '' OR EXISTS (SELECT 1 FROM festivals f WHERE f.page_id = p.id AND f.start_date <= ? AND f.end_date >= ?))
               ORDER BY p.place_key = ? DESC, p.id LIMIT 1"
         );
@@ -100,8 +104,10 @@ function tidy_festival_page(int $pageId): void
 {
     db()->prepare(
         'DELETE FROM festival_pages WHERE id = ? AND NOT EXISTS (SELECT 1 FROM festivals WHERE page_id = festival_pages.id)
-            AND NOT EXISTS (SELECT 1 FROM festival_posts WHERE page_id = festival_pages.id)'
+            AND NOT EXISTS (SELECT 1 FROM concerts WHERE page_id = festival_pages.id) AND NOT EXISTS (SELECT 1 FROM show_prices WHERE page_id = festival_pages.id)
+            AND NOT EXISTS (SELECT 1 FROM festival_posts WHERE page_id = festival_pages.id) AND facts IS NULL'
     )->execute([$pageId]);
+    db()->prepare('DELETE FROM show_watches WHERE page_id = ? AND NOT EXISTS (SELECT 1 FROM festival_pages WHERE id = show_watches.page_id)')->execute([$pageId]);
 }
 
 /** Deletes posts, with the replies to them and everything's likes. $which is SQL about festival_posts. */
@@ -117,9 +123,10 @@ function drop_festival_posts(string $which, array $params): void
 }
 
 /**
- * What pages say, from the festivals people added, keyed by page id. Someone who added it twice counts
- * once, as they last put it. Each fact is the one most people gave, or the earliest of those. → {id, name, location, start_date, end_date, cover_img, going: how many people,
- *   mine: your festival's id or null, stub_id: of yours, chat_seen_id, open: see page_is_open}
+ * What pages say, from the festivals (or the show's concerts) people added, keyed by page id. Someone who added it twice counts
+ * once, as they last put it. Each fact is the one most people gave, or the earliest of those; what
+ * Ticketmaster said of a show (facts) goes first. → {id, kind, name, location, start_date, end_date, cover_img, going: how many people,
+ *   mine: your festival's (or concert's) id or null, watching: whether you track its prices, stub_id: of yours, chat_seen_id, open: see page_is_open}
  */
 function festival_page_facts(array $pageIds, int $userId): array
 {
@@ -131,9 +138,22 @@ function festival_page_facts(array $pageIds, int $userId): array
     foreach (db()->query("SELECT id, page_id, user_id, festival, location, start_date, end_date, cover_img, stub_id, chat_seen_id FROM festivals WHERE page_id IN ($ids) ORDER BY id")->fetchAll() as $r) {
         $rows[(int) $r['page_id']][] = $r;
     }
+    // someone's "only me" show is only counted for them
+    foreach (db()->query("SELECT id, page_id, user_id, artist AS festival, location, date AS start_date, date AS end_date, cover_img, stub_id, chat_seen_id
+          FROM concerts WHERE page_id IN ($ids) AND (visibility <> 'private' OR user_id = $userId) ORDER BY id")->fetchAll() as $r) {
+        $rows[(int) $r['page_id']][] = $r;
+    }
+    $watched = array_map('intval', db()->query("SELECT page_id FROM show_watches WHERE user_id = $userId AND page_id IN ($ids)")->fetchAll(PDO::FETCH_COLUMN));
+    $pages = db()->query("SELECT id, kind, facts FROM festival_pages WHERE id IN ($ids)")->fetchAll();
     $written = db()->query("SELECT DISTINCT page_id FROM festival_posts WHERE page_id IN ($ids) AND kind IN ('topic', 'tip') AND held = 0")->fetchAll(PDO::FETCH_COLUMN);
     $out = [];
-    foreach ($rows as $pageId => $festivals) {
+    foreach ($pages as ['id' => $pageId, 'kind' => $kind, 'facts' => $facts]) {
+        $pageId = (int) $pageId;
+        $facts = json_decode((string) $facts, true);
+        $festivals = $rows[$pageId] ?? [];
+        if (!$festivals && !$facts) {
+            continue;
+        }
         $most = function (array $values): string {
             $values = array_filter($values, fn ($v) => $v !== '');
             $counts = array_count_values($values);
@@ -149,21 +169,24 @@ function festival_page_facts(array $pageIds, int $userId): array
             $groups[$f['user_id']] = $f['stub_id'] ? "stub {$f['stub_id']}" : ($groups[$f['user_id']] ?? "user {$f['user_id']}");
         }
         $festivals = array_values(array_column($festivals, null, 'user_id'));
-        [$start, $end] = explode('|', $most(array_map(fn ($f) => "{$f['start_date']}|{$f['end_date']}", $festivals)));
+        [$start, $end] = $facts ? [$facts['date'], $facts['date']] : explode('|', $most(array_map(fn ($f) => "{$f['start_date']}|{$f['end_date']}", $festivals)));
         // a photo someone picked isn't shown to people they don't know, unless it's one of Ticketmaster's
         $covers = array_filter(array_column($festivals, 'cover_img'), fn ($c) => (bool) preg_match('#^https://[a-z0-9-]+\.ticketm\.net/#', $c));
         $out[$pageId] = [
             'id' => $pageId,
-            'name' => $most(array_column($festivals, 'festival')),
-            'location' => $most(array_column($festivals, 'location')),
+            'kind' => $kind,
+            'name' => $facts['name'] ?? $most(array_column($festivals, 'festival')),
+            'location' => ($facts['location'] ?? '') ?: $most(array_column($festivals, 'location')),
             'start_date' => $start,
             'end_date' => $end,
-            'cover_img' => ($mine['cover_img'] ?? '') ?: $most($covers),
-            'going' => count($groups),
+            'cover_img' => ($mine['cover_img'] ?? '') ?: (($facts['cover_img'] ?? '') ?: $most($covers)),
+            // one person's plans aren't told, even without a name
+            'going' => $mine || count(array_unique($groups)) > 1 ? count($groups) : 0,
             'mine' => $mine ? (int) $mine['id'] : null,
             'stub_id' => $mine && $mine['stub_id'] ? (int) $mine['stub_id'] : null,
             'chat_seen_id' => (int) ($mine['chat_seen_id'] ?? 0),
-            'open' => $mine || count(array_unique($groups)) > 1 || in_array($pageId, array_map('intval', $written), true),
+            'watching' => in_array($pageId, $watched, true),
+            'open' => $mine || $facts || count(array_unique($groups)) > 1 || in_array($pageId, array_map('intval', $written), true),
         ];
     }
     return $out;
@@ -182,8 +205,13 @@ function open_festival_page(int $pageId, int $userId): ?array
 function festival_page_or_404(int $userId): array
 {
     fill_festival_pages();
+    $stmt = db()->prepare("SELECT name_key, date FROM festival_pages WHERE id = ? AND kind = 'show'");
+    $stmt->execute([query_id()]);
+    if ($show = $stmt->fetch()) {
+        fill_show_pages($show['name_key'], $show['date']); // whoever added it since
+    }
     $page = open_festival_page(query_id(), $userId);
-    return $page ?? respond(['status' => 0, 'message' => 'That festival isn’t here any more.'], 404);
+    return $page ?? respond(['status' => 0, 'message' => 'That page isn’t here any more.'], 404);
 }
 
 /** The same festival in other years, the latest first: [{id, name, year}]. */
@@ -191,7 +219,7 @@ function other_editions(array $page, int $userId): array
 {
     $stmt = db()->prepare(
         'SELECT o.id FROM festival_pages o JOIN festival_pages p ON p.name_key = o.name_key AND o.id <> p.id
-          WHERE p.id = ? AND (o.place_key = p.place_key OR o.place_key = \'\' OR p.place_key = \'\') ORDER BY o.year DESC, o.id LIMIT 20'
+          WHERE p.id = ? AND p.kind = \'festival\' AND o.kind = \'festival\' AND (o.place_key = p.place_key OR o.place_key = \'\' OR p.place_key = \'\') ORDER BY o.year DESC, o.id LIMIT 20'
     );
     $stmt->execute([$page['id']]);
     $facts = array_filter(festival_page_facts($stmt->fetchAll(PDO::FETCH_COLUMN), $userId), fn ($p) => $p['open']);
@@ -219,7 +247,7 @@ function search_festival_pages(string $q, int $userId): array
     $found = [];
     foreach ($ids as $id) {
         if (($facts[$id]['open'] ?? false) && count($found) < 5) {
-            $found[] = array_diff_key($facts[$id], ['stub_id' => 0, 'chat_seen_id' => 0, 'open' => 0]);
+            $found[] = array_diff_key($facts[$id], ['kind' => 0, 'stub_id' => 0, 'chat_seen_id' => 0, 'watching' => 0, 'open' => 0]);
         }
     }
     return $found;
@@ -372,6 +400,13 @@ function festival_weather(string $location, string $start, string $end): ?array
     ];
 }
 
+/** Marks the chat read up to a message. */
+function chat_read(array $page, int $userId, int $messageId): void
+{
+    $table = $page['kind'] === 'show' ? 'concerts' : 'festivals';
+    db()->prepare("UPDATE $table SET chat_seen_id = ? WHERE page_id = ? AND user_id = ? AND chat_seen_id < ?")->execute([$messageId, $page['id'], $userId, $messageId]);
+}
+
 /** Its own page on Ticketmaster, if it's on sale there: {url, artists: who's playing, as far as Ticketmaster knows}, or null. */
 function festival_tickets(array $page): ?array
 {
@@ -379,7 +414,7 @@ function festival_tickets(array $page): ?array
     if (!$key || $page['end_date'] < gmdate('Y-m-d')) {
         return null;
     }
-    $want = festival_name_key($page['name']);
+    $want = $page['kind'] === 'show' ? band_key($page['name']) : festival_name_key($page['name']);
     $name = trim(preg_replace('/\b(19|20)\d\d\b/', '', $page['name'])) ?: $page['name'];
     $events = fetch_json(config('crowdnote', 'ticketmaster_url', 'https://app.ticketmaster.com/discovery/v2') . '/events.json?' . http_build_query([
         'apikey' => $key, 'keyword' => $name, 'classificationName' => 'music', 'size' => 50, 'sort' => 'date,asc',
@@ -427,3 +462,5 @@ function festival_info(array $page): array
         ->execute([json_encode($info), $key, gmdate('Y-m-d H:i:s', time() + $hours * 3600), $page['id']]);
     return $info;
 }
+
+require_once __DIR__ . '/show-pages.php';

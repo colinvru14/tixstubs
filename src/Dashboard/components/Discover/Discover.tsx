@@ -8,6 +8,7 @@ import { EmptyState, Notice, SheetEmpty } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { NavItem } from '../../../CrowdNote';
 import { EventTile, invalidateList } from '../EventTile';
+import { useOpenShow } from '../FestivalPage/useOpenShow';
 import { timeAgo } from '../People';
 import { AreaPicker } from './AreaPicker';
 import { SpotifyCard, connectSpotify } from './SpotifyCard';
@@ -251,6 +252,7 @@ function showTime(time: string) {
 /** A suggested show: the ticket, why it's here, and ways to act on it. */
 function ShowCard({ show, setPage }: { show: DiscoverShow; setPage: SectionProps['setPage'] }) {
   const [state, setState] = useState<'idle' | 'adding' | 'added' | 'failed'>('idle');
+  const page = useOpenShow();
   const location = [show.venue, show.city.split(',')[0]].filter(Boolean).join(', ');
 
   const going = () => {
@@ -301,6 +303,9 @@ function ShowCard({ show, setPage }: { show: DiscoverShow; setPage: SectionProps
               </button>
             </>
           )}
+          <button type="button" className="glass" onClick={() => page.open(show.id, show.artist)} disabled={page.busy !== null} title={page.error || 'Ticket prices, tips and a chat for this show'}>
+            {page.busy ? 'Opening…' : page.error ? 'Try again' : 'Prices'}
+          </button>
           <button type="button" className="discover-hide" onClick={hide} aria-label={`Hide ${show.artist}`} title="Hide">
             <FontAwesomeIcon icon={faXmark} />
           </button>

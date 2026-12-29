@@ -36,11 +36,14 @@ CREATE TABLE IF NOT EXISTS `concerts` (
   `user_id` int NOT NULL,
   `visibility` enum('public','friends','private') NOT NULL DEFAULT 'public' COMMENT 'who may see it: private is only its owner',
   `held` tinyint NOT NULL DEFAULT 0 COMMENT '1: reported, so only its owner sees it',
+  `page_id` int DEFAULT NULL COMMENT 'its show page (festival_pages); NULL: not worked out yet, or it was at a festival',
+  `chat_seen_id` int NOT NULL DEFAULT 0 COMMENT 'the last message read in the chat of its page',
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
   KEY `stub_id` (`stub_id`),
   KEY `artist_key` (`artist_key`),
-  KEY `festival_id` (`festival_id`)
+  KEY `festival_id` (`festival_id`),
+  KEY `page_id` (`page_id`, `date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- A concert shared by friends who went together. The people on it are the concert rows pointing here
@@ -357,6 +360,7 @@ CREATE TABLE IF NOT EXISTS `friend_alerts` (
 -- same festival in the same year share one of these.
 CREATE TABLE IF NOT EXISTS `festival_pages` (
   `id` int NOT NULL AUTO_INCREMENT,
+  `kind` enum('festival','show') NOT NULL DEFAULT 'festival' COMMENT 'show: a single concert (api/lib/show-pages.php)',
   `name_key` varchar(200) NOT NULL COMMENT 'see festival_name_key()',
   `year` smallint NOT NULL COMMENT 'it starts in',
   `place_key` varchar(200) NOT NULL COMMENT 'its city; empty until someone gives one',
@@ -364,6 +368,10 @@ CREATE TABLE IF NOT EXISTS `festival_pages` (
   `info_key` char(64) NOT NULL DEFAULT '' COMMENT 'the place and dates the info is for',
   `info` mediumtext COMMENT 'JSON: see festival_info()',
   `info_until` datetime DEFAULT NULL COMMENT 'UTC; when to look it up again',
+  `date` date DEFAULT NULL COMMENT 'of a show',
+  `facts` text COMMENT 'JSON: what Ticketmaster says of a show; NULL: only what people added',
+  `prices` mediumtext COMMENT 'JSON: see show_prices()',
+  `prices_until` datetime DEFAULT NULL COMMENT 'UTC; when to look them up again',
   PRIMARY KEY (`id`),
   KEY `name_key` (`name_key`, `year`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -384,4 +392,29 @@ CREATE TABLE IF NOT EXISTS `festival_posts` (
   KEY `page` (`page_id`, `kind`, `id`),
   KEY `parent_id` (`parent_id`),
   KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- What people paid for a ticket to a show, or saw it for (see api/lib/show-pages.php). Shown without who added it.
+CREATE TABLE IF NOT EXISTS `show_prices` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `page_id` int NOT NULL,
+  `user_id` int NOT NULL,
+  `kind` enum('paid','seen') NOT NULL,
+  `amount` decimal(10,2) NOT NULL COMMENT 'for one ticket',
+  `currency` char(3) NOT NULL,
+  `seller` varchar(20) NOT NULL COMMENT 'see PRICE_SELLERS',
+  `day` date NOT NULL,
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`id`),
+  KEY `page_id` (`page_id`, `day`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Shows someone hasn't added, but tracks the prices of.
+CREATE TABLE IF NOT EXISTS `show_watches` (
+  `user_id` int NOT NULL,
+  `page_id` int NOT NULL,
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`user_id`, `page_id`),
+  KEY `page_id` (`page_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

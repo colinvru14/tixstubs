@@ -11,6 +11,7 @@ import { Avatar, fullName } from '../People';
 import { PersonLink } from '../Profile/PersonLink';
 import { Stars } from '../StarRating';
 import { useBandSetlist } from './bandSetlist';
+import { ComingShows } from './ComingShows';
 import './css/BandPage.css';
 
 interface Band {
@@ -172,6 +173,7 @@ export function BandPage({ name, onBack, onOpenPost }: Props) {
           </section>
 
           <aside className="band-side">
+            <ComingShows artist={title} />
             {band && band.count > 1 && (
               <section className="band-panel" aria-label="How the ratings are spread">
                 <ul className="band-spread">

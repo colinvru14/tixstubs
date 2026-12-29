@@ -113,8 +113,11 @@ export const PRIVACY: LegalDoc = {
           <p><strong>Festival pages.</strong> Everyone who adds the same festival shares a page for it. It opens to everyone who is logged in once people who
             aren't on the same festival stub have added it, or someone has written in its forum or tips. It shows the festival's name, dates and place as people entered
             them, and how many people added it, but never who. Your packing list is only for you.</p>
-          <p><strong>What you write on a festival page</strong> shows your name and profile photo, so people can tell you're going. Everyone who is logged in can
-            read the forum and tips, and everyone who has added the festival can read the chat, including anyone who adds it later. You can delete what you wrote; deleting
+          <p><strong>Show pages.</strong> A single show has the same kind of page, shared by everyone who adds it, and it opens to everyone the same way, or
+            when someone opens it from Ticketmaster's listings. It never counts a show you've set to only you, except for you. Shows whose prices you track are only listed for you.
+            If you add what you paid for a ticket, or saw it for, everyone who can open the page sees the price, the day and where it was from, but not that it was you. You can delete it any time.</p>
+          <p><strong>What you write on a festival or show page</strong> shows your name and profile photo, so people can tell you're going. Everyone who is logged in can
+            read the forum and tips, and everyone who has added the festival or show can read the chat, including anyone who adds it later. You can delete what you wrote; deleting
             a topic deletes its replies.</p>
           <p><strong>Shows you rate</strong> are visible to everyone who is logged in to CrowdNote, in the Feed and on the band's page:
             the show, its date and venue, your rating, note and favourite song, with your name and profile photo. Anyone
@@ -136,12 +139,12 @@ export const PRIVACY: LegalDoc = {
           <p><strong>On a shared show</strong>, everyone on that show sees who else is on it, each person's rating and rating
             note for it, the comments, and the photos and videos. Comments, photos and videos you add there are
             visible to everyone on the show, including anyone who joins later.</p>
-          <p><strong>If you like a rating, a comment or something on a festival page</strong>, everyone who can see it sees how many people like it. Only your
+          <p><strong>If you like a rating, a comment or something on a festival or show page</strong>, everyone who can see it sees how many people like it. Only your
             friends see that you're one of them.</p>
-          <p><strong>The bell</strong> lists what people did that's about you: likes, comments, replies on festival pages, photos on shows you share,
+          <p><strong>The bell</strong> lists what people did that's about you: likes, comments, replies on festival and show pages, photos on shows you share,
             friend requests and invites. We keep when you last looked at it, to show what's new.</p>
           <p><strong>If you block someone</strong>, you stop seeing each other's ratings, comments, photos, videos and posts on
-            festival pages, and you aren't friends any more. They aren't told. On shows you already share, you each still see that the other is on it.</p>
+            festival and show pages, and you aren't friends any more. They aren't told. On shows you already share, you each still see that the other is on it.</p>
           <p><strong>If you report something</strong>, whoever runs CrowdNote gets an email with what you reported, whose it is, your
             name and what you wrote. The person you reported isn't told it was you. When three people report the same
             thing, it's hidden from everyone but its owner until it's been looked at.</p>
@@ -170,12 +173,14 @@ export const PRIVACY: LegalDoc = {
               with what it says, such as a friend's name, the show and the start of a comment.</li>
             <li><strong>setlist.fm</strong> receives your username there if you import your shows from it, artist names you look up, and a show's date, to find setlists, and a
               festival's place and dates, to find who played.</li>
-            <li><strong>Open-Meteo</strong> receives a festival's city and dates, to find its weather. It doesn't receive anything about you.</li>
-            <li><strong>Google Maps</strong> only gets a festival's place, and only if you tap Directions or Places to stay on its page.</li>
+            <li><strong>NeedATicket</strong> receives an artist's name and a show's date, to find what resale tickets cost. It doesn't receive anything about you.
+              Links to tickets take you to its site or a ticket seller's, where their own privacy policies apply.</li>
+            <li><strong>Open-Meteo</strong> receives a festival's or show's city and dates, to find its weather. It doesn't receive anything about you.</li>
+            <li><strong>Google Maps</strong> only gets a festival's or show's place, and only if you tap Directions or Places to stay on its page.</li>
             <li><strong>Images</strong> such as artist photos load directly from where they're hosted (usually Ticketmaster's
               image servers), so those servers see your IP address, as with any image on the web.</li>
           </ul>
-          <p>CrowdNote isn't affiliated with or endorsed by Ticketmaster, StubHub, setlist.fm, Spotify, Google or Apple.</p>
+          <p>CrowdNote isn't affiliated with or endorsed by Ticketmaster, StubHub, NeedATicket, setlist.fm, Spotify, Google or Apple.</p>
         </>
       ),
     },

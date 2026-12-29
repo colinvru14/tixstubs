@@ -1,6 +1,6 @@
 <?php
 /**
- * The forum, tips and chat on a festival's page. Each post is as festival_posts() gives it.
+ * The forum, tips and chat on a festival's or show's page. Each post is as festival_posts() gives it.
  * GET ?id=<page id>&kind=topic[&q=<words>][&before=<next>] → {posts, next}: the ones with the latest replies first; q: with all of those words, in them or their replies
  *     ?id=...&kind=tip                         → {posts}: the most liked first
  *     ?id=...&kind=chat[&before=<message id>]  → {posts, more}: the latest CHAT_PAGE (before that one), oldest first. Only if you've added the
@@ -43,7 +43,7 @@ if (!isset(POST_MAX[$kind]) || ($method === 'GET' && $kind === 'reply')) {
     respond(['status' => 0, 'message' => 'A topic, a tip or a message?'], 422);
 }
 if (!$page['mine'] && ($method === 'POST' || $kind === 'chat')) {
-    respond(['status' => 0, 'message' => 'Add this festival to join in.'], 403);
+    respond(['status' => 0, 'message' => "Add this {$page['kind']} to join in."], 403);
 }
 
 if ($method === 'GET') {
@@ -61,8 +61,7 @@ if ($method === 'GET') {
         $more = count($posts) > CHAT_PAGE;
         $posts = array_reverse(array_slice($posts, 0, CHAT_PAGE));
         if ($posts && !isset($_GET['before'])) {
-            db()->prepare('UPDATE festivals SET chat_seen_id = ? WHERE page_id = ? AND user_id = ? AND chat_seen_id < ?')
-                ->execute([end($posts)['id'], $page['id'], $userId, end($posts)['id']]);
+            chat_read($page, $userId, end($posts)['id']);
         }
         respond(['posts' => $posts, 'more' => $more]);
     }
@@ -89,7 +88,7 @@ if ($body === '' && $kind !== 'topic') {
 if (mb_strlen($body) > POST_MAX[$kind]) {
     respond(['status' => 0, 'message' => 'Please keep it under ' . number_format(POST_MAX[$kind]) . ' characters.'], 422);
 }
-if ($kind === 'tip' && !in_array($section, TIP_SECTIONS, true)) {
+if ($kind === 'tip' && !in_array($section, TIP_SECTIONS[$page['kind']], true)) {
     respond(['status' => 0, 'message' => 'Pick what it’s about.'], 422);
 }
 if ($kind === 'reply') {

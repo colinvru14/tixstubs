@@ -12,7 +12,7 @@ const PACKING_MAX = 80;
 $method = method('GET', 'POST');
 $userId = require_user();
 $page = festival_page_or_404($userId);
-if (!$page['mine']) {
+if (!$page['mine'] || $page['kind'] !== 'festival') {
     respond(['status' => 0, 'message' => 'Add this festival to keep a packing list.'], 403);
 }
 if ($method === 'GET') {
