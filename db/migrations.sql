@@ -469,6 +469,25 @@ CREATE TABLE IF NOT EXISTS `push_settings` (
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 2026-12: push_settings.requests and invites, notifications for friend requests and being added to a show.
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE push_settings ADD COLUMN requests tinyint NOT NULL DEFAULT 1 COMMENT \'to be friends, and yours being accepted\' AFTER photos',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'push_settings' AND COLUMN_NAME = 'requests');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE push_settings ADD COLUMN invites tinyint NOT NULL DEFAULT 1 COMMENT \'to shows\' AFTER requests',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'push_settings' AND COLUMN_NAME = 'invites');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
 -- Friends whose new ratings someone wants to hear of.
 CREATE TABLE IF NOT EXISTS `friend_alerts` (
   `user_id` int NOT NULL COMMENT 'who is notified',

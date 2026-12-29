@@ -1,10 +1,12 @@
 <?php
 /**
  * Notifications on the iPhone app, through Apple's push service (APNs): likes and comments on what's yours, photos and
- * videos on your shows, and a friend rating a show, for the friends you've turned that on for.
+ * videos on your shows, friend requests (and yours being accepted), being added to a show, and a friend rating a show,
+ * for the friends you've turned that on for.
  *
  * They're worked out and sent after the answer has gone back (push_later), so nobody waits for Apple. Each opens
- * something in the app ("open"): {post: a rating}, {concert: yours}, {festival: yours} or {person: a username}.
+ * something in the app ("open"): {post: a rating}, {concert: yours}, {festival: yours}, {person: a username} or
+ * {friends: true}, where requests and invites wait.
  * As everywhere, blocked people don't reach each other, and only friends (and people on the same show) are named.
  *
  * Config ([crowdnote] group):
@@ -18,7 +20,7 @@ require_once __DIR__ . '/jwt.php';
 require_once __DIR__ . '/limits.php';
 
 /** What someone can turn off, each a column of push_settings. All are on to start with. */
-const PUSH_SETTINGS = ['likes', 'comments', 'photos'];
+const PUSH_SETTINGS = ['likes', 'comments', 'photos', 'requests', 'invites'];
 const PUSH_DEVICES = 10; // kept for one person, the latest
 const PUSH_BURST = 3600; // several things by one person within this long become one notification
 
@@ -160,6 +162,49 @@ function push_rated(int $concertId, int $by): void
         } else {
             push_send(array_fill_keys($friends, ['post' => $concertId]), '', "$name rated $artist", 'See what they thought.', "rated-$by");
         }
+    });
+}
+
+/** Someone asked to be friends. Asking again the same day (after taking it back) says nothing. */
+function push_friend_request(int $to, int $by): void
+{
+    push_later(function () use ($to, $by): void {
+        $pending = pending_request($to, $by);
+        if (!$pending || (int) $pending['from_user'] !== $by || is_blocked($to, $by) || take_attempt('push-request', "$by|$to", 1, 86400) === null) {
+            return;
+        }
+        push_send([$to => ['friends' => true]], 'requests', push_name($by) . ' wants to be friends', 'Accept or decline on the You tab.', "request-$by");
+    });
+}
+
+/** Someone said yes to being friends: whoever asked, or invited them, hears of it. $to: 'friend request' or 'invite'. */
+function push_befriended(int $asker, int $by, string $to = 'friend request'): void
+{
+    push_later(function () use ($asker, $by, $to): void {
+        if (!are_friends($asker, $by) || take_attempt('push-friends', "$by|$asker", 1, 86400) === null) {
+            return;
+        }
+        $stmt = db()->prepare('SELECT username FROM users WHERE id = ?');
+        $stmt->execute([$by]);
+        push_send([$asker => ['person' => $stmt->fetchColumn()]], 'requests', push_name($by) . " accepted your $to", "You're now friends.", "request-$by");
+    });
+}
+
+/** Someone added a friend to a show or festival. Several within the hour make one notification that counts up, and only the first makes a sound. */
+function push_stub_invite(int $stubId, int $to, int $by): void
+{
+    push_later(function () use ($stubId, $to, $by): void {
+        $stmt = db()->prepare("SELECT stub_id FROM stub_invites WHERE from_user = ? AND to_user = ? AND status = 'pending' AND created_at > ?");
+        $stmt->execute([$by, $to, gmdate('Y-m-d H:i:s', time() - PUSH_BURST)]);
+        $stubs = array_unique(array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN)));
+        $title = push_stub($stubId)[$by]['title'] ?? null;
+        // adding them again after taking it back isn't news
+        if ($title === null || !in_array($stubId, $stubs, true) || is_blocked($to, $by) || take_attempt('push-invite', "$stubId|$to", 1, 86400) === null) {
+            return;
+        }
+        $count = count($stubs);
+        push_send([$to => ['friends' => true]], 'invites', push_name($by) . ' added you to ' . ($count > 1 ? "$count shows" : $title),
+            $count > 1 ? "$title and more" : 'Accept it on the You tab to put it with your shows.', "invite-$by", $count > 1);
     });
 }
 

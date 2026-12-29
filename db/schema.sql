@@ -340,6 +340,8 @@ CREATE TABLE IF NOT EXISTS `push_settings` (
   `likes` tinyint NOT NULL DEFAULT 1,
   `comments` tinyint NOT NULL DEFAULT 1,
   `photos` tinyint NOT NULL DEFAULT 1,
+  `requests` tinyint NOT NULL DEFAULT 1 COMMENT 'to be friends, and yours being accepted',
+  `invites` tinyint NOT NULL DEFAULT 1 COMMENT 'to shows',
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

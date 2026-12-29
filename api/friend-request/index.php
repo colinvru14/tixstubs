@@ -5,6 +5,7 @@
  */
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/stubs.php';
+require_once __DIR__ . '/../lib/push.php';
 
 $method = method('POST', 'DELETE');
 $userId = require_user();
@@ -26,5 +27,10 @@ $stmt = db()->prepare("UPDATE friendships SET status = ?, responded_at = ? WHERE
 $stmt->execute([$action === 'accept' ? 'accepted' : 'declined', utc_now(), $id, $userId]);
 if (!$stmt->rowCount()) {
     respond(['status' => 0, 'message' => 'Request not found'], 404);
+}
+if ($action === 'accept') {
+    $stmt = db()->prepare('SELECT from_user FROM friendships WHERE id = ?');
+    $stmt->execute([$id]);
+    push_befriended((int) $stmt->fetchColumn(), $userId);
 }
 respond(['status' => 1, 'message' => $action === 'accept' ? "You're now friends" : 'Request declined']);

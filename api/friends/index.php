@@ -9,6 +9,7 @@
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/stubs.php';
 require __DIR__ . '/../lib/email-invites.php';
+require_once __DIR__ . '/../lib/push.php';
 
 const NOBODY = "There's no one with that username. Usernames are exact, so check it with them.";
 
@@ -81,7 +82,10 @@ if ($pending && (int) $pending['from_user'] === $userId) {
 }
 if ($pending) { // they asked you first
     db()->prepare("UPDATE friendships SET status = 'accepted', responded_at = ? WHERE id = ?")->execute([utc_now(), $pending['id']]);
+    push_befriended($friendId, $userId);
     respond(['status' => 1, 'message' => "You and $name are now friends.", 'friends' => true] + person($friend));
 }
 db()->prepare('INSERT INTO friendships (from_user, to_user, created_at) VALUES (?, ?, ?)')->execute([$userId, $friendId, utc_now()]);
-respond(['status' => 1, 'message' => "Friend request sent to $name.", 'friends' => false, 'id' => (int) db()->lastInsertId()] + person($friend), 201);
+$id = (int) db()->lastInsertId();
+push_friend_request($friendId, $userId);
+respond(['status' => 1, 'message' => "Friend request sent to $name.", 'friends' => false, 'id' => $id] + person($friend), 201);
