@@ -10,13 +10,28 @@ import { EventTile, TileGrid, TileGridSkeleton } from '../EventTile';
 import { CoverImage } from '../EventTile/CoverImage';
 import { FeedPost } from '../Feed/useFeed';
 import { Avatar, Person, fullName } from '../People';
+import { ProfileStack, clearStacks } from './ProfileStack';
 import { RatingAlerts } from './RatingAlerts';
 import { SafetyButton } from '../Safety';
 import { Stars } from '../StarRating';
 import './css/Profile.css';
 
 /** A show on a profile: like a post in the feed, but it may not be rated. */
-type ProfileShow = Omit<FeedPost, 'rating'> & { rating: number | null };
+export type ProfileShow = Omit<FeedPost, 'rating'> & { rating: number | null; stack?: ShowStack | null };
+
+/** What a show stands for if there are more from the same festival. */
+export interface ShowStack {
+  festival_id: number;
+  name: string;
+  count: number;
+  /** The two best rated artists. */
+  names: string[];
+  /** The first and last day they saw someone. */
+  start: string;
+  end: string;
+  location: string;
+  cover_img: string;
+}
 
 interface Profile {
   person: Person & { me: boolean; since: string | null; alerts: boolean };
@@ -31,7 +46,13 @@ interface Profile {
 
 /** Profiles looked at this visit, so coming back from a post shows the page at once. */
 const kept = new Map<string, Profile>();
-export const clearProfiles = () => kept.clear();
+/** The festival opened on each. */
+const opened = new Map<string, number>();
+export const clearProfiles = () => {
+  kept.clear();
+  opened.clear();
+  clearStacks();
+};
 
 /** Their shows with the artist you searched for. */
 interface Found {
@@ -59,6 +80,7 @@ export function ProfilePage({ username, onBack, onOpenPost }: Props) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [search, setSearch] = useState('');
   const [found, setFound] = useState<Found | null>(null);
+  const [openStack, setOpenStack] = useState(opened.get(username) ?? null);
   const query = search.trim();
   const openBand = useOpenBand();
   const openEvent = useOpenEvent();
@@ -66,7 +88,7 @@ export function ProfilePage({ username, onBack, onOpenPost }: Props) {
   const load = useCallback(() => {
     setFailed('');
     return api
-      .get<Profile>('profile/', { params: { username } })
+      .get<Profile>('profile/', { params: { username, stacks: 1 } })
       .then(({ data }) => {
         kept.set(username, data);
         setData(data);
@@ -111,7 +133,7 @@ export function ProfilePage({ username, onBack, onOpenPost }: Props) {
     if (!list?.next || loadingMore) return;
     setLoadingMore(true);
     api
-      .get<Pick<Profile, 'posts' | 'next'>>('profile/', { params: { username, before: list.next, ...(found ? { q: found.q } : {}) } })
+      .get<Pick<Profile, 'posts' | 'next'>>('profile/', { params: { username, before: list.next, ...(found ? { q: found.q } : { stacks: 1 }) } })
       .then(({ data: page }) => {
         const longer = <T extends Pick<Profile, 'posts' | 'next'>>(d: T): T => {
           const seen = new Set(d.posts.map((p) => p.id));
@@ -123,6 +145,26 @@ export function ProfilePage({ username, onBack, onOpenPost }: Props) {
       .catch((error) => console.error(error))
       .finally(() => setLoadingMore(false));
   };
+
+  const toggleStack = (festival: number) => {
+    const next = openStack === festival ? null : festival;
+    if (next) opened.set(username, next);
+    else opened.delete(username);
+    setOpenStack(next);
+  };
+  const tile = (post: ProfileShow) => (
+    <EventTile
+      key={post.id}
+      title={post.artist}
+      sharedWith={post.shared_with}
+      location={post.location}
+      coverImg={post.cover_img}
+      start={post.date}
+      rating={post.rating}
+      friends={post.went_with}
+      onClick={post.rating !== null ? () => onOpenPost(post.id, false) : openBand ? () => openBand(post.artist) : undefined}
+    />
+  );
 
   const back = (
     <button className="back-link glass post-back" onClick={onBack}>
@@ -227,20 +269,18 @@ export function ProfilePage({ username, onBack, onOpenPost }: Props) {
             {posts.length === 0 ? (
               <SheetEmpty icon={<FontAwesomeIcon icon={faTicket} />}>No shows to see here yet.</SheetEmpty>
             ) : (
-              <TileGrid>
-                {(list?.posts ?? []).map((post) => (
-                  <EventTile
-                    key={post.id}
-                    title={post.artist}
-                    sharedWith={post.shared_with}
-                    location={post.location}
-                    coverImg={post.cover_img}
-                    start={post.date}
-                    rating={post.rating}
-                    friends={post.went_with}
-                    onClick={post.rating !== null ? () => onOpenPost(post.id, false) : openBand ? () => openBand(post.artist) : undefined}
-                  />
-                ))}
+              <TileGrid className="with-stacks">
+                {(list?.posts ?? []).map((post) => (post.stack ? (
+                  <ProfileStack
+                    key={`festival-${post.stack.festival_id}`}
+                    username={username}
+                    stack={post.stack}
+                    open={openStack === post.stack.festival_id}
+                    onToggle={() => toggleStack(post.stack!.festival_id)}
+                  >
+                    {tile}
+                  </ProfileStack>
+                ) : tile(post)))}
               </TileGrid>
             )}
             {list?.next && (

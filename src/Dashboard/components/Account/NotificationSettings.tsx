@@ -20,7 +20,7 @@ type Channel = 'push' | 'email';
 const problem = (e: unknown, fallback: string) => (e as { response?: { data?: { message?: string } } }).response?.data?.message || fallback;
 
 /** Which notifications you get, by push and by email. Each switch saves as you flip it. */
-export function NotificationSettings() {
+export function NotificationSettings({ newEmail, onChangeEmail }: { /** One they still have to confirm. */ newEmail: string; onChangeEmail: () => void }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState('');
@@ -55,7 +55,7 @@ export function NotificationSettings() {
       {settings && (
         <>
           <ThisBrowser browserKey={settings.browser_key} />
-          {settings.emails && !settings.confirmed && <ConfirmAddress address={settings.address} />}
+          {settings.emails && !settings.confirmed && (newEmail ? <Notice tone="info" className="notify-waiting">You can turn on emails once you’ve opened the link we sent to {newEmail}.</Notice> : <ConfirmAddress address={settings.address} onChange={onChangeEmail} />)}
           <table className="notify-grid">
             <thead>
               <tr>
@@ -130,7 +130,7 @@ function ThisBrowser({ browserKey }: { browserKey: string }) {
 }
 
 /** Emails only go to an address its owner has confirmed. */
-function ConfirmAddress({ address }: { address: string }) {
+function ConfirmAddress({ address, onChange }: { address: string; onChange: () => void }) {
   const [state, setState] = useState<'ask' | 'busy' | 'sent'>('ask');
   const [error, setError] = useState('');
 
@@ -150,7 +150,7 @@ function ConfirmAddress({ address }: { address: string }) {
     <div className="notify-confirm">
       <span>
         <strong>{state === 'sent' ? 'Check your email' : 'Confirm your email to get emails'}</strong>
-        <small>{state === 'sent' ? <>We sent a link to {address}. If it isn’t there in a few minutes, look in your spam folder.</> : <>We’ll send a link to {address}.</>}</small>
+        <small>{state === 'sent' ? <>We sent a link to {address}. If it isn’t there in a few minutes, look in your spam folder.</> : <>We’ll send a link to {address}.</>} <button type="button" className="link-button" onClick={onChange}>Wrong address?</button></small>
       </span>
       {state !== 'sent' && <button type="button" className="glass" onClick={send} disabled={state === 'busy'}>{state === 'busy' ? 'Sending…' : 'Send the link'}</button>}
       {error && <Notice className="account-error">{error}</Notice>}

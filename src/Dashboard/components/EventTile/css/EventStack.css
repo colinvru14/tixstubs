@@ -1,0 +1,169 @@
+/* Later tiles fill the row beside an open stack, whose stubs take the whole width underneath. */
+.tile-grid.with-stacks {
+  grid-auto-flow: row dense;
+}
+
+.stack-place {
+  min-width: 0;
+  scroll-margin: 110px 0 24px;
+}
+
+/* two more stubs peeking out from under it */
+.tile.stack {
+  isolation: isolate;
+}
+
+.tile.stack::before,
+.tile.stack::after {
+  content: '';
+  position: absolute;
+  inset: 50% 0 0; /* only the bottom shows, and not through the notch at the top */
+  z-index: -1;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, #39448c, #232a58);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 10px 18px -8px rgba(0, 0, 0, 0.5);
+  transform-origin: 50% 100%;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
+}
+
+/* more to read than on one show's */
+.tile.stack .tile-shade {
+  background:
+    linear-gradient(180deg, rgba(10, 10, 25, 0.1) 0%, rgba(10, 10, 25, 0.62) 50%, rgba(10, 10, 25, 0.9) 100%),
+    linear-gradient(90deg, rgba(10, 10, 25, 0.25) 0%, rgba(10, 10, 25, 0) 45%);
+}
+
+.tile.stack::before {
+  transform: translateY(8px) scaleX(0.955);
+}
+
+.tile.stack::after {
+  z-index: -2;
+  background: linear-gradient(135deg, #2b3468, #1a2045);
+  transform: translateY(15px) scaleX(0.9);
+}
+
+.tile.stack:hover::before,
+.tile.stack:focus-visible::before {
+  transform: translateY(10px) scaleX(0.965) rotate(-1deg);
+}
+
+.tile.stack:hover::after,
+.tile.stack:focus-visible::after {
+  transform: translateY(19px) scaleX(0.92) rotate(1.2deg);
+}
+
+/* opened: they've been dealt out below */
+.tile.stack[aria-expanded='true']::before,
+.tile.stack[aria-expanded='true']::after {
+  opacity: 0;
+  transform: none;
+}
+
+.tile-festival .stack-chevron {
+  width: 0.7em;
+  transition: transform 0.25s ease;
+}
+
+[aria-expanded='true'] .tile-festival .stack-chevron {
+  transform: rotate(180deg);
+}
+
+.stack-stubs {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 22px;
+  border-radius: 30px;
+  background: rgba(114, 140, 233, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(143, 164, 245, 0.2);
+  animation: stack-open 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.stack-stubs .tile-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 20px;
+}
+
+.stack-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 18px;
+}
+
+.stack-head h3 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 750;
+}
+
+.stack-head p {
+  margin: 3px 0 0;
+  color: #a9b0cc;
+  font-size: 0.9rem;
+}
+
+.stack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.stack-actions .glass,
+.stack-end .glass {
+  padding: 9px 18px;
+  border-radius: 999px;
+}
+
+.stack-actions svg,
+.stack-end svg {
+  margin-left: 5px;
+  font-size: 0.8em;
+}
+
+.stack-end {
+  display: flex;
+  justify-content: center;
+  margin-top: 22px;
+}
+
+@keyframes stack-open {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+@media (max-width: 760px) {
+  .stack-place {
+    scroll-margin-top: 130px;
+  }
+
+  .stack-stubs {
+    padding: 16px 12px;
+    border-radius: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stack-stubs {
+    animation: none;
+  }
+
+  .tile.stack::before,
+  .tile.stack::after {
+    transition: none;
+  }
+}
+
+.stack-failed {
+  grid-column: 1 / -1;
+}
+
+.stack-failed .glass {
+  margin-left: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+}

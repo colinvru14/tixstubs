@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `hide_unrated` tinyint DEFAULT 0 COMMENT '1: friends do not see past shows without a rating; null: they do, but this person has not been told yet',
   `login_version` int NOT NULL DEFAULT 0 COMMENT 'goes up with a new password, which ends older sessions',
   `email_confirmed_at` datetime DEFAULT NULL COMMENT 'UTC: when they showed that the address is theirs; no notifications are emailed before',
+  `new_email` varchar(100) NOT NULL DEFAULT '' COMMENT 'the address they want instead, until its link is opened',
   `bell_seen_at` datetime DEFAULT NULL COMMENT 'UTC: the latest thing in the bell they have seen (see api/lib/notifications.php)',
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`)

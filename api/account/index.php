@@ -1,7 +1,8 @@
 <?php
 /**
  * Your account page.
- *   GET    → {username, fname, lname, email, photo, member_since: "YYYY-MM-DD", has_password,
+ *   GET    → {username, fname, lname, email, email_confirmed, new_email: the one you want instead, until you open its link
+ *             (see account/email/), photo, member_since: "YYYY-MM-DD", has_password,
  *             hide_unrated (see account/privacy/),
  *             photos: whether photos are set up here, sign_ins: ["google", "apple"] that are connected}
  *   POST   {fname, lname} → changes your name; 422 with the problems otherwise
@@ -18,7 +19,7 @@ require __DIR__ . '/../lib/festival-pages.php';
 $method = method('GET', 'POST', 'DELETE');
 $userId = require_user();
 
-$stmt = db()->prepare('SELECT username, fname, lname, email, password, photo, account_made, hide_unrated FROM users WHERE id = ?');
+$stmt = db()->prepare('SELECT username, fname, lname, email, email_confirmed_at, new_email, password, photo, account_made, hide_unrated FROM users WHERE id = ?');
 $stmt->execute([$userId]);
 $user = $stmt->fetch();
 if (!$user) {
@@ -34,6 +35,8 @@ if ($method === 'GET') {
         'fname' => $user['fname'],
         'lname' => $user['lname'],
         'email' => $user['email'],
+        'email_confirmed' => $user['email_confirmed_at'] !== null,
+        'new_email' => $user['new_email'],
         'photo' => $user['photo'],
         'member_since' => substr((string) $user['account_made'], 0, 10),
         'has_password' => $user['password'] !== '',

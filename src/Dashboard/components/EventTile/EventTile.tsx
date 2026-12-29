@@ -1,6 +1,6 @@
 import { KeyboardEvent } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCampground, faLocationDot } from '@fortawesome/free-solid-svg-icons';
+import { faCampground, faChevronDown, faLocationDot } from '@fortawesome/free-solid-svg-icons';
 import { Stars, ratingLabel } from '../StarRating';
 import { CoverImage } from './CoverImage';
 import { AvatarStack, Person, namesList } from '../People';
@@ -25,6 +25,8 @@ interface Props {
   visibility?: Visibility;
   /** Friends on the same stub; shown as little avatars. */
   friends?: Person[];
+  /** It stands for several shows (a festival's) and opens into them: how many, and who played. */
+  stack?: { count: number; names: string; open: boolean };
   onClick?: () => void;
   selected?: boolean;
   /** The add-form preview: no hover lift, no click. */
@@ -86,7 +88,7 @@ function stubDate(start: string, end?: string) {
  * An event tile: the artist photo fills the card, with a Liquid Glass ticket stub on the left
  * (translucent, so the photo shows through) separated by a perforated edge with notches.
  */
-export function EventTile({ title, sharedWith, location, coverImg, start, end, festival, rating, visibility = 'public', friends = [], onClick, selected, preview }: Props) {
+export function EventTile({ title, sharedWith, location, coverImg, start, end, festival, rating, visibility = 'public', friends = [], stack, onClick, selected, preview }: Props) {
   const rated = rating !== null && rating !== undefined;
   const date = stubDate(start, end);
   const chip = relativeLabel(start);
@@ -100,12 +102,13 @@ export function EventTile({ title, sharedWith, location, coverImg, start, end, f
 
   return (
     <article
-      className={`tile${selected ? ' selected' : ''}${preview || !onClick ? ' preview' : ''}${coverImg ? '' : ' no-cover'}`}
+      className={`tile${selected ? ' selected' : ''}${preview || !onClick ? ' preview' : ''}${coverImg ? '' : ' no-cover'}${stack ? ' stack' : ''}`}
+      aria-expanded={stack?.open}
       onClick={onClick}
       onKeyDown={onKeyDown}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
-      aria-label={onClick ? [title, sharedWith && `with ${sharedWith}`, festival && `at ${festival}`, location, rated && `rated ${ratingLabel(rating)}`, visibility === 'friends' && 'friends only', visibility === 'private' && 'only you can see it', friends.length > 0 && `went with ${namesList(friends)}`].filter(Boolean).join(', ') : undefined}
+      aria-label={onClick ? [title, sharedWith && `with ${sharedWith}`, festival && `at ${festival}`, stack && `${stack.count} shows: ${stack.names}`, location, rated && `rated ${ratingLabel(rating)}`, visibility === 'friends' && 'friends only', visibility === 'private' && 'only you can see it', friends.length > 0 && `went with ${namesList(friends)}`].filter(Boolean).join(', ') : undefined}
     >
       <div className={`tile-ticket${rated ? ' rated' : ''}`}>
         {coverImg && (
@@ -144,7 +147,13 @@ export function EventTile({ title, sharedWith, location, coverImg, start, end, f
                 <FontAwesomeIcon icon={faCampground} /> <span>{festival}</span>
               </p>
             )}
+            {stack && (
+              <p className="tile-festival">
+                <FontAwesomeIcon icon={faCampground} /> <span>{stack.count} shows</span> <FontAwesomeIcon icon={faChevronDown} className="stack-chevron" />
+              </p>
+            )}
             <h3 className="tile-title">{title}</h3>
+            {stack && <p className="tile-with">{stack.names}</p>}
             {sharedWith && <p className="tile-with">with {sharedWith}</p>}
             {location && (
               <p className="tile-location">
@@ -189,6 +198,6 @@ export function TileGridSkeleton({ count = 6 }: { count?: number }) {
 }
 
 /** Grid that keeps every tile the same size. */
-export function TileGrid({ children }: { children: React.ReactNode }) {
-  return <div className="tile-grid">{children}</div>;
+export function TileGrid({ className = '', children }: { className?: string; children: React.ReactNode }) {
+  return <div className={`tile-grid ${className}`.trim()}>{children}</div>;
 }

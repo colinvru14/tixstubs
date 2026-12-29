@@ -5,6 +5,8 @@ import './css/Home.css';
 import { EmptyState } from '../../../CrowdNote/Message';
 import { Concert } from '.';
 import { ConcertDetails, EventModal } from '../EventDetails';
+import { Festival } from '../Festivals';
+import { FestivalStack, stackFestivals } from './FestivalStack';
 import { TrackedShows } from '../FestivalPage/TrackedShows';
 import { EventTile, TileGrid, TileGridSkeleton, daysFromToday, invalidateList, useEventList } from '../EventTile';
 
@@ -18,8 +20,12 @@ interface Props {
 
 export function Home({ upcoming, openId = null, onAdd }: Props) {
   const { items: concerts, setItems: setConcerts, error, reload } = useEventList<Concert>('concerts/', (c) => c.cover_img);
+  const { items: festivals, error: noFestivals } = useEventList<Festival>('festivals/', (f) => f.cover_img); // for the stacks' photos
   const [selectedCard, setSelectedCard] = useState<number | null>(openId);
   const [isModalOpen, setIsModalOpen] = useState(openId !== null);
+
+  /** The festival whose stubs are out; undefined: nobody has chosen, so the one with openId in it. */
+  const [opened, setOpened] = useState<number | null>();
 
   const handleCardClick = (id: number) => {
     setSelectedCard(id);
@@ -58,7 +64,11 @@ export function Home({ upcoming, openId = null, onAdd }: Props) {
       </EmptyState>
     );
   }
-  if (concerts === null) {
+  const list = stackFestivals(shown);
+  const stacked = list.some((item) => 'concerts' in item);
+  const openStack = opened === undefined ? concerts?.find((c) => c.id === openId)?.festival_id ?? null : opened;
+
+  if (concerts === null || (stacked && festivals === null && !noFestivals)) {
     return <TileGridSkeleton />;
   }
 
@@ -75,8 +85,18 @@ export function Home({ upcoming, openId = null, onAdd }: Props) {
             <button type="button" className="glass glass-primary empty-action" onClick={onAdd}><FontAwesomeIcon icon={faPlus} /> Add a concert</button>
           </EmptyState>
         ) : (
-          <TileGrid>
-            {shown.map((concert) => (
+          <TileGrid className={stacked ? 'with-stacks' : undefined}>
+            {list.map((concert) => 'concerts' in concert ? (
+              <FestivalStack
+                key={`festival-${concert.festivalId}`}
+                stack={concert}
+                festival={festivals?.find((f) => f.id === concert.festivalId)}
+                open={openStack === concert.festivalId}
+                onToggle={() => setOpened(openStack === concert.festivalId ? null : concert.festivalId)}
+                selectedId={isModalOpen ? selectedCard : null}
+                onPick={handleCardClick}
+              />
+            ) : (
               <EventTile
                 key={concert.id}
                 title={concert.artist}

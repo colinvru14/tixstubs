@@ -723,3 +723,12 @@ DEALLOCATE PREPARE step;
 -- Google and Apple have checked the addresses they give.
 UPDATE users u JOIN user_identities i ON i.user_id = u.id AND i.email <> '' AND LOWER(i.email) = LOWER(u.email)
    SET u.email_confirmed_at = UTC_TIMESTAMP() WHERE u.email_confirmed_at IS NULL;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE users ADD COLUMN new_email varchar(100) NOT NULL DEFAULT \'\' COMMENT \'the address they want instead, until its link is opened\' AFTER email_confirmed_at',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'new_email');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;

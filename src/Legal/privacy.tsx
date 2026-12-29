@@ -29,7 +29,8 @@ export const PRIVACY: LegalDoc = {
       body: (
         <>
           <p><strong>Your account.</strong> Your first and last name, username, email address and password. Passwords are
-            stored only as a one-way hash, so nobody (us included) can read them.</p>
+            stored only as a one-way hash, so nobody (us included) can read them. If you change your email address, we keep the
+            new one next to the old until you confirm it or cancel, and then only the one you use.</p>
           <p><strong>Photos and videos you add to a show.</strong> Photos are saved again at web size, which drops the
             hidden details the original carried, such as where and when it was taken. Videos (up to 2 minutes) are uploaded
             as you recorded them and then made smaller on our server, to at most 1080p. The original is deleted once
@@ -136,8 +137,8 @@ export const PRIVACY: LegalDoc = {
           <p><strong>Your profile photo</strong> shows wherever your name does: to friends, in the Feed, on bands' pages, on shared shows
             and comments, and with friend requests. It's only shown to people who are logged in to CrowdNote.</p>
           <p><strong>Friends</strong> see your name, username, profile photo and the shows you've been to, and can add you to a show. You
-            choose whether to accept. Your profile, which only your friends can open, puts those shows together with
-            numbers worked out from them, such as how many artists you've seen and the ones you see most.</p>
+            choose whether to accept. Your profile, which only your friends can open, puts those shows together, by festival if they
+            were at one, with numbers worked out from them, such as how many artists you've seen and the ones you see most.</p>
           <p><strong>On a shared show</strong>, everyone on that show sees who else is on it, each person's rating and rating
             note for it, the comments, and the photos and videos. Comments, photos and videos you add there are
             visible to everyone on the show, including anyone who joins later.</p>
@@ -229,7 +230,7 @@ export const PRIVACY: LegalDoc = {
         <>
           <p>In the app you can edit or delete your shows, ratings and notes, delete your comments, remove friends, leave a
             shared show by deleting it from your list, change your Discover area, and connect or disconnect Spotify.</p>
-          <p>On the Account page you can change your name, photo and password, and delete your account. To get a copy of
+          <p>On the Account page you can change your name, email address, photo and password, and delete your account. To get a copy of
             your information, correct anything else or delete your account another way, email <Contact privacy />.
             Depending on where you live, privacy laws such as Quebec's Act respecting the protection of personal
             information in the private sector, Canada's PIPEDA, the EU and UK GDPR or California's CCPA may give you

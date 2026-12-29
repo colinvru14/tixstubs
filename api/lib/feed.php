@@ -192,12 +192,53 @@ function feed_posts(array $rows, int $userId, array $friends): array
     }, $rows);
 }
 
-/** Which of someone's concerts (c) their profile shows: rated ones, and past ones they haven't rated unless they hide those. Never private ones, even to themselves: it's what friends see. */
-function profile_shows(int $userId): string
+/** Which of someone's concerts (c) their profile shows: rated ones, and past ones they haven't rated unless they hide those. Never private ones, even to themselves: it's what friends see. $c: what the query calls them. */
+function profile_shows(int $userId, string $c = 'c'): string
 {
     $stmt = db()->prepare('SELECT hide_unrated FROM users WHERE id = ?');
     $stmt->execute([$userId]);
-    return "c.visibility <> 'private' AND c.held = 0 AND " . ($stmt->fetchColumn() ? 'c.rating IS NOT NULL' : '(c.rating IS NOT NULL OR c.date < CURDATE())');
+    return "$c.visibility <> 'private' AND $c.held = 0 AND " . ($stmt->fetchColumn() ? "$c.rating IS NOT NULL" : "($c.rating IS NOT NULL OR $c.date < CURDATE())");
+}
+
+/** SQL for only the latest of someone's shows from each festival, to stand for the rest of them on their profile (see profile_stacks). */
+function one_per_festival(int $userId): string
+{
+    return 'NOT EXISTS (SELECT 1 FROM concerts later WHERE later.user_id = c.user_id AND later.festival_id = c.festival_id AND ' . profile_shows($userId, 'later') . '
+        AND (later.date > c.date OR (later.date = c.date AND later.id > c.id)))';
+}
+
+/**
+ * Gives posts from someone's profile that stand for several shows at a festival their "stack": {festival_id, name,
+ * count, names: the two best rated artists, start and end: the first and last day they saw someone, location, cover_img}.
+ * Null for any other post. Only counts shows their profile has.
+ */
+function profile_stacks(array $posts, int $userId): array
+{
+    $marks = implode(',', array_fill(0, count($posts), '?')) ?: '0';
+    $stmt = db()->prepare(
+        "SELECT p.id AS post_id, f.id, f.festival, f.location, f.cover_img, c.artist, c.date, c.cover_img AS photo
+           FROM concerts p JOIN festivals f ON f.id = p.festival_id JOIN concerts c ON c.festival_id = f.id AND c.user_id = p.user_id
+          WHERE p.id IN ($marks) AND p.user_id = ? AND " . profile_shows($userId) . ' ORDER BY c.rating IS NULL, c.rating DESC, c.date, c.id'
+    );
+    $stmt->execute([...array_column($posts, 'id'), $userId]);
+    $shows = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $shows[(int) $row['post_id']][] = $row;
+    }
+    return array_map(function (array $post) use ($shows): array {
+        $at = $shows[$post['id']] ?? [];
+        $dates = array_column($at, 'date');
+        return $post + ['stack' => count($at) < 2 ? null : [
+            'festival_id' => (int) $at[0]['id'],
+            'name' => $at[0]['festival'],
+            'count' => count($at),
+            'names' => array_column(array_slice($at, 0, 2), 'artist'),
+            'start' => min($dates),
+            'end' => max($dates),
+            'location' => $at[0]['location'],
+            'cover_img' => $at[0]['cover_img'] ?: (array_values(array_filter(array_column($at, 'photo')))[0] ?? ''),
+        ]];
+    }, $posts);
 }
 
 /**
