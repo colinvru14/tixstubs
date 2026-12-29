@@ -15,4 +15,7 @@ if (!$user) { // the account was deleted while logged in
 // friends started seeing unrated shows after this account was made, and nobody has told them yet
 $ask = $user['hide_unrated'] === null;
 unset($user['hide_unrated']);
-respond(['status' => 1] + $user + ['ask_unrated' => $ask, 'beta' => betas($user['username']), 'push' => push_ready()]);
+$stmt = db()->prepare('SELECT time_zone FROM notify_state WHERE user_id = ?');
+$stmt->execute([$userId]);
+$zone = (string) $stmt->fetchColumn(); // where they are, as far as we know; the website tells us (notifications/settings/)
+respond(['status' => 1] + $user + ['ask_unrated' => $ask, 'beta' => betas($user['username']), 'push' => push_ready(), 'time_zone' => $zone]);

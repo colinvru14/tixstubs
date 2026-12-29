@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/oauth.php';
-require __DIR__ . '/../lib/limits.php';
+require_once __DIR__ . '/../lib/limits.php';
 
 method('POST');
 $in = json_body();

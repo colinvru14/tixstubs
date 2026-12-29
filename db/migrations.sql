@@ -617,3 +617,109 @@ CREATE TABLE IF NOT EXISTS `show_watches` (
   PRIMARY KEY (`user_id`, `page_id`),
   KEY `page_id` (`page_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12: notifications in browsers and by email, and ones made by the site itself (see api/lib/notify.php).
+-- Which emails someone gets. No row: what EMAIL_SETTINGS says.
+CREATE TABLE IF NOT EXISTS `email_settings` (
+  `user_id` int NOT NULL,
+  `likes` tinyint NOT NULL DEFAULT 0,
+  `comments` tinyint NOT NULL DEFAULT 1,
+  `photos` tinyint NOT NULL DEFAULT 0,
+  `requests` tinyint NOT NULL DEFAULT 1,
+  `invites` tinyint NOT NULL DEFAULT 1,
+  `forum` tinyint NOT NULL DEFAULT 0,
+  `prices` tinyint NOT NULL DEFAULT 1,
+  `reminders` tinyint NOT NULL DEFAULT 0,
+  `shows` tinyint NOT NULL DEFAULT 1,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- What the background work remembers about someone.
+CREATE TABLE IF NOT EXISTS `notify_state` (
+  `user_id` int NOT NULL,
+  `time_zone` varchar(64) NOT NULL DEFAULT '' COMMENT 'their browser''s, e.g. America/Toronto',
+  `email_since` datetime DEFAULT NULL COMMENT 'UTC: the first thing they have not been emailed about; NULL: nothing waits',
+  `emailed_until` datetime DEFAULT NULL COMMENT 'UTC: nothing from before this is emailed: it was, or they came and saw it',
+  `shows_checked_at` datetime DEFAULT NULL COMMENT 'UTC: when their area was last checked for new shows',
+  PRIMARY KEY (`user_id`),
+  KEY `email_since` (`email_since`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Browsers that get notifications (Web Push).
+CREATE TABLE IF NOT EXISTS `web_push` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL COMMENT 'who is logged in in it',
+  `endpoint_hash` char(64) CHARACTER SET ascii NOT NULL COMMENT 'sha256',
+  `endpoint` varchar(1000) CHARACTER SET ascii NOT NULL COMMENT 'the address the browser''s maker gave it',
+  `p256dh` varchar(100) CHARACTER SET ascii NOT NULL COMMENT 'its public key, base64url',
+  `auth` varchar(40) CHARACTER SET ascii NOT NULL COMMENT 'base64url',
+  `login_version` int NOT NULL COMMENT 'users.login_version when it logged in',
+  `seen_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `endpoint_hash` (`endpoint_hash`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Things in the bell that nobody did: a price that dropped, a show today. Kept for BELL_DAYS.
+CREATE TABLE IF NOT EXISTS `user_alerts` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
+  `alert_key` varchar(80) CHARACTER SET ascii NOT NULL COMMENT 'the same thing is only told once',
+  `kind` enum('price_drop','new_shows','show_day','rate_show') NOT NULL,
+  `concert_id` int DEFAULT NULL COMMENT 'gone from the bell when that is',
+  `festival_id` int DEFAULT NULL,
+  `page_id` int DEFAULT NULL,
+  `title` varchar(300) NOT NULL,
+  `text` varchar(500) NOT NULL DEFAULT '',
+  `open` varchar(300) NOT NULL COMMENT 'JSON: see notifications()',
+  `credit` varchar(400) NOT NULL DEFAULT '' COMMENT 'JSON {name, url}: who a price comes from',
+  `created_at` datetime NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `once` (`user_id`, `alert_key`),
+  KEY `created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Artists someone has been told (or already knew) are coming near them.
+CREATE TABLE IF NOT EXISTS `known_shows` (
+  `user_id` int NOT NULL,
+  `artist_key` varchar(200) NOT NULL,
+  `seen_at` datetime NOT NULL COMMENT 'UTC: the last time it was on their Discover page',
+  PRIMARY KEY (`user_id`, `artist_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Keys the site makes for itself, and when background work last ran.
+CREATE TABLE IF NOT EXISTS `site_state` (
+  `name` varchar(40) NOT NULL,
+  `value` text NOT NULL,
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE push_settings ADD COLUMN forum tinyint NOT NULL DEFAULT 1, ADD COLUMN chat tinyint NOT NULL DEFAULT 1, ADD COLUMN prices tinyint NOT NULL DEFAULT 1, ADD COLUMN reminders tinyint NOT NULL DEFAULT 1, ADD COLUMN shows tinyint NOT NULL DEFAULT 1',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'push_settings' AND COLUMN_NAME = 'forum');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE show_watches ADD COLUMN price decimal(10,2) DEFAULT NULL COMMENT \'what a drop is counted from: when they last heard, or the highest since\', ADD COLUMN currency char(3) NOT NULL DEFAULT \'\', ADD COLUMN with_fees tinyint NOT NULL DEFAULT 0, ADD COLUMN price_at datetime DEFAULT NULL COMMENT \'UTC\', ADD COLUMN told_at datetime DEFAULT NULL COMMENT \'UTC: when they last heard of a drop\'',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'show_watches' AND COLUMN_NAME = 'price');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE users ADD COLUMN email_confirmed_at datetime DEFAULT NULL COMMENT \'UTC: when they showed that the address is theirs; no notifications are emailed before\'',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'email_confirmed_at');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;
+-- Google and Apple have checked the addresses they give.
+UPDATE users u JOIN user_identities i ON i.user_id = u.id AND i.email <> '' AND LOWER(i.email) = LOWER(u.email)
+   SET u.email_confirmed_at = UTC_TIMESTAMP() WHERE u.email_confirmed_at IS NULL;

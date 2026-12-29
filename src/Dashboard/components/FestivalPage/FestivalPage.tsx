@@ -187,6 +187,7 @@ export function FestivalPage({ id, onBack, onOpenPost, onAdded }: Props) {
               </>
             )}
           </div>
+          {data.watching && !mine && !over && <p className="festival-watching">We’ll tell you if the cheapest ticket drops 10% or more. <button type="button" onClick={() => navigate('/go?account=1')}>Choose how</button></p>}
           {addError && <Notice>{addError}</Notice>}
 
           <nav className="festival-tabs" aria-label={show ? 'Show page' : 'Festival page'}>

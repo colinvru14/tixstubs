@@ -1,6 +1,7 @@
 <?php
 /**
- * What's in the bell: what other people did that's about you, in the last BELL_DAYS days, the latest first. Nothing is
+ * What's in the bell: what other people did that's about you, in the last BELL_DAYS days, the latest first, and what
+ * the site has to tell you, such as a price that dropped (user_alerts, made in notify.php). What people did isn't
  * stored for it. It's read from the likes, comments, photos, friendships and invites themselves, so what's been deleted,
  * hidden or blocked is gone from here too. What's new is what happened since users.bell_seen_at.
  *
@@ -19,8 +20,11 @@ const BELL_TEXT = 140; // of a comment
  *   title: the artist or festival, text: what the comment says, count: how many photos and videos, open}
  * kind: like_rating, like_comment, comment (on your rating), reply (on a friend's rating you commented on; owner is whose),
  *   stub_comment, media (media: photo, video or both), friends (you are now), request, invite (to a show), joined (your invite was accepted),
- *   festival_reply (to your topic on a festival's page; text is the reply, title the topic), like_post (of yours on one; text is what it says)
- * open: {post: id}, {concert: id, date}, {festival: id}, {person: username} {festival_page: id, topic: id or null} or {friends: true}, the page with requests and invites
+ *   festival_reply (to your topic on a festival's page; text is the reply, title the topic), like_post (of yours on one; text is what it says),
+ *   forum_also (to a topic you replied to), and with nobody in people, others 0 and the whole sentence in title: price_drop (credit: {name, url} of who
+ *   the price is from, to be shown with it), new_shows (your artists, near you), show_day (today), rate_show (yesterday's)
+ * open: {post: id}, {concert: id, date}, {festival: id}, {person: username}, {festival_page: id, topic: id or null} (with show: true if it's a single
+ *   show's page, and chat: true for its chat), {discover: true} or {friends: true}, the page with requests and invites
  */
 function notifications(int $userId): array
 {
@@ -107,15 +111,16 @@ function notifications(int $userId): array
 
     // on festival pages: replies to your topics, and likes of what you wrote. Posts there show everyone's name, but only friends' usernames.
     $unlinked = fn (array $r) => in_array((int) $r['person_id'], $friends, true) ? $r : ['username' => ''] + $r;
-    foreach ($rows("SELECT r.created_at AS at, r.id, r.body, t.id AS topic, t.title, t.page_id, $who
-          FROM festival_posts t JOIN festival_posts r ON r.parent_id = t.id JOIN users u ON u.id = r.user_id
-         WHERE t.user_id = ? AND t.kind = 'topic' AND u.id <> $userId AND r.held = 0 AND u.id NOT IN ($blocked) AND r.created_at > ? ORDER BY r.created_at DESC, r.id DESC", [$userId, $since]) as $r) {
-        $add("festival-reply-{$r['id']}", 'festival_reply', $unlinked($r), ['title' => $r['title'], 'text' => $cut($r['body']), 'open' => ['festival_page' => (int) $r['page_id'], 'topic' => (int) $r['topic']]]);
+    foreach ($rows("SELECT r.created_at AS at, r.id, r.body, t.id AS topic, t.title, t.page_id, t.user_id AS owner, p.kind AS page_kind, $who
+          FROM festival_posts t JOIN festival_posts r ON r.parent_id = t.id JOIN users u ON u.id = r.user_id JOIN festival_pages p ON p.id = t.page_id
+         WHERE (t.user_id = ? OR (t.held = 0 AND t.user_id NOT IN ($blocked) AND EXISTS (SELECT 1 FROM festival_posts mine WHERE mine.parent_id = t.id AND mine.user_id = $userId AND mine.id < r.id)))
+           AND t.kind = 'topic' AND u.id <> $userId AND r.held = 0 AND u.id NOT IN ($blocked) AND r.created_at > ? ORDER BY r.created_at DESC, r.id DESC", [$userId, $since]) as $r) {
+        $add("festival-reply-{$r['id']}", (int) $r['owner'] === $userId ? 'festival_reply' : 'forum_also', $unlinked($r), ['title' => $r['title'], 'text' => $cut($r['body']), 'open' => ['festival_page' => (int) $r['page_id'], 'topic' => (int) $r['topic']] + ($r['page_kind'] === 'show' ? ['show' => true] : [])]);
     }
-    foreach ($rows("SELECT l.created_at AS at, fp.id, fp.kind AS post_kind, fp.title AS post_title, fp.body, fp.parent_id, fp.page_id, $who $liked JOIN festival_posts fp ON fp.id = l.target_id
+    foreach ($rows("SELECT l.created_at AS at, fp.id, fp.kind AS post_kind, fp.title AS post_title, fp.body, fp.parent_id, fp.page_id, p.kind AS page_kind, $who $liked JOIN festival_posts fp ON fp.id = l.target_id JOIN festival_pages p ON p.id = fp.page_id
         WHERE l.kind = 'festival_post' AND fp.user_id = ? AND l.created_at > ? ORDER BY l.created_at DESC, u.id", [$userId, $since]) as $r) {
         $topic = $r['post_kind'] === 'topic' ? (int) $r['id'] : ($r['parent_id'] ? (int) $r['parent_id'] : null);
-        $add("like-post-{$r['id']}", 'like_post', $r, ['text' => $cut($r['post_title'] ?: $r['body']), 'open' => ['festival_page' => (int) $r['page_id'], 'topic' => $topic]], in_array((int) $r['person_id'], $friends, true));
+        $add("like-post-{$r['id']}", 'like_post', $r, ['text' => $cut($r['post_title'] ?: $r['body']), 'open' => ['festival_page' => (int) $r['page_id'], 'topic' => $topic] + ($r['page_kind'] === 'show' ? ['show' => true] : [])], in_array((int) $r['person_id'], $friends, true));
     }
 
     // friends, and what's waiting for your answer
@@ -135,6 +140,15 @@ function notifications(int $userId): array
         if ($r['title'] !== null) { // everyone left it
             $add("invite-{$r['id']}", 'invite', $r, ['title' => $r['title'], 'open' => ['friends' => true]]);
         }
+    }
+
+    // what nobody did
+    foreach ($rows("SELECT a.* FROM user_alerts a LEFT JOIN concerts c ON c.id = a.concert_id LEFT JOIN festivals f ON f.id = a.festival_id LEFT JOIN festival_pages p ON p.id = a.page_id
+         WHERE a.user_id = ? AND a.created_at > ? AND (a.concert_id IS NULL OR c.user_id = a.user_id) AND (a.festival_id IS NULL OR f.user_id = a.user_id)
+           AND (a.page_id IS NULL OR p.id IS NOT NULL) AND NOT (a.kind = 'rate_show' AND a.concert_id IS NOT NULL AND c.rating IS NOT NULL)
+         ORDER BY a.created_at DESC, a.id DESC", [$userId, $since]) as $r) {
+        $items["alert-{$r['id']}"] = ['key' => "alert-{$r['id']}", 'kind' => $r['kind'], 'at' => $r['created_at'], 'people' => [], 'ids' => [], 'title' => $r['title'], 'text' => $r['text'], 'count' => 1,
+            'open' => json_decode($r['open'], true)] + ($r['credit'] !== '' ? ['credit' => json_decode($r['credit'], true)] : []);
     }
 
     $stmt = db()->prepare('SELECT bell_seen_at FROM users WHERE id = ?');

@@ -7,6 +7,7 @@
 require __DIR__ . '/../../lib/bootstrap.php';
 require __DIR__ . '/../../lib/oauth.php';
 require __DIR__ . '/../../lib/email-invites.php';
+require_once __DIR__ . '/../../lib/push.php';
 
 $method = method('GET', 'POST');
 $in = $method === 'POST' ? json_body() : [];
@@ -45,7 +46,11 @@ if ($id === null) {
 }
 add_identity($id, $pending['provider'], $pending['sub'], $pending['email']);
 if (!empty($pending['email_verified'])) {
+    confirm_email($id);
     claim_email_invites_for($pending['email'], $id); // invites emailed to this address wait on their Friends page
+}
+if (empty($pending['email_verified'])) {
+    push_later(fn () => send_confirm_email($id));
 }
 log_in($id);
 unset($_SESSION['oauth_signup']);

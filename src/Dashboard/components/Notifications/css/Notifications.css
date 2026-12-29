@@ -144,6 +144,42 @@
   background: #8fa4f5;
 }
 
+.bell-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bell-settings {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: #a9b8f3;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bell-settings:hover,
+.bell-settings:focus-visible {
+  background: rgba(143, 164, 245, 0.16);
+}
+
+.bell-anyone.price_drop { background: #1f6b4c; color: #b9f5d6; }
+.bell-anyone.new_shows { background: #574aa8; color: #ded8ff; }
+.bell-anyone.show_day { background: #3f56c4; color: #dbe3ff; }
+.bell-anyone.rate_show { background: #7a5a1c; color: #ffe3a3; }
+
+.bell-credit {
+  display: block;
+  margin: 4px 12px 10px 68px;
+  color: #a9b8f3;
+  font-size: 0.8rem;
+}
+
 /* on a phone it's as wide as the screen, under the bar's first row */
 @media (max-width: 560px) {
   .bell {

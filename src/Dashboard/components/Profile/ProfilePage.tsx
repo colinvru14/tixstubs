@@ -10,6 +10,7 @@ import { EventTile, TileGrid, TileGridSkeleton } from '../EventTile';
 import { CoverImage } from '../EventTile/CoverImage';
 import { FeedPost } from '../Feed/useFeed';
 import { Avatar, Person, fullName } from '../People';
+import { RatingAlerts } from './RatingAlerts';
 import { SafetyButton } from '../Safety';
 import { Stars } from '../StarRating';
 import './css/Profile.css';
@@ -18,7 +19,7 @@ import './css/Profile.css';
 type ProfileShow = Omit<FeedPost, 'rating'> & { rating: number | null };
 
 interface Profile {
-  person: Person & { me: boolean; since: string | null };
+  person: Person & { me: boolean; since: string | null; alerts: boolean };
   stats: { shows: number; rated: number; artists: number; venues: number; this_year: number; average: number | null; spread: number[] };
   top_artists: { name: string; image: string; count: number; average: number | null }[];
   /** Past shows you're both on the stub of, latest first. The ids are yours. */
@@ -172,6 +173,11 @@ export function ProfilePage({ username, onBack, onOpenPost }: Props) {
             {person.me ? ' · This is what your friends see' : person.since && ` · Friends since ${new Date(person.since).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`}
           </p>
         </div>
+        {!person.me && <RatingAlerts username={person.username} name={person.fname || person.username} on={person.alerts} onChange={(alerts) => {
+          const next = { ...data, person: { ...person, alerts } };
+          kept.set(username, next);
+          setData(next);
+        }} />}
         {!person.me && <SafetyButton person={person} target={{ kind: 'person' }} className="glass profile-safety" />}
       </header>
 

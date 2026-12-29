@@ -18,6 +18,8 @@ export interface CurrentUser {
   ask_unrated?: boolean;
   /** Features they have before everyone does. */
   beta?: 'setlistfm_import'[];
+  /** Where the server thinks they are, so reminders come during the day. */
+  time_zone?: string;
 }
 
 /**

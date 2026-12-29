@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faBell, faCamera, faCircleExclamation, faComment, faRotateRight, faThumbsUp, faTicket, faUserGroup } from '@fortawesome/free-solid-svg-icons';
+import { faBell, faCalendarDay, faCamera, faCircleExclamation, faComment, faGear, faLocationDot, faRotateRight, faStar, faTags, faThumbsUp, faTicket, faUserGroup } from '@fortawesome/free-solid-svg-icons';
 import { EmptyState, Notice } from '../../../CrowdNote/Message';
 import { useDismiss } from '../../../CrowdNote/useDismiss';
 import { Avatar, fullName, timeAgo } from '../People';
@@ -9,8 +9,11 @@ import './css/Notifications.css';
 
 const ICONS = {
   like_rating: faThumbsUp, like_comment: faThumbsUp, comment: faComment, reply: faComment, stub_comment: faComment,
-  media: faCamera, friends: faUserGroup, request: faUserGroup, invite: faTicket, joined: faTicket, festival_reply: faComment, like_post: faThumbsUp,
+  media: faCamera, friends: faUserGroup, request: faUserGroup, invite: faTicket, joined: faTicket, festival_reply: faComment, like_post: faThumbsUp, forum_also: faComment,
+  price_drop: faTags, new_shows: faLocationDot, show_day: faCalendarDay, rate_show: faStar,
 };
+/** Nobody did these: there's no face, and the server says all of it. */
+const NOBODY = ['price_drop', 'new_shows', 'show_day', 'rate_show'];
 
 /** The bell in the top bar: how many new things there are, and a list of what people did that's about you. */
 export function NotificationBell({ onOpen }: { onOpen: (target: NotificationTarget) => void }) {
@@ -54,7 +57,10 @@ export function NotificationBell({ onOpen }: { onOpen: (target: NotificationTarg
       </button>
       {open && (
         <div className="menu bell-menu" role="dialog" aria-label="Notifications">
-          <h2>Notifications</h2>
+          <div className="bell-head">
+            <h2>Notifications</h2>
+            <button type="button" className="bell-settings" onClick={() => { setOpen(false); onOpen({ account: true }); }}><FontAwesomeIcon icon={faGear} /> Settings</button>
+          </div>
           {!bell ? (
             failed ? (
               <EmptyState small icon={faCircleExclamation} title="Couldn’t load these" role="status">
@@ -63,7 +69,7 @@ export function NotificationBell({ onOpen }: { onOpen: (target: NotificationTarg
               </EmptyState>
             ) : <Notice tone="busy">One moment…</Notice>
           ) : bell.items.length === 0 ? (
-            <EmptyState small icon={faBell} title="Nothing yet">Likes, comments, photos from shared shows and friend requests turn up here.</EmptyState>
+            <EmptyState small icon={faBell} title="Nothing yet">Likes, comments, photos from shared shows, friend requests and price drops turn up here.</EmptyState>
           ) : (
             <ul>
               {bell.items.map((item) => (
@@ -77,8 +83,8 @@ export function NotificationBell({ onOpen }: { onOpen: (target: NotificationTarg
                     }}
                   >
                     <span className="bell-who">
-                      {item.people[0] ? <Avatar person={item.people[0]} size={42} /> : <span className="bell-anyone"><FontAwesomeIcon icon={faUserGroup} /></span>}
-                      <span className="bell-kind" aria-hidden="true"><FontAwesomeIcon icon={ICONS[item.kind]} /></span>
+                      {item.people[0] ? <Avatar person={item.people[0]} size={42} /> : <span className={`bell-anyone${NOBODY.includes(item.kind) ? ` ${item.kind}` : ''}`}><FontAwesomeIcon icon={NOBODY.includes(item.kind) ? ICONS[item.kind] : faUserGroup} /></span>}
+                      {!NOBODY.includes(item.kind) && <span className="bell-kind" aria-hidden="true"><FontAwesomeIcon icon={ICONS[item.kind]} /></span>}
                     </span>
                     <span className="bell-text">
                       <span><Sentence item={item} /></span>
@@ -87,6 +93,7 @@ export function NotificationBell({ onOpen }: { onOpen: (target: NotificationTarg
                     </span>
                     {fresh.has(item.key) && <span className="bell-dot" role="img" aria-label="New" />}
                   </button>
+                  {item.credit && <a className="bell-credit" href={item.credit.url} target="_blank" rel="noopener noreferrer">Price from {item.credit.name}</a>}
                 </li>
               ))}
             </ul>
@@ -124,6 +131,8 @@ function Sentence({ item }: { item: Notification }) {
     case 'invite': return <>{who} added you to {show}. Accept it to put it with your shows</>;
     case 'joined': return <>{who} accepted your invite to {show}</>;
     case 'festival_reply': return <>{who} replied to your topic {show}</>;
+    case 'forum_also': return <>{who} also replied to {show}</>;
     case 'like_post': return <>{who} liked your post</>;
+    default: return show;
   }
 }

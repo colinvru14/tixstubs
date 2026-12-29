@@ -400,7 +400,8 @@
   font-size: 0.86rem;
 }
 
-.account-switch input {
+.account-switch input,
+.switch {
   position: relative;
   flex: none;
   width: 52px;
@@ -414,7 +415,8 @@
   appearance: none;
 }
 
-.account-switch input::before {
+.account-switch input::before,
+.switch::before {
   content: '';
   position: absolute;
   top: 4px;
@@ -426,15 +428,18 @@
   transition: transform 0.2s ease;
 }
 
-.account-switch input:checked {
+.account-switch input:checked,
+.switch:checked {
   background: #5b6fe0;
 }
 
-.account-switch input:checked::before {
+.account-switch input:checked::before,
+.switch:checked::before {
   transform: translateX(21px);
 }
 
-.account-switch input:focus-visible {
+.account-switch input:focus-visible,
+.switch:focus-visible {
   outline: 2px solid #a8b8ff;
   outline-offset: 3px;
 }
@@ -442,4 +447,105 @@
 .account-panel-sub a {
   color: #c3cdf7;
   font-weight: 600;
+}
+
+/* Notifications: what, and by push or email */
+.notify-browser,
+.notify-confirm {
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: rgba(143, 164, 245, 0.1);
+}
+
+.notify-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  margin-top: 12px;
+}
+
+.notify-confirm > span {
+  flex: 1 1 220px;
+}
+
+.notify-confirm strong,
+.notify-grid strong {
+  display: block;
+  color: #eef1ff;
+  font-weight: 650;
+}
+
+.notify-confirm small,
+.notify-grid small {
+  color: #a9b0cc;
+  font-size: 0.86rem;
+  font-weight: 400;
+}
+
+.notify-confirm small {
+  overflow-wrap: anywhere;
+}
+
+.notify-confirm .glass {
+  padding: 9px 18px;
+  border-radius: 999px;
+}
+
+.notify-grid {
+  width: 100%;
+  margin-top: 18px;
+  border-collapse: collapse;
+}
+
+.notify-grid th[scope='row'] {
+  padding: 12px 12px 12px 0;
+  text-align: left;
+}
+
+.notify-grid thead th {
+  padding: 0 0 8px;
+  color: #a9b3dc;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.notify-grid thead svg {
+  margin-right: 3px;
+}
+
+.notify-grid tbody tr {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.notify-grid thead th,
+.notify-grid tbody td {
+  width: 84px;
+  text-align: center;
+}
+
+.switch {
+  vertical-align: middle;
+}
+
+.switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.notify-none {
+  color: #8a90b0;
+}
+
+.notify-note {
+  margin-top: 14px;
+}
+
+@media (max-width: 560px) {
+  .notify-grid thead th,
+  .notify-grid tbody td {
+    width: 64px;
+  }
 }

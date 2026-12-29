@@ -32,6 +32,21 @@ const ADD_HEADINGS: Record<EventType, { eyebrow: string; title: string }> = {
   [EventType.Import]: { eyebrow: "Your Ticketmaster and StubHub orders", title: "Import your history" },
 };
 
+/** What a link in a notification opens. */
+function readLink(search: string): NotificationTarget | null {
+  const query = new URLSearchParams(search);
+  const number = (name: string) => Number(query.get(name)) || 0;
+  if (number("post")) return { post: number("post") };
+  if (number("concert")) return { concert: number("concert"), date: query.get("date") ?? "" };
+  if (number("festival")) return { festival: number("festival") };
+  if (number("festival_page")) return { festival_page: number("festival_page"), topic: number("topic") || null, show: query.has("show"), chat: query.has("chat") };
+  if (query.get("person")) return { person: query.get("person")! };
+  if (query.has("friends")) return { friends: true };
+  if (query.has("discover")) return { discover: true };
+  if (query.has("account")) return { account: true };
+  return null;
+}
+
 export function Dashboard() {
   const user = useUser();
   const { logout } = useAuth();
@@ -164,9 +179,12 @@ export function Dashboard() {
     if ("post" in target) {
       if (target.post !== postId) openPost(target.post, false);
     } else if ("festival_page" in target) {
-      openFestival(target.festival_page, target.topic ? "forum" : "info", target.topic);
+      openFestival(target.festival_page, target.topic ? "forum" : target.chat ? "chat" : "info", target.topic, target.show ? "show" : "festival");
     } else if ("person" in target) {
       profiles.open(target.person);
+    } else if ("discover" in target || "account" in target) {
+      handleNavItemClick("discover" in target ? "discover" : "account");
+      window.scrollTo(0, 0);
     } else if ("friends" in target) {
       handleNavItemClick("friends");
       reloadInvites();
@@ -178,6 +196,24 @@ export function Dashboard() {
       openEvent("festival" in target ? { kind: "festival", id: target.festival } : { kind: "concert", id: target.concert, date: target.date });
     }
   };
+  // from a notification in the browser or an email: /go?post=5 (see notification_path in api/lib/notify-email.php)
+  const openNotificationRef = useRef(openNotification);
+  openNotificationRef.current = openNotification;
+  useEffect(() => {
+    if (location.pathname !== "/go") return;
+    const target = readLink(location.search);
+    navigate("/", { replace: true });
+    if (target) openNotificationRef.current(target);
+  }, [location.pathname, location.search, navigate]);
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const go = (event: MessageEvent) => {
+      const url = typeof event.data?.open === "string" ? new URL(event.data.open, window.location.origin) : null;
+      if (url?.pathname === "/go") navigate(`/go${url.search}`);
+    };
+    navigator.serviceWorker.addEventListener("message", go);
+    return () => navigator.serviceWorker.removeEventListener("message", go);
+  }, [navigate]);
   const cameFrom = (location.state as { from?: "band" | "festival" | "post" | "profile" | "screen" } | null)?.from;
   const goBack = () => {
     if (cameFrom) navigate(-1);

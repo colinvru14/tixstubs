@@ -10,6 +10,7 @@ import { useAuth } from '../../../auth';
 import { AuthField } from '../../../SignIn/AuthField';
 import { Avatar } from '../People';
 import { clearProfiles, profilePath } from '../Profile';
+import { NotificationSettings } from './NotificationSettings';
 import { PhotoCropper } from './PhotoCropper';
 import '../../../SignIn/css/Auth.css';
 import { BlockedPeople } from '../Safety';
@@ -100,6 +101,7 @@ export function AccountPage() {
       <ProfileCard account={account} onChange={update} />
       <div className="account-main">
         <NameForm account={account} onChange={update} />
+        <NotificationSettings />
         <PrivacyForm account={account} onChange={update} />
         <BlockedPeople />
         {account.has_password && <PasswordForm />}

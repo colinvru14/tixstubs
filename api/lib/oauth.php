@@ -32,6 +32,7 @@
  */
 require_once __DIR__ . '/accounts.php';
 require_once __DIR__ . '/jwt.php';
+require_once __DIR__ . '/notify-email.php';
 
 const OAUTH_PROVIDERS = ['google', 'apple'];
 const APPLE_APP_ID = 'com.colinmatti.crowdnote';
@@ -252,6 +253,7 @@ function connect_pending_identity(int $userId): ?string
         return null; // logged in to a different account: leave it
     }
     add_identity($userId, $link['provider'], $link['sub'], $link['email']);
+    confirm_email($userId); // the provider has checked it, and it's this account's
     return $link['provider'];
 }
 

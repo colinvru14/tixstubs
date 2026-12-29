@@ -11,7 +11,7 @@ D=$(mktemp -d); pass=0; fail=0
 # The checks expect no Spotify, Google or Apple app on the main test server (they get mock ones further
 # down), so leave out any real ones set up for trying the app.
 FFMPEG=$(awk -F= '$1 == "ffmpeg_path" { print $2 }' "$CROWDNOTE_CONFIG"); FFPROBE=$(awk -F= '$1 == "ffprobe_path" { print $2 }' "$CROWDNOTE_CONFIG")
-(umask 077; grep -vE '^(spotify|google|apple|apns|setlistfm|beta)_|^(mail_dir|push_dir|mail_from|site_url|upload_dir|ffmpeg_path|ffprobe_path)=' "$CROWDNOTE_CONFIG" > "$D/test.cnf"; printf "upload_dir=%s/uploads\nmail_dir=%s/mail\npush_dir=%s/push\n" "$D" "$D" "$D" >> "$D/test.cnf")
+(umask 077; grep -vE '^(spotify|google|apple|apns|setlistfm|beta)_|^(mail_dir|push_dir|mail_from|site_url|upload_dir|ffmpeg_path|ffprobe_path)=' "$CROWDNOTE_CONFIG" > "$D/test.cnf"; printf "upload_dir=%s/uploads\nmail_dir=%s/mail\npush_dir=%s/push\nnotify_auto=0\nnotify_users=tester\n" "$D" "$D" "$D" >> "$D/test.cnf")
 export CROWDNOTE_CONFIG="$D/test.cnf"
 TEST_PORT=8788
 start_api "$TEST_PORT"
@@ -35,6 +35,11 @@ delete_test_accounts() {
     DELETE FROM likes WHERE user_id IN ($test_users);
     DELETE FROM push_devices WHERE user_id IN ($test_users);
     DELETE FROM push_settings WHERE user_id IN ($test_users);
+    DELETE FROM email_settings WHERE user_id IN ($test_users);
+    DELETE FROM notify_state WHERE user_id IN ($test_users);
+    DELETE FROM web_push WHERE user_id IN ($test_users);
+    DELETE FROM user_alerts WHERE user_id IN ($test_users);
+    DELETE FROM known_shows WHERE user_id IN ($test_users);
     DELETE FROM friend_alerts WHERE user_id IN ($test_users) OR friend_id IN ($test_users);
     DELETE FROM stub_comments WHERE user_id IN ($test_users);
     DELETE FROM stub_media WHERE user_id IN ($test_users);
@@ -178,6 +183,8 @@ t "stub: friends on the tile"   "\"friends\":[{\"username\":\"$V\"" a GET "conce
 t "stub: and in the list"       "\"friends\":[{\"username\":\"$U\"" b GET concerts/
 t "stub: friend rates it"       '"rating":2.5' b POST "rating/?id=$FCID" '{"rating":2.5,"note":"too loud"}'
 t "stub: see friend's rating"   '"rating":2.5,"rating_note":"too loud"' a GET "stub/?id=$SID"
+req b POST "rating/?id=$FCID" '{"rating":2.5,"note":"too loud","favourite_song":"Leather Jacket"}' >/dev/null
+t "stub: and their favourite song" '"rating_hidden":false,"favourite_song":"Leather Jacket"' a GET "stub/?id=$SID"
 t "comments: post"              ' 201' a POST "comments/?id=$SID" '{"body":"  What a night  "}'
 t "comments: empty"             'needs some text' b POST "comments/?id=$FCID" '{"body":"   "}'
 t "comments: too long"          'needs some text' b POST "comments/?id=$FCID" "{\"body\":\"$(printf 'a%.0s' {1..2001})\"}"
@@ -1234,7 +1241,7 @@ pals g h "$Nh" "$Ng"
 phone() { printf "$1%.0s" $(seq 1 64); } # a made-up token
 pushed() { req z GET me/ >/dev/null; cat "$D"/push/*.json 2>/dev/null || true; rm -f "$D"/push/*.json; } # the server does one thing at a time, so after this the last one is written
 t "push: needs login"               ' 401' z GET push/
-t "push: all on to start with"      '"available":true,"likes":true,"comments":true,"photos":true,"requests":true,"invites":true,"friends":[]' g GET push/
+t "push: all on to start with"      '"available":true,"likes":true,"comments":true,"photos":true,"requests":true,"invites":true,"forum":true,"chat":true,"prices":true,"reminders":true,"shows":true,"friends":[]' g GET push/
 t "push: me says it's here"         '"push":true' g GET me/
 t "push: not a token"               ' 422' g POST push/ '{"token":"hello"}'
 for j in g:a h:b i:c; do req ${j%:*} POST push/ "{\"token\":\"$(phone ${j#*:})\"}" >/dev/null; done
@@ -1333,6 +1340,141 @@ check "push: for good"              '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT CO
 GID=$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM users WHERE username = '$Ng'")
 for j in g h i; do req $j DELETE account/ '{"password":"push-pass-123"}' >/dev/null; done
 check "push: phones go with the account" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT (SELECT COUNT(*) FROM push_devices WHERE user_id = $GID) + (SELECT COUNT(*) FROM push_settings WHERE user_id = $GID)")"
+
+# Notifications by email and in browsers, and what the site tells by itself (api/lib/notify*.php, web-push.php). G, H and I again;
+# the background work only looks at test accounts. Emails are gathered for 10 minutes, so the wait is moved back rather than waited for.
+printf 'needaticket_url=http://127.0.0.1:%s/needaticket\n' "$APNS" >> "$D/test.cnf"
+for j in g h i; do
+  declare "N$j=tester$RANDOM$RANDOM"; n="N$j"
+  req $j POST signup/ "{\"username\":\"${!n}\",\"password\":\"tell-pass-123\",\"fname\":\"Tell$j\",\"lname\":\"Er\",\"email\":\"tell-$j@example.com\"}" >/dev/null
+  declare "I$j=$(mysql_cli "$DB_NAME" -N -e "SELECT id FROM users WHERE username = '${!n}'")"
+done
+pushed >/dev/null; pals g h "$Nh" "$Ng"
+sql() { mysql_cli "$DB_NAME" -N -e "$1"; }
+work() { "$PHP" "$ROOT/api/lib/notify-worker.php" "$@"; }
+mailed() { req z GET me/ >/dev/null; cat "$D"/mail/*.txt 2>/dev/null || true; rm -f "$D"/mail/*; }
+later() { sql "UPDATE notify_state SET email_since = email_since - INTERVAL 11 MINUTE WHERE user_id IN ($Ig, $Ih, $Ii)"; work emails; sleep 1; } # what comes next is in another second
+FIRST=$(cat "$D"/mail/*.txt); CONFIRM=$(grep -l "tell-g@" "$D"/mail/*.txt | xargs grep -oh 'confirm-email#[0-9a-f-]*' | cut -d'#' -f2)
+check "confirm: asked at signup"      'Confirm your email for CrowdNote' "$FIRST"
+t "settings: need login"              ' 401' z GET notifications/settings/
+t "settings: to start with"           '"push":{"likes":true,"comments":true,"photos":true,"requests":true,"invites":true,"forum":true,"chat":true,"prices":true,"reminders":true,"shows":true},"email":{"likes":false,"comments":true,"photos":false,"requests":true,"invites":true,"forum":false,"prices":true,"reminders":false,"shows":true},"address":"tell-g@example.com","confirmed":false,"emails":true' g GET notifications/settings/
+t "settings: time zone"               '"status":1' g POST notifications/settings/ '{"time_zone":"America/Vancouver"}'
+t "settings: it's known"              '"time_zone":"America\/Vancouver"' g GET me/
+t "settings: no such time zone"       ' 422' g POST notifications/settings/ '{"time_zone":"Mars/Base"}'
+t "settings: no such channel"         ' 422' g POST notifications/settings/ '{"channel":"fax","settings":{"likes":true}}'
+t "settings: nothing made up"         ' 422' g POST notifications/settings/ '{"channel":"email","settings":{"chat":true}}'
+t "settings: yes or no"               ' 422' g POST notifications/settings/ '{"channel":"email","settings":{"likes":1}}'
+
+# not before the address is confirmed
+rm -f "$D"/mail/*; TG=$(req g POST concerts/ '{"artist":"Tell Band","date":"2022-03-03","rating":4}' | newid)
+req h POST "rating-comments/?id=$TG" '{"body":"Before confirming"}' >/dev/null; later >/dev/null; check "email: not to an address nobody confirmed" '' "$(mailed)"; check "email: none was sent" '0' "$(ls "$D/mail" | wc -l | tr -d ' ')"
+t "confirm: a made-up link"           ' 410' z POST account/email/confirm/ "{\"token\":\"$Ig-9999999999-$(printf 'a%.0s' $(seq 1 40))\"}"
+t "confirm: someone else's id"        ' 410' z POST account/email/confirm/ "{\"token\":\"$Ih-${CONFIRM#*-}\"}"
+t "confirm: without logging in"       '"email":"tell-g@example.com"' z POST account/email/confirm/ "{\"token\":\"$CONFIRM\"}"
+t "confirm: done"                     '"confirmed":true' g GET notifications/settings/
+t "confirm: no need to ask again"     '"confirmed":true' g POST account/email/
+sql "DELETE FROM attempts" # every account here was made from one place
+t "confirm: another link"             '"confirmed":false' h POST account/email/; for j in 2 3; do req h POST account/email/ >/dev/null; done; t "confirm: not over and over" ' 429' h POST account/email/
+
+# gathered into one, with links that work
+mailed >/dev/null; req h POST "rating-comments/?id=$TG" '{"body":"What a night at evil.example"}' >/dev/null; work emails >/dev/null; check "email: waits first" '0' "$(ls "$D/mail" | wc -l | tr -d ' ')"
+req h POST "likes/?kind=rating&id=$TG" >/dev/null; req h POST "stub-invite/?id=$(req h POST concerts/ '{"artist":"Tell Two","date":"2022-04-04"}' | newid)" "{\"username\":\"$Ng\"}" >/dev/null
+later >/dev/null; M=$(mailed)
+check "email: one for all of it"      'Subject: Tellh Er added you to Tell Two and 1 more' "$M"; check "email: to them" 'To: tell-g@example.com' "$M"; check "email: only one" '1' "$(grep -c '^Subject' <<< "$M")"
+check "email: the comment"            'Tellh Er commented on your rating of Tell Band' "$M"; check "email: with its link" "/go?post=$TG" "$M"; check "email: what's typed makes no link" '0' "$(grep -c 'evil\.example' <<< "$M" || true)"
+check "email: not likes, to start with" '0' "$(grep -c 'liked' <<< "$M" || true)"; check "email: the mail app's own button" 'List-Unsubscribe-Post: List-Unsubscribe=One-Click' "$M"
+later >/dev/null; check "email: once" '0' "$(ls "$D/mail" | wc -l | tr -d ' ')"
+req h POST "rating-comments/?id=$TG" '{"body":"Seen already"}' >/dev/null; req g GET notifications/ >/dev/null; later >/dev/null; check "email: not if they came to look" '0' "$(ls "$D/mail" | wc -l | tr -d ' ')"
+TK=$(grep -o 'emails#[0-9a-f-]*' <<< "$M" | cut -d'#' -f2)
+t "emails link: shows them"           "\"username\":\"$Ng\",\"email\":{\"likes\":false" z POST email-settings/ "{\"token\":\"$TK\"}"
+t "emails link: someone else's"       ' 410' z POST email-settings/ "{\"token\":\"$Ih-${TK#*-}\"}"
+t "emails link: changes one"          '"comments":false,"photos":false,"requests":true' z POST email-settings/ "{\"token\":\"$TK\",\"settings\":{\"comments\":false}}"
+req h POST "rating-comments/?id=$TG" '{"body":"Turned off"}' >/dev/null; later >/dev/null; check "email: off is off" '0' "$(ls "$D/mail" | wc -l | tr -d ' ')"
+check "emails link: one click stops all" '"requests":false,"invites":false' "$(curl -s -X POST -d 'List-Unsubscribe=One-Click' "$B/email-settings/?t=$TK")"
+t "emails link: stopped"              '"prices":false,"reminders":false,"shows":false' g GET notifications/settings/
+t "settings: back on"                 '"email":{"likes":false,"comments":true' g POST notifications/settings/ '{"channel":"email","settings":{"comments":true,"prices":true,"shows":true,"reminders":true}}'
+
+# in a browser
+WEB='"keys":{"p256dh":"BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4","auth":"BTBZMqHH6r4Tts7J_aSIgg"}'
+AT="https://fcm.googleapis.com/fcm/send/tell-$RANDOM$RANDOM"
+t "browser: not just any address"     ' 422' g POST push/browser/ "{\"endpoint\":\"https://evil.example/x\",$WEB}"
+t "browser: not inside our network"   ' 422' g POST push/browser/ "{\"endpoint\":\"https://127.0.0.1/x\",$WEB}"
+t "browser: a key that's no key"      ' 422' g POST push/browser/ "{\"endpoint\":\"$AT\",\"keys\":{\"p256dh\":\"abc\",\"auth\":\"abc\"}}"
+t "browser: signed up"                ' 201' g POST push/browser/ "{\"endpoint\":\"$AT\",$WEB}"
+pushed >/dev/null; req h POST "rating-comments/?id=$TG" '{"body":"In a browser"}' >/dev/null; P=$(pushed)
+check "browser: is told"              "\"browser\": \"$AT\"" "$P"; check "browser: what it opens" "\"url\": \"/go?post=$TG\"" "$P"; check "browser: what it says" 'In a browser' "$P"
+req i POST push/browser/ "{\"endpoint\":\"$AT\",$WEB}" >/dev/null; req h POST "rating-comments/?id=$TG" '{"body":"Next person"}' >/dev/null; check "browser: is one person's" '0' "$(pushed | grep -c 'Next person' || true)"
+req g POST push/browser/ "{\"endpoint\":\"$AT\",$WEB}" >/dev/null
+
+# more people hear of a comment, and of being joined
+pals g i "$Ni" "$Ng"; for j in h:b i:c; do req ${j%:*} POST push/ "{\"token\":\"$(phone ${j#*:})\"}" >/dev/null; done
+pushed >/dev/null; req i POST "rating-comments/?id=$TG" '{"body":"Me too"}' >/dev/null; P=$(pushed)
+check "push: whoever commented before" 'Telli Er also commented on Tellg Er’s rating of Tell Band' "$P"; check "push: that's H" "$(phone b)" "$P"; check "push: not the one who wrote it" '0' "$(grep -c "$(phone c)" <<< "$P" || true)"
+req g POST "rating-comments/?id=$TG" '{"body":"Thanks"}' >/dev/null; check "push: the owner replied" 'Tellg Er replied on their rating of Tell Band' "$(pushed)"
+IV=$(req g GET invites/ | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2); req g POST "invites/?id=$IV" '{"action":"accept"}' >/dev/null; P=$(pushed)
+check "push: joined"                  'Tellg Er accepted your invite to Tell Two' "$P"; check "push: joined, to who asked" "$(phone b)" "$P"
+
+# a show's page: forum, chat and prices
+FY=$(($(date +%Y) + 1)); for j in g h i; do req $j POST concerts/ "{\"artist\":\"Tell Three\",\"date\":\"$FY-05-05\",\"location\":\"Zz Hall, Zzcity\"}" | newid > "$D/tell-$j"; done
+TP=$(req g GET "show-pages/?concert=$(cat "$D/tell-g")" | grep -o '"id":[0-9]*' | cut -d: -f2); for j in h i; do req $j GET "festival-page/?id=$TP" >/dev/null; done
+TT=$(req g POST "festival-page/posts/?id=$TP" '{"kind":"topic","title":"Where to park?","body":""}' | newid2)
+req h POST "festival-page/posts/?id=$TP" "{\"kind\":\"reply\",\"topic\":$TT,\"body\":\"By the river\"}" >/dev/null; P=$(pushed)
+check "push: a reply to your topic"   'Tellh Er replied to “Where to park?”' "$P"; check "push: opens the topic" "festival_page=$TP&topic=$TT&show=1" "$P"
+req i POST "festival-page/posts/?id=$TP" "{\"kind\":\"reply\",\"topic\":$TT,\"body\":\"Or the mall\"}" >/dev/null; check "push: and to whoever replied" 'Telli Er also replied to “Where to park?”' "$(pushed)"
+t "bell: a reply after yours"         '"kind":"forum_also"' h GET notifications/
+chat() { req $1 POST "festival-page/posts/?id=$TP" "{\"kind\":\"chat\",\"body\":\"$2\"}" >/dev/null; }
+chat g "First one"; check "push: chat, not to people who never opened it" '0' "$(pushed | grep -c 'First one' || true)"
+req h GET "festival-page/posts/?id=$TP&kind=chat" >/dev/null; chat g "Second one"; P=$(pushed); check "push: chat"  'Tellg Er in the Tell Three chat' "$P"; check "push: opens the chat" '"chat": true' "$P"
+chat g "Third one"; check "push: chat, then quiet until they've read it" '0' "$(pushed | grep -c 'Third one' || true)"
+
+sql "INSERT INTO festival_pages (kind, name_key, year, date, place_key, created_at, facts) VALUES ('show', 'zzband live', $FY, '$FY-09-09', 'zzcity', UTC_TIMESTAMP(), '{\"name\":\"Zzband Live\",\"location\":\"Zz Arena, Zzcity\",\"date\":\"$FY-09-09\",\"cover_img\":\"\"}')"
+TW=$(sql "SELECT MAX(id) FROM festival_pages WHERE name_key = 'zzband live' AND date = '$FY-09-09'")
+req g POST "festival-page/watch/?id=$TW" >/dev/null; work prices >/dev/null
+check "price: counted from the first one seen" '113.38 USD 1' "$(sql "SELECT price, currency, with_fees FROM show_watches WHERE page_id = $TW" | tr '\t' ' ')"
+check "price: the first one is no news" '0' "$(pushed | grep -c dropped || true)"
+sql "UPDATE show_watches SET price = 120 WHERE page_id = $TW"; work prices >/dev/null; check "price: a little less is no news" '0' "$(pushed | grep -c dropped || true)"
+sql "UPDATE show_watches SET price = 151.17 WHERE page_id = $TW"; check "price: one is told" '"prices":1' "$(work prices)"; P=$(pushed)
+check "price: what it says"           'Zzband Live tickets dropped to $113.38 USD' "$P"; check "price: from what, and whose it is" 'Down 25% from $151.17 USD on StubHub, for Sep 9 at Zz Arena, Zzcity. Price from NeedATicket.' "$P"; check "price: opens the show's page" "/go?festival_page=$TW&show=1" "$P"
+t "bell: a price drop"                '"kind":"price_drop"' g GET notifications/
+sql "UPDATE show_watches SET price = 300 WHERE page_id = $TW"; check "price: not twice in a day" '"prices":0' "$(work prices)"
+sql "UPDATE show_watches SET told_at = told_at - INTERVAL 1 DAY, price_at = price_at - INTERVAL 31 DAY WHERE page_id = $TW"; check "price: not from one older than 30 days" '"prices":0' "$(work prices)"
+check "price: starts again from now"  '113.38' "$(sql "SELECT price FROM show_watches WHERE page_id = $TW")"
+
+# reminders, at noon or so wherever that is now
+ZONE=$("$PHP" -r '$h = (int) gmdate("G"); $o = 12 - $h; echo $o === 0 ? "UTC" : "Etc/GMT" . ($o > 0 ? "-$o" : "+" . -$o);')
+day() { "$PHP" -r '$d = new DateTime("now", new DateTimeZone($argv[1])); echo $d->modify($argv[2])->format("Y-m-d");' "$ZONE" "$1"; }
+sql "UPDATE notify_state SET time_zone = '$ZONE' WHERE user_id = $Ig"
+RT=$(req g POST concerts/ "{\"artist\":\"Tell Today\",\"date\":\"$(day today)\",\"location\":\"Zz Club, Zzcity\"}" | newid); RY=$(req g POST concerts/ "{\"artist\":\"Tell Yesterday\",\"date\":\"$(day yesterday)\"}" | newid)
+req g POST concerts/ "{\"artist\":\"Tell Tomorrow\",\"date\":\"$(day tomorrow)\"}" >/dev/null; req g POST push/ "{\"token\":\"$(phone a)\"}" >/dev/null; pushed >/dev/null
+check "reminders: today and yesterday" '"reminders":2' "$(work reminders)"; P=$(pushed)
+check "reminders: today"              'Tell Today tonight' "$P"; check "reminders: where" 'At Zz Club. Have a great show!' "$P"; check "reminders: yesterday" 'How was Tell Yesterday?' "$P"
+check "reminders: not to iPhones, which have their own" '0' "$(grep -c "$(phone a)" <<< "$P" || true)"
+check "reminders: once"               '"reminders":0' "$(work reminders)"
+B2=$(req g GET notifications/); check "bell: a show today" '"kind":"show_day"' "$B2"; check "bell: rate it" '"kind":"rate_show"' "$B2"
+req g POST "rating/?id=$RY" '{"rating":4}' >/dev/null; req g DELETE "concert/?id=$RT" >/dev/null; check "bell: gone once rated, or deleted" '0' "$(req g GET notifications/ | grep -c 'rate_show\|show_day' || true)"
+sql "UPDATE notify_state SET time_zone = '$("$PHP" -r '$h = (int) gmdate("G"); $o = 3 - $h; if ($o < -12) $o += 24; echo $o === 0 ? "UTC" : "Etc/GMT" . ($o > 0 ? "-$o" : "+" . -$o);')' WHERE user_id = $Ig"
+req g POST concerts/ "{\"artist\":\"Tell Night\",\"date\":\"$(day today)\"}" >/dev/null; check "reminders: not at night" '"reminders":0' "$(work reminders)"
+sql "UPDATE notify_state SET time_zone = '$ZONE' WHERE user_id = $Ig"
+
+# new shows near them. What Discover found is put in by hand.
+found() { "$PHP" -r 'require $argv[1] . "/api/lib/bootstrap.php"; require $argv[1] . "/api/lib/discover.php";
+  $shows = array_map(fn ($n) => ["id" => $n, "key" => artist_key($n), "artist" => $n, "date" => $argv[3], "venue" => "Zz Hall", "city" => "Zzcity", "more_dates" => 0], array_slice($argv, 4));
+  db()->prepare("REPLACE INTO discover_cache (user_id, built_at, payload) VALUES (?, ?, ?)")->execute([$argv[2], utc_now(), json_encode(["sig" => taste_signature((int) $argv[2]), "taste" => ["artists" => [], "sounds" => []], "sections" => ["favorites" => $shows, "sound" => []]])]);' "$ROOT" "$Ig" "$FY-06-01" "$@"; }
+near() { sql "UPDATE notify_state SET shows_checked_at = shows_checked_at - INTERVAL 1 DAY WHERE user_id = $Ig"; work shows; }
+sql "INSERT INTO user_areas (user_id, label, lat, lng, radius_km) VALUES ($Ig, 'Zzcity', 45, -73, 50)"
+if grep -q '^ticketmaster_key=.' "$D/test.cnf"; then
+  found "Zz One"; check "new shows: the first time, nothing" '"shows":0' "$(work shows)"
+  found "Zz One" "Zz Two"; check "new shows: one is told" '"shows":1' "$(near)"; P=$(pushed); check "new shows: who" 'Zz Two is coming near you' "$P"; check "new shows: when and where" 'June 1 at Zz Hall, Zzcity.' "$P"; check "new shows: opens Discover" '/go?discover=1' "$P"
+  check "new shows: once" '"shows":0' "$(near)"
+fi
+sql "UPDATE users SET bell_seen_at = NULL WHERE id = $Ig"; req g POST notifications/settings/ '{"channel":"email","settings":{"comments":false}}' >/dev/null; mailed >/dev/null; sql "UPDATE notify_state SET emailed_until = NULL, email_since = UTC_TIMESTAMP() - INTERVAL 20 MINUTE WHERE user_id = $Ig"; work emails >/dev/null; M=$(mailed)
+check "email: a price, with whose it is" 'Price from NeedATicket: https://needaticket.net/events/zzband-live-zzcity' "$M"
+
+req g DELETE push/browser/ "{\"endpoint\":\"$AT\"}" >/dev/null; check "browser: signed off" '0' "$(sql "SELECT COUNT(*) FROM web_push WHERE user_id = $Ig")"
+req g POST push/browser/ "{\"endpoint\":\"$AT\",$WEB}" >/dev/null
+for j in g h i; do req $j DELETE account/ '{"password":"tell-pass-123"}' >/dev/null; done; sql "DELETE FROM festival_pages WHERE id = $TW"
+check "notifications: all go with the account" '0' "$(sql "SELECT (SELECT COUNT(*) FROM web_push WHERE user_id = $Ig) + (SELECT COUNT(*) FROM email_settings WHERE user_id = $Ig) + (SELECT COUNT(*) FROM notify_state WHERE user_id = $Ig) + (SELECT COUNT(*) FROM user_alerts WHERE user_id = $Ig) + (SELECT COUNT(*) FROM known_shows WHERE user_id = $Ig)")"
+sed -i '' '/^needaticket_url=/d' "$D/test.cnf"
 
 sed -i '' '/^mail_dir=/d' "$D/test.cnf"
 t "email: not set up"               ' 503' b POST "$(EI)" '{"email":"more@example.com"}'

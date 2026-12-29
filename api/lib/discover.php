@@ -41,6 +41,9 @@ function save_area(int $userId, string $label, float $lat, float $lng, int $radi
          ON DUPLICATE KEY UPDATE label = VALUES(label), lat = VALUES(lat), lng = VALUES(lng), radius_km = VALUES(radius_km), updated_at = VALUES(updated_at)'
     )->execute([$userId, mb_substr($label, 0, 120), round($lat, 2), round($lng, 2), $radius, utc_now()]);
     db()->prepare('DELETE FROM discover_cache WHERE user_id = ?')->execute([$userId]);
+    // every show there is new to them, and that's no news (tell_new_shows)
+    db()->prepare('DELETE FROM known_shows WHERE user_id = ?')->execute([$userId]);
+    db()->prepare('UPDATE notify_state SET shows_checked_at = NULL WHERE user_id = ?')->execute([$userId]);
 }
 
 /** Cities from the user's own shows ("Rogers Centre, Toronto" → Toronto), most visited first. */

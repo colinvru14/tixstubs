@@ -9,6 +9,8 @@ import { AuthField, AuthLayout, PROVIDER_NAMES, Provider, SocialButtons } from '
 import { InviteNotice, pendingInvite } from '../Invite';
 
 interface LoginState {
+  /** Where they were going, from a notification or an email. */
+  go?: string;
   /** Back from Google or Apple with the email of a password account: log in once to connect them. */
   link?: { provider: Provider; email: string };
   authError?: string | null;
@@ -31,7 +33,7 @@ export function Login() {
     api
       .post('login/', { username, password })
       .then(({ data }) => {
-        if (data.status === 1) return refresh().then(() => navigate('/', { replace: true }));
+        if (data.status === 1) return refresh().then(() => navigate(state.go ?? '/', { replace: true }));
         setError('That username and password don’t match.');
         setBusy(false);
       })

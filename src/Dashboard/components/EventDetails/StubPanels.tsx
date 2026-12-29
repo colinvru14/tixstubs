@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCommentDots, faEnvelope, faUserPlus, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faCommentDots, faEnvelope, faHeart, faUserPlus, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { Notice, SheetEmpty } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { Stars, ratingWords } from '../StarRating';
@@ -18,6 +18,8 @@ interface Member extends Person {
   rating_note: string;
   /** They keep it to themselves, or to friends and you aren't one. */
   rating_hidden?: boolean;
+  /** Of the night; empty if they didn't pick one, or keep their rating to themselves. */
+  favourite_song?: string;
   /** On a festival: the artists they saw there. */
   saw?: SeenArtist[];
 }
@@ -211,6 +213,9 @@ function MemberRow({ member, upcoming }: { member: Member; upcoming: boolean }) 
         )}
         {!upcoming && member.rating !== null && member.rating_note && !member.me && (
           <q className="person-note">{member.rating_note}</q>
+        )}
+        {!upcoming && member.rating !== null && member.favourite_song && !member.me && (
+          <span className="person-song" title="Favourite song"><FontAwesomeIcon icon={faHeart} /> {member.favourite_song}</span>
         )}
       </div>
     </li>
