@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCalendarDays, faCampground, faCheck, faChevronRight, faComments, faLocationDot, faUsers, faStar } from '@fortawesome/free-solid-svg-icons';
+import { faCalendarDays, faCampground, faCheck, faChevronRight, faComments, faLocationDot, faShareNodes, faUsers, faStar } from '@fortawesome/free-solid-svg-icons';
 import { Notice, SheetEmpty } from '../../../CrowdNote/Message';
 import { api } from '../../../api';
 import { Concert } from '../Home';
@@ -12,6 +12,7 @@ import { Comments, WentWith, useStub } from './StubPanels';
 import { SetlistSection } from './Setlist';
 import { MediaSection } from './Media';
 import { SheetTab, SheetTabs } from './SheetTabs';
+import { ShareCard } from '../ShareCard';
 import { useEditEvent } from './editEvent';
 import { useOpenEvent } from './openEvent';
 import { SongPicker } from '../Band/SongPicker';
@@ -48,6 +49,8 @@ export function ConcertDetails({ concert, onChange, onDeleted, onLeave }: Props)
   const openEvent = useOpenEvent();
   const openPage = useOpenFestivalPage();
   const [finding, setFinding] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const [sharing, setSharing] = useState(false);
+  const stopSharing = useCallback(() => setSharing(false), []);
   const festivalId = concert.festival_id;
   const { stub, reload: reloadStub, failed: stubFailed } = useStub(`concert/${concert.id}`);
 
@@ -123,6 +126,13 @@ export function ConcertDetails({ concert, onChange, onDeleted, onLeave }: Props)
             <FontAwesomeIcon icon={faChevronRight} />
           </button>
         )}
+
+        <button type="button" className="glass sheet-band-link" onClick={() => setSharing(true)}>
+          <FontAwesomeIcon icon={faShareNodes} />
+          <span>Share as a picture</span>
+          <FontAwesomeIcon icon={faChevronRight} />
+        </button>
+        {sharing && <ShareCard concert={concert} upcoming={upcoming} onClose={stopSharing} />}
 
         {upcoming ? (
           <SheetSection title="Your rating" tab="rating">

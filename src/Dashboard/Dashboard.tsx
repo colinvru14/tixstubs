@@ -228,12 +228,18 @@ export function Dashboard() {
     wasCovered.current = covered;
   }, [covered]);
 
+  const homeProps = {
+    onAdd: () => setAdding(EventType.Concert),
+    onImport: () => setAdding(EventType.Import),
+    onFriends: () => handleNavItemClick("friends"),
+    people: friends ? friends.friends.length + friends.outgoing.length + friends.emailed.length : null,
+  };
   const currentNavScreen = (() => {
     switch (currentNav) {
       case "home":
-        return <Home key={`home-${opened}`} upcoming={false} openId={reopen} onAdd={() => setAdding(EventType.Concert)} />;
+        return <Home key={`home-${opened}`} upcoming={false} openId={reopen} {...homeProps} />;
       case "upcoming":
-        return <Home key={`upcoming-${opened}`} upcoming openId={reopen} onAdd={() => setAdding(EventType.Concert)} />;
+        return <Home key={`upcoming-${opened}`} upcoming openId={reopen} {...homeProps} />;
       case "festivals":
         return <Festivals key={`festivals-${opened}`} openId={reopen} onAdd={() => setAdding(EventType.Festival)} />;
       case "discover":
@@ -337,7 +343,7 @@ export function Dashboard() {
               <div className="page-header">
                 <div>
                   <p className="eyebrow">{SUBTITLES[currentNav]}</p>
-                  <h1 className="greeting">Welcome back, {user.fname}!</h1>
+                  <h1 className="greeting">Welcome{user.is_new ? "" : " back"}, {user.fname}!</h1>
                 </div>
                 <AddEventButton onSelect={setAdding} />
               </div>

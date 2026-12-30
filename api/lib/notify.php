@@ -1,7 +1,8 @@
 <?php
 /**
  * What the site tells people by itself (user_alerts, which the bell shows too): a price that dropped on a show they
- * track, a show today, rating yesterday's, and artists of theirs coming near them. And sending the emails that wait.
+ * track, a show today, rating yesterday's, and artists of theirs coming near them. And sending the emails that wait,
+ * and the one about what broke (errors.php).
  *
  * This is background work (notify_run), done by notify-worker.php. A scheduled job on the server should start it every
  * 15 minutes; it also starts itself when someone has CrowdNote open (notify_wake), so it isn't lost without one.
@@ -44,8 +45,10 @@ function notify_wake(): void
     exec('nohup nice -n 19 ' . escapeshellarg($php) . ' ' . escapeshellarg(__DIR__ . '/notify-worker.php') . " </dev/null >/dev/null 2>&1 $close &");
 }
 
-/** Everything that's due. $only: some of prices, reminders, shows, emails (tests). Returns what it did, or null if another is at it. */
-function notify_run(array $only = ['prices', 'reminders', 'shows', 'emails']): ?array
+const NOTIFY_WORK = ['prices', 'reminders', 'shows', 'emails', 'errors'];
+
+/** Everything that's due. $only: some of it (tests). Returns what it did, or null if another is at it. */
+function notify_run(array $only = NOTIFY_WORK): ?array
 {
     $lock = db()->quote('notify-' . db()->query('SELECT DATABASE()')->fetchColumn());
     if (!db()->query("SELECT GET_LOCK($lock, 0)")->fetchColumn()) {
@@ -53,12 +56,13 @@ function notify_run(array $only = ['prices', 'reminders', 'shows', 'emails']): ?
     }
     set_site_state('notify_ran', (string) time());
     $did = [];
-    $work = ['prices' => 'tell_price_drops', 'reminders' => 'tell_reminders', 'shows' => 'tell_new_shows', 'emails' => fn () => send_waiting_emails(notify_only_sql())];
+    $work = ['prices' => 'tell_price_drops', 'reminders' => 'tell_reminders', 'shows' => 'tell_new_shows', 'emails' => fn () => send_waiting_emails(notify_only_sql()), 'errors' => 'send_error_summary'];
     foreach (array_intersect_key($work, array_flip($only)) as $name => $do) {
         try {
             $did[$name] = $do();
         } catch (Throwable $e) { // the rest still goes on
             error_log("[crowdnote api] notify $name: $e");
+            record_exception($e);
             $did[$name] = 'failed';
         }
     }

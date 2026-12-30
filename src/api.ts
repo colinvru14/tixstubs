@@ -20,6 +20,10 @@ export interface CurrentUser {
   beta?: 'setlistfm_import'[];
   /** Where the server thinks they are, so reminders come during the day. */
   time_zone?: string;
+  /** They put the first steps on the home page away (see FirstSteps). */
+  start_done?: boolean;
+  /** The account was made in the last day. */
+  is_new?: boolean;
 }
 
 /**

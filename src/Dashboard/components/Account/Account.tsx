@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCamera, faCircleExclamation, faEnvelope, faKey, faLock, faRotateRight, faTrashCan, faUser, faAt, faEye } from '@fortawesome/free-solid-svg-icons';
+import { faCamera, faCircleExclamation, faDownload, faEnvelope, faKey, faLock, faRotateRight, faTrashCan, faUser, faAt, faEye } from '@fortawesome/free-solid-svg-icons';
 import { FaApple } from 'react-icons/fa';
 import { FcGoogle } from 'react-icons/fc';
 import { EmptyState, Notice } from '../../../CrowdNote/Message';
@@ -126,6 +126,7 @@ export function AccountPage() {
         <PrivacyForm account={account} onChange={update} />
         <BlockedPeople />
         {account.has_password && <PasswordForm />}
+        <DownloadData />
         <DeleteAccount account={account} />
       </div>
     </div>
@@ -433,6 +434,46 @@ function PasswordForm() {
           </button>
         </div>
       </form>
+    </section>
+  );
+}
+
+/** Everything they've put in, as a .zip. */
+function DownloadData() {
+  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
+  const [error, setError] = useState('');
+
+  const download = () => {
+    setState('busy');
+    setError('');
+    api
+      .get<Blob>('account/export/', { responseType: 'blob' })
+      .then(({ data }) => {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(data);
+        link.download = `crowdnote-${new Date().toISOString().slice(0, 10)}.zip`;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        setState('done');
+      })
+      .catch((e) => {
+        setError(e.response?.status === 429 ? 'That’s a lot of downloads. Try again in an hour.' : 'Your download couldn’t be made. Please try again.');
+        setState('idle');
+      });
+  };
+
+  return (
+    <section className="account-panel">
+      <h2 className="account-panel-title"><FontAwesomeIcon icon={faDownload} /> Download your data</h2>
+      <p className="account-panel-sub">
+        A .zip of everything you’ve added: your shows as a spreadsheet, your photos and videos, and the rest, like ratings, comments
+        and friends, in a file other apps can read.
+      </p>
+      {error && <Notice className="account-error">{error}</Notice>}
+      <div className="account-actions">
+        {state === 'done' && <Notice tone="ok" className="account-saved">It’s in your downloads</Notice>}
+        <button type="button" className="glass" onClick={download} disabled={state === 'busy'}>{state === 'busy' ? 'Putting it together…' : 'Download my data'}</button>
+      </div>
     </section>
   );
 }
