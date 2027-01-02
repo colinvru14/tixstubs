@@ -756,3 +756,13 @@ SET @step := (SELECT IF(COUNT(*) = 0,
 PREPARE step FROM @step;
 EXECUTE step;
 DEALLOCATE PREPARE step;
+
+-- 2027-01: push_devices.platform, and room for Google's longer tokens: notifications on the Android app (see api/lib/fcm.php).
+SET @step := (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE push_devices MODIFY token varchar(500) CHARACTER SET ascii NOT NULL COMMENT \'Apple\'\'s or Google\'\'s address for the app on that phone\', ADD COLUMN platform enum(\'ios\',\'android\') NOT NULL DEFAULT \'ios\' AFTER token',
+  'DO 0')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'push_devices' AND COLUMN_NAME = 'platform');
+PREPARE step FROM @step;
+EXECUTE step;
+DEALLOCATE PREPARE step;

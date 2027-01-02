@@ -28,6 +28,7 @@ the site at `/`, the API at `/api/`.
   ticketmaster_key=...    # https://developer.ticketmaster.com (also powers Discover)
   apns_key_id=...         # notifications on the iPhone app: a "Sandbox & Production" key for "Apple Push Notifications service (APNs)", made at
   apns_private_key_file=... # developer.apple.com > Keys, and the path to its .p8 file, outside public_html (see api/lib/push.php)
+  fcm_service_account_file=... # notifications on the Android app: the path to a service account's JSON key, outside public_html (see api/lib/fcm.php)
   # Browser notifications need no setup: the site makes its own key. See "Background work" for price drops, reminders and emails.
   spotify_client_id=...   # optional, for Connect Spotify: an app at https://developer.spotify.com/dashboard
   spotify_client_secret=...

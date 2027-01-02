@@ -50,9 +50,9 @@ export const PRIVACY: LegalDoc = {
             friends' ratings.</p>
           <p><strong>Email addresses you invite.</strong> If you invite someone by email, we use the address to send them that
             one invite, with your name and the show if there is one. We don't use it for anything else.</p>
-          <p><strong>Your contacts stay on your phone.</strong> In the iPhone app you can pick a contact to invite. The app only gets the
+          <p><strong>Your contacts stay on your phone.</strong> In the apps you can pick a contact to invite. The app only gets the
             contact you pick, uses their name to write the message, and keeps the name on your phone. It isn't sent to us.</p>
-          <p><strong>Notifications, if you allow them.</strong> The address Apple gives the app on your iPhone, or the one your browser's
+          <p><strong>Notifications, if you allow them.</strong> The address Apple or Google gives the app on your phone, or the one your browser's
             maker gives your browser, which notifications you want, and which friends you want to hear from when they rate a show. They
             aren't told that you do. Also your time zone, so reminders come during the day, and the shows whose prices you track.</p>
           <p><strong>Discover.</strong> The area you want shows suggested in: a city you type, or your location if you
@@ -176,6 +176,8 @@ export const PRIVACY: LegalDoc = {
               tell us who you are (see above). We never see your Google or Apple password.</li>
             <li><strong>Apple's push service</strong>, only if you allow notifications in the iPhone app: it carries each one to your phone,
               with what it says, such as a friend's name, the show and the start of a comment.</li>
+            <li><strong>Google's push service</strong> (Firebase Cloud Messaging), only if you allow notifications in the Android app: it does the
+              same there. Google's software in the app also gives your phone an id for this.</li>
             <li><strong>Your browser's push service</strong> (Google's, Mozilla's, Apple's or Microsoft's), only if you turn on notifications in
               a browser: it carries each one there. What it says is encrypted, so only your browser can read it.</li>
             <li><strong>setlist.fm</strong> receives your username there if you import your shows from it, artist names you look up, and a show's date, to find setlists, and a
@@ -184,6 +186,8 @@ export const PRIVACY: LegalDoc = {
               Links to tickets take you to its site or a ticket seller's, where their own privacy policies apply.</li>
             <li><strong>Open-Meteo</strong> receives a festival's or show's city and dates, to find its weather. It doesn't receive anything about you.</li>
             <li><strong>Google Maps</strong> only gets a festival's or show's place, and only if you tap Directions or Places to stay on its page.</li>
+            <li><strong>OpenFreeMap</strong> sends the Android app the small map on a show's page, so it gets your IP address and which area
+              the map is of. Your phone's own maps service (usually Google's) finds where the venue is.</li>
             <li><strong>Images</strong> such as artist photos load directly from where they're hosted (usually Ticketmaster's
               image servers), so those servers see your IP address, as with any image on the web.</li>
           </ul>

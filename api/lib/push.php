@@ -1,6 +1,7 @@
 <?php
 /**
- * Telling people when something happens: on the iPhone app, through Apple's push service (APNs), in browsers
+ * Telling people when something happens: on the iPhone app, through Apple's push service (APNs), on the Android app
+ * (fcm.php), in browsers
  * (web-push.php), and by email if they don't come and see it (notify-email.php). It's likes and comments on what's
  * yours, photos and videos on your shows, friend requests (and yours being accepted), being added to a show, replies in
  * the forum, the chat, and a friend rating a show, for the friends you've turned that on for. What nobody did, such as
@@ -16,6 +17,7 @@
  *   push_dir                             instead of sending, write each one into this folder as .json (development, tests)
  *   apns_url, apns_sandbox_url           somewhere else than Apple, only for tests
  */
+require_once __DIR__ . '/fcm.php';
 require_once __DIR__ . '/friends.php';
 require_once __DIR__ . '/jwt.php';
 require_once __DIR__ . '/limits.php';
@@ -358,14 +360,20 @@ function push_send(array $people, string $setting, string $title, string $body, 
             web_push_deliver($browsers, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), $replaces, $quiet);
         }
     }
-    if (!push_ready() || $setting === 'reminders') {
-        return; // the app plans its own reminders, on the phone
+    if ($setting === 'reminders') {
+        return; // the apps plan their own reminders, on the phone
     }
+    $phones = $rows('push_devices');
+    push_android(array_values(array_filter($phones, fn ($d) => $d['platform'] === 'android')), $people, $cut($title, 150), $cut($body, 300), $replaces, $quiet);
+    if (!push_ready()) {
+        return;
+    }
+    $phones = array_values(array_filter($phones, fn ($d) => $d['platform'] === 'ios'));
     $aps = ['alert' => ['title' => $cut($title, 150), 'body' => $cut($body, 300)], 'interruption-level' => $quiet ? 'passive' : 'active'] + ($quiet ? [] : ['sound' => 'default']);
     $sends = array_map(fn ($d) => $d + ['payload' => json_encode(
         ['aps' => $aps, 'open' => $people[(int) $d['user_id']]],
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
-    )], $rows('push_devices'));
+    )], $phones);
     if ($dir !== null) {
         foreach ($sends as $send) {
             file_put_contents("$dir/" . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.json', json_encode(['to' => $send['token'], 'replaces' => $replaces]
@@ -385,6 +393,23 @@ function push_send(array $people, string $setting, string $title, string $body, 
     }
     foreach (push_deliver($again, $replaces, $quiet) as $i => [$code, $reason]) {
         push_result($again[$i], 'sandbox', $code, $reason);
+    }
+}
+
+/** The same on phones with the Android app. */
+function push_android(array $phones, array $people, string $title, string $body, string $replaces, bool $quiet): void
+{
+    // everything in it has to be text
+    $sends = array_map(fn ($d) => $d + ['data' => [
+        'title' => $title, 'body' => $body, 'open' => json_encode($people[(int) $d['user_id']]), 'replaces' => $replaces, 'quiet' => $quiet ? '1' : '',
+    ]], $phones);
+    $dir = config('crowdnote', 'push_dir');
+    if ($dir === null) {
+        fcm_deliver($sends, $quiet);
+        return;
+    }
+    foreach ($sends as $send) {
+        file_put_contents("$dir/" . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.json', json_encode(['android' => $send['token']] + $send['data'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 }
 
@@ -409,8 +434,6 @@ function push_deliver(array $sends, string $replaces, bool $quiet): array
         return [];
     }
     $hosts = ['production' => config('crowdnote', 'apns_url', 'https://api.push.apple.com'), 'sandbox' => config('crowdnote', 'apns_sandbox_url', 'https://api.sandbox.push.apple.com')];
-    $multi = curl_multi_init();
-    curl_multi_setopt($multi, CURLMOPT_PIPELINING, CURLPIPE_MULTIPLEX);
     $calls = [];
     foreach ($sends as $i => $send) {
         $calls[$i] = curl_init($hosts[$send['environment'] ?? 'production'] . "/3/device/{$send['token']}");
@@ -427,7 +450,20 @@ function push_deliver(array $sends, string $replaces, bool $quiet): array
                 ...($replaces !== '' ? ["apns-collapse-id: $replaces"] : []),
             ],
         ]);
-        curl_multi_add_handle($multi, $calls[$i]);
+    }
+    return array_map(function (array $answer): array {
+        [$code, $body, $error] = $answer;
+        return [$code, (string) (json_decode($body, true)['reason'] ?? $error)];
+    }, push_run($calls));
+}
+
+/** Makes these requests all at once. Returns [status code, answer, what went wrong] for each. */
+function push_run(array $calls): array
+{
+    $multi = curl_multi_init();
+    curl_multi_setopt($multi, CURLMOPT_PIPELINING, CURLPIPE_MULTIPLEX);
+    foreach ($calls as $call) {
+        curl_multi_add_handle($multi, $call);
     }
     do {
         $status = curl_multi_exec($multi, $running);
@@ -437,8 +473,7 @@ function push_deliver(array $sends, string $replaces, bool $quiet): array
     } while ($running && $status === CURLM_OK);
     $out = [];
     foreach ($calls as $i => $call) {
-        $said = json_decode((string) curl_multi_getcontent($call), true);
-        $out[$i] = [(int) curl_getinfo($call, CURLINFO_RESPONSE_CODE), (string) ($said['reason'] ?? curl_error($call))];
+        $out[$i] = [(int) curl_getinfo($call, CURLINFO_RESPONSE_CODE), (string) curl_multi_getcontent($call), curl_error($call)];
         curl_multi_remove_handle($multi, $call);
     }
     curl_multi_close($multi);

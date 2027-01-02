@@ -22,6 +22,9 @@
  *   - Apple: with the phone's own sheet, given our nonce. Its code is for the app's bundle id, so that's who
  *     we trade it as. The app and the Services ID are the same team's, so a person has the same id in both.
  *
+ * The Android app says {client: "android"}. Both providers' pages open in the browser as on the website, with the
+ * website's ids. The state starts with "android-", which has /auth/google and /auth/apple hand the answer to the app.
+ *
  * Config ([crowdnote] group):
  *   google_client_id, google_client_secret    a "Web application" OAuth client at console.cloud.google.com
  *   apple_client_id                           the Services ID (e.g. com.colinmatti.crowdnote.web)
@@ -80,17 +83,17 @@ function oauth_redirect_uri(string $provider): string
 }
 
 /**
- * Remembers a one-time state for this browser (or the iPhone app) and returns
+ * Remembers a one-time state for this browser (or app: $client is 'ios' or 'android') and returns
  * ['url' => the provider's sign-in page, 'state', 'nonce'].
  */
-function oauth_start(string $provider, bool $ios = false): array
+function oauth_start(string $provider, string $client = ''): array
 {
-    $state = ($ios ? 'ios-' : '') . bin2hex(random_bytes(16));
+    $state = ($client !== '' ? "$client-" : '') . bin2hex(random_bytes(16));
     $nonce = bin2hex(random_bytes(16));
     $redirect = oauth_redirect_uri($provider);
     start_session();
     $pending = array_filter($_SESSION['oauth_states'] ?? [], fn ($s) => $s['at'] > time() - OAUTH_STATE_LIFETIME);
-    $pending[$state] = ['provider' => $provider, 'nonce' => $nonce, 'redirect' => $redirect, 'ios' => $ios, 'at' => time()];
+    $pending[$state] = ['provider' => $provider, 'nonce' => $nonce, 'redirect' => $redirect, 'ios' => $client === 'ios', 'at' => time()];
     $_SESSION['oauth_states'] = array_slice($pending, -5, null, true); // a few tabs at once at most
     session_write_close();
 

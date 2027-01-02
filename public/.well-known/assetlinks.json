@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.colinmatti.crowdnote",
+      "sha256_cert_fingerprints": ["58:E8:A4:A7:19:56:1A:5D:18:27:14:29:4E:3E:32:3A:28:62:C6:B6:DB:18:7C:32:63:87:89:53:AA:78:D7:76"]
+    }
+  }
+]
