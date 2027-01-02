@@ -331,7 +331,8 @@ CREATE TABLE IF NOT EXISTS `likes` (
 CREATE TABLE IF NOT EXISTS `push_devices` (
   `id` int NOT NULL AUTO_INCREMENT,
   `user_id` int NOT NULL COMMENT 'who is logged in on it',
-  `token` varchar(200) CHARACTER SET ascii NOT NULL COMMENT 'Apple''s address for the app on that phone',
+  `token` varchar(500) CHARACTER SET ascii NOT NULL COMMENT 'Apple''s or Google''s address for the app on that phone',
+  `platform` enum('ios','android') NOT NULL DEFAULT 'ios',
   `environment` enum('production','sandbox') DEFAULT NULL COMMENT 'which of Apple''s servers knows it; NULL until one took a notification',
   `login_version` int NOT NULL COMMENT 'users.login_version when it logged in',
   `seen_at` datetime NOT NULL COMMENT 'UTC',

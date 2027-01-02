@@ -17,6 +17,9 @@
  * Apple's push service (apns_url = http://this/apns/production, apns_sandbox_url = .../sandbox): takes what's signed with
  * the key, and writes it to the file MOCK_APNS_LOG. A phone of all a's is only known to the sandbox, one of all d's has deleted the app.
  *
+ * Google's push service (fcm_url = http://this/fcm, fcm_token_url = http://this/fcm/token): gives a pass for what's signed with the key
+ * MOCK_FCM_PUBLIC_KEY belongs to, and writes messages to the file MOCK_FCM_LOG. A phone whose token starts with "gone" has deleted the app.
+ *
  * Google and Apple: the sign-in pages say yes straight away, as the person named in the `mock_who`
  * cookie on this host (set it with /set-who?who=...), "alex" by default. A code is that person and the
  * nonce, so tests can also make one up: base64url({"who": "...", "nonce": "..."}). The person "dupe" has
@@ -200,6 +203,30 @@ if (preg_match('#^/apns/(production|sandbox)/3/device/([0-9a-f]+)$#', $path, $m)
     };
     file_put_contents((string) getenv('MOCK_APNS_LOG'), "$m[1] $m[2] $code $reason " . json_encode($payload) . "\n", FILE_APPEND);
     $code === 200 ? http_response_code(200) : out($code, ['reason' => $reason]);
+    return;
+}
+
+if ($path === '/fcm/token') {
+    $jwt = explode('.', $_POST['assertion'] ?? '');
+    $claims = count($jwt) === 3 ? json_decode($unb64($jwt[1]), true) : [];
+    $fine = count($jwt) === 3 && openssl_verify("$jwt[0].$jwt[1]", $unb64($jwt[2]), (string) file_get_contents(getenv('MOCK_FCM_PUBLIC_KEY')), OPENSSL_ALGO_SHA256) === 1
+        && $claims['iss'] === 'push@mock.example.com' && $claims['scope'] === 'https://www.googleapis.com/auth/firebase.messaging' && $claims['aud'] === "$mockOrigin/fcm/token"
+        && $_POST['grant_type'] === 'urn:ietf:params:oauth:grant-type:jwt-bearer';
+    file_put_contents((string) getenv('MOCK_FCM_LOG'), 'pass ' . ($fine ? 'given' : 'refused') . "\n", FILE_APPEND);
+    $fine ? out(200, ['access_token' => 'mock-pass', 'expires_in' => 3599]) : out(400, ['error' => 'invalid_grant']);
+    return;
+}
+if ($path === '/fcm/v1/projects/mock-project/messages:send') {
+    $message = json_decode((string) file_get_contents('php://input'), true)['message'] ?? [];
+    $texts = array_filter($message['data'] ?? [0], 'is_string') === ($message['data'] ?? []);
+    [$code, $status] = match (true) {
+        ($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'Bearer mock-pass' => [401, 'UNAUTHENTICATED'],
+        !$texts || empty($message['data']['title']) => [400, 'INVALID_ARGUMENT'],
+        str_starts_with($message['token'] ?? '', 'gone') => [404, 'UNREGISTERED'],
+        default => [200, ''],
+    };
+    file_put_contents((string) getenv('MOCK_FCM_LOG'), "$code $status " . json_encode($message, JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND);
+    $code === 200 ? out(200, ['name' => 'projects/mock-project/messages/1']) : out($code, ['error' => ['code' => $code, 'status' => $code === 404 ? 'NOT_FOUND' : $status, 'details' => [['errorCode' => $status]]]]);
     return;
 }
 

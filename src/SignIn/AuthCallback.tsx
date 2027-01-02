@@ -32,10 +32,10 @@ export function AuthCallback() {
   const navigate = useNavigate();
   const { auth, refresh } = useAuth();
   const checking = auth.status === 'loading';
-  // Signing in from the iPhone app (see api/lib/oauth.php): this page is in its sign-in sheet, and only passes
+  // Signing in from the iPhone or Android app (see api/lib/oauth.php): this page is in its sign-in sheet, and only passes
   // the answer on. The app finishes with its own session, which this browser doesn't have.
   const { search } = window.location;
-  const toApp = (new URLSearchParams(search).get('state') ?? '').startsWith('ios-') ? `crowdnote://auth/${provider}${search}` : null;
+  const toApp = /^(ios|android)-/.test(new URLSearchParams(search).get('state') ?? '') ? `crowdnote://auth/${provider}${search}` : null;
 
   useEffect(() => {
     if (toApp) {

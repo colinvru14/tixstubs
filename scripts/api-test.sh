@@ -11,7 +11,7 @@ D=$(mktemp -d); pass=0; fail=0
 # The checks expect no Spotify, Google or Apple app on the main test server (they get mock ones further
 # down), so leave out any real ones set up for trying the app.
 FFMPEG=$(awk -F= '$1 == "ffmpeg_path" { print $2 }' "$CROWDNOTE_CONFIG"); FFPROBE=$(awk -F= '$1 == "ffprobe_path" { print $2 }' "$CROWDNOTE_CONFIG")
-(umask 077; grep -vE '^(spotify|google|apple|apns|setlistfm|beta)_|^(mail_dir|push_dir|mail_from|site_url|upload_dir|ffmpeg_path|ffprobe_path)=' "$CROWDNOTE_CONFIG" > "$D/test.cnf"; printf "upload_dir=%s/uploads\nmail_dir=%s/mail\npush_dir=%s/push\nnotify_auto=0\nnotify_users=tester\n" "$D" "$D" "$D" >> "$D/test.cnf")
+(umask 077; grep -vE '^(spotify|google|apple|apns|fcm|setlistfm|beta)_|^(mail_dir|push_dir|mail_from|site_url|upload_dir|ffmpeg_path|ffprobe_path)=' "$CROWDNOTE_CONFIG" > "$D/test.cnf"; printf "upload_dir=%s/uploads\nmail_dir=%s/mail\npush_dir=%s/push\nnotify_auto=0\nnotify_users=tester\n" "$D" "$D" "$D" >> "$D/test.cnf")
 export CROWDNOTE_CONFIG="$D/test.cnf"
 TEST_PORT=8788
 start_api "$TEST_PORT"
@@ -559,6 +559,16 @@ req i POST logout/ >/dev/null
 ios i apple; check "auth: ios wrong nonce"    '"error":"failed"' "$(finish i apple "$(code_for "apple$FAN" beef)")"
 ios i google; check "auth: ios google link"   "state=$ST" "$LAST_START"
 check "auth: ios google signs in"      '"status":"in"' "$(finish i google "$(code_for "$FAN" "$NC")")"
+req i POST logout/ >/dev/null
+# the Android app: both in the browser, with the website's ids
+android() { local r; r=$(req "$1" POST auth/start/ "{\"provider\":\"$2\",\"client\":\"android\"}"); LAST_START="$r"
+  ST=$(echo "$r" | sed -E 's/.*"state":"([^"]+)".*/\1/'); NC=$(echo "$r" | sed -E 's/.*"nonce":"([^"]+)".*/\1/'); }
+t "auth: knows the Android app"        '"android":true' i GET auth/providers/
+android i apple; check "auth: android state marked" '"state":"android-' "$LAST_START"; check "auth: android apple comes back to us" 'auth%2Fapple%2Freturn' "$LAST_START"
+check "auth: android apple = same person" '"status":"in"' "$(finish i apple "$(code_for "apple$FAN" "$NC")")"
+t "auth: android apple same account"   "\"username\":\"$AU\"" i GET me/
+req i POST logout/ >/dev/null
+android i google; check "auth: android google signs in" '"status":"in"' "$(finish i google "$(code_for "$FAN" "$NC")")"
 req i POST logout/ >/dev/null
 start i google; check "auth: website gets only the link" '1' "$(echo "$LAST_START" | grep -vc '"nonce":')"
 # an email that already has a password account: the password connects it, the email alone doesn't
@@ -1336,11 +1346,24 @@ mysql_cli "$DB_NAME" -e "UPDATE push_devices SET login_version = login_version -
 req h POST "rating-comments/?id=$GR" '{"body":"Old login"}' >/dev/null; check "push: not to an ended login" '0' "$(pushed | grep -c 'Old login' || true)"
 req g POST push/ "{\"token\":\"$(phone a)\"}" >/dev/null
 
+# the Android app's
+droid() { printf "$1:APA91b%.0s" $(seq 1 12); } # a made-up token
+t "push: set up for Android"        '"android":true' g GET push/
+t "push: an Android phone"          ' 201' g POST push/ "{\"token\":\"$(droid Tok)\",\"platform\":\"android\"}"
+t "push: not one it doesn't say"    ' 422' g POST push/ "{\"token\":\"$(droid Tok)\"}"
+t "push: nor an iPhone that isn't"  ' 422' g POST push/ "{\"token\":\"$(phone a)\",\"platform\":\"android\"}"
+req h POST "rating-comments/?id=$GR" '{"body":"On both"}' >/dev/null; P=$(pushed)
+check "push: on both phones"        '2' "$(echo "$P" | grep -c 'On both')"; check "push: Android, and what it opens" "\"android\": \"$(droid Tok)\"" "$P"; check "push: as text" '"open": "{\"post\":'"$GR"'}"' "$P"
+t "push: Android logging out"       ' 200' g DELETE "push/?token=$(droid Tok)"
+req h POST "rating-comments/?id=$GR" '{"body":"On one"}' >/dev/null; check "push: then only the other" '1' "$(pushed | grep -c 'On one')"
+
 # the same through a stand-in for Apple's servers, which checks our signature. It knows phone a only on its test server; phone d has deleted the app.
 APNS=8791; APNS_API=8792; port_free $APNS && port_free $APNS_API || { APNS=8795; APNS_API=8796; } # the iPhone app's tests use the first two
-MOCK_APPLE_PUBLIC_KEY="$D/apple.pub" MOCK_APNS_LOG="$D/apns.log" "$PHP" -S "127.0.0.1:$APNS" "$ROOT/scripts/mock-providers.php" >> "$ROOT/.dev/api.log" 2>&1 & BG_PIDS+=($!)
+MOCK_APPLE_PUBLIC_KEY="$D/apple.pub" MOCK_APNS_LOG="$D/apns.log" MOCK_FCM_PUBLIC_KEY="$D/fcm.pub" MOCK_FCM_LOG="$D/fcm.log" "$PHP" -S "127.0.0.1:$APNS" "$ROOT/scripts/mock-providers.php" >> "$ROOT/.dev/api.log" 2>&1 & BG_PIDS+=($!)
+openssl genrsa -out "$D/fcm.key" 2048 2>/dev/null; openssl rsa -in "$D/fcm.key" -pubout -out "$D/fcm.pub" 2>/dev/null
+"$PHP" -r 'echo json_encode(["project_id" => "mock-project", "client_email" => "push@mock.example.com", "private_key" => file_get_contents($argv[1])]);' "$D/fcm.key" > "$D/fcm.json"; touch "$D/fcm.log"
 APNS_KEY="KEY$RANDOM$RANDOM" # a new one each run, like the key itself: the pass made with it is kept in session_dir
-{ cat "$CROWDNOTE_CONFIG"; printf '\n[crowdnote]\npush_dir=\napple_team_id=TEAMID1234\napple_app_id=com.example.crowdnote.app\napns_key_id=%s\napns_private_key_file=%s\napns_url=http://127.0.0.1:%s/apns/production\napns_sandbox_url=http://127.0.0.1:%s/apns/sandbox\n' "$APNS_KEY" "$D/apple.p8" $APNS $APNS; } > "$D/apns.cnf"
+{ cat "$CROWDNOTE_CONFIG"; printf '\n[crowdnote]\npush_dir=\napple_team_id=TEAMID1234\napple_app_id=com.example.crowdnote.app\napns_key_id=%s\napns_private_key_file=%s\napns_url=http://127.0.0.1:%s/apns/production\napns_sandbox_url=http://127.0.0.1:%s/apns/sandbox\nfcm_service_account_file=%s\nfcm_url=http://127.0.0.1:%s/fcm\nfcm_token_url=http://127.0.0.1:%s/fcm/token\n' "$APNS_KEY" "$D/apple.p8" $APNS $APNS "$D/fcm.json" $APNS $APNS; } > "$D/apns.cnf"
 MAIN_CONFIG="$CROWDNOTE_CONFIG"; export CROWDNOTE_CONFIG="$D/apns.cnf"; start_api $APNS_API; export CROWDNOTE_CONFIG="$MAIN_CONFIG"
 MAIN_B="$B"; B="http://127.0.0.1:$APNS_API/api"
 req g POST push/ "{\"token\":\"$(phone d)\"}" >/dev/null
@@ -1350,6 +1373,13 @@ check "apple: remembers which server" 'sandbox' "$(mysql_cli "$DB_NAME" -N -e "S
 check "apple: a deleted app is forgotten" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM push_devices WHERE token = '$(phone d)'")"
 : > "$D/apns.log"; req h POST "rating-comments/?id=$GR" '{"body":"Again"}' >/dev/null; req z GET me/ >/dev/null
 check "apple: straight there next time" '1' "$(grep -c . "$D/apns.log")"
+for k in Real gone; do req g POST push/ "{\"token\":\"$(droid $k)\",\"platform\":\"android\"}" >/dev/null; done
+req h POST "rating-comments/?id=$GR" '{"body":"By Google"}' >/dev/null; req z GET me/ >/dev/null; P=$(cat "$D/fcm.log")
+check "google push: signed"         'pass given' "$P"; check "google push: delivered" "200  {\"token\":\"$(droid Real)\"" "$P"; check "google push: with what it says" 'By Google' "$P"; check "google push: straight away" '"priority":"HIGH"' "$P"
+check "google push: a deleted app is forgotten" '0' "$(mysql_cli "$DB_NAME" -N -e "SELECT COUNT(*) FROM push_devices WHERE token = '$(droid gone)'")"
+req h POST "rating-comments/?id=$GR" '{"body":"By Google again"}' >/dev/null; req z GET me/ >/dev/null
+check "google push: one pass does for both" '1' "$(grep -c pass "$D/fcm.log")"
+req g DELETE "push/?token=$(droid Real)" >/dev/null; find "$(sed -n 's/^session_dir=//p' "$CROWDNOTE_CONFIG" | tail -1)" -maxdepth 1 -name 'fcm-*.token' -exec grep -lx mock-pass {} + | xargs rm -f
 B="$MAIN_B"; rm -f "$(sed -n 's/^session_dir=//p' "$CROWDNOTE_CONFIG" | tail -1)/apns-$APNS_KEY.jwt"
 
 req g DELETE "friends/?username=$Nh" >/dev/null; t "push: unfriending ends it" '"friends":[]' g GET push/
